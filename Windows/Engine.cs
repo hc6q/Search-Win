@@ -88,6 +88,7 @@ partial class Browser
             c.SourceChanged += (_, _) =>
             {
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
+                if (p.Url != c.Source) p.ScrollY = 0;
                 p.Url = c.Source;
                 if (current == p && !input.Focused) input.Text = p.Url;
                 Program.Dirty = true;
@@ -108,6 +109,8 @@ partial class Browser
                 l.Loading = false;
                 if (e.IsSuccess && !p.Private && Address.Web(c.Source))
                 {
+                    if (p.ScrollY > 0 && p.Url == c.Source)
+                        _ = c.ExecuteScriptAsync($"if(scrollY===0 && location.href==={JsonSerializer.Serialize(p.Url)}) window.scrollTo({{top:{p.ScrollY},behavior:'instant'}})");
                     var list = data.Profiles[p.Profile].History;
                     list.RemoveAll(x => x.Url == c.Source);
                     list.Insert(0, new(c.DocumentTitle, c.Source, DateTime.Now.ToString("g")));
@@ -179,6 +182,15 @@ partial class Browser
             };
             c.WebMessageReceived += (_, e) =>
             {
+                const string prefix = "\"search-scroll:";
+                var payload = e.WebMessageAsJson;
+                if (!p.Private && !l.Reading && e.Source == p.Url && e.Source == c.Source && payload.Length < 48
+                   && payload.StartsWith(prefix, StringComparison.Ordinal) && payload.EndsWith('"')
+                   && int.TryParse(payload.AsSpan(prefix.Length..^1), out int y) && y is >= 0 and <= 40000000)
+                {
+                    if (p.ScrollY != y) { p.ScrollY = y; Program.Dirty = true; }
+                    return;
+                }
                 if (picking != p || p != current || e.Source != c.Source || e.WebMessageAsJson.Length > 1024) return;
                 string? css;
                 try { css = JsonSerializer.Deserialize<string>(e.WebMessageAsJson); } catch { return; }
@@ -188,6 +200,7 @@ partial class Browser
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
             InstallShield(p, c, env);
+            if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("scroll.js"));
             await InstallStyles(p, c);
             if (view.IsDisposed) return;
             LoadDocument(c, l, p.Url);
@@ -212,6 +225,7 @@ partial class Browser
     void Navigate(string url)
     {
         matches.Hide(); input.Text = url;
+        if (current.Url != url) current.ScrollY = 0;
         current.Url = url;
         if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);

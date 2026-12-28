@@ -106,7 +106,7 @@ partial class Browser : Form
     FormWindowState previous;
     Color ink, paper, selected;
     int Px(int n) => (int)Math.Round(n * DeviceDpi / 96d);
-    public Session Snapshot() => session.Snapshot(current, panes);
+    public Session Snapshot() => session.Snapshot(current, panes, cuts);
 
     Button Btn(string label, Action action, string hint = "")
     {
@@ -177,6 +177,10 @@ partial class Browser : Form
             if (session.Tabs.ElementAtOrDefault(session.Selected) is Page page && session.Visible.Contains(page))
             {
                 SelectPage(page);
+                if (Session.ValidDividers(session.Dividers, panes.Count))
+                {
+                    cuts.Clear(); cuts.AddRange(session.Dividers); Arrange();
+                }
                 foreach (var t in panes.Where(t => t != page && t.Url != "").ToArray()) _ = ShowPage(t);
             }
             else Switch(session.Space, session.Profile);
@@ -330,6 +334,7 @@ partial class Browser : Form
                     if (e.Button != MouseButtons.Left) return;
                     cuts[k] = Math.Clamp((double)(d.Left + e.X) / stage.Width,
                         (k == 0 ? 0 : cuts[k - 1]) + .09, (k == cuts.Count - 1 ? 1 : cuts[k + 1]) - .09);
+                    Program.Dirty = true;
                     Arrange();
                 };
                 dividers.Add(d); stage.Controls.Add(d);

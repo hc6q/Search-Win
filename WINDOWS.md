@@ -2,7 +2,7 @@
 
 Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
 
-A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A instalação da Chrome Web Store descrita abaixo está na branch windows após essa versão.
+A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A instalação da Chrome Web Store e a restauração da rolagem e dos divisores estão na branch windows após essa versão.
 
 ## Instalação
 
@@ -56,7 +56,7 @@ A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara 
 |---|---|
 | Address, Engine, EngineSuggest, AddressCommands | Oito mecanismos, modelo HTTPS personalizado, sugestões locais e três provedores online, alguns comandos. Faltam os atalhos por site e parte da busca aproximada. |
 | Browser, TabBar, Pins, Spaces, Split, Profiles | Janelas, abas verticais e horizontais, fixação e retorno à origem, rótulos de grupo, espaços, perfis, regras de destino, até quatro colunas. Faltam as pastas dinâmicas, a gestão completa de grupos, a prévia sobreposta e a personalização visual dos espaços. |
-| Sleep, Session, KeptScroll | Criação sob demanda e suspensão do WebView2. Preserva as abas e os painéis, sem reconstruir a pilha interna de navegação, posições de rolagem, divisores ou rascunhos após reiniciar. Não reproduz a política de pressão de memória do Mac. |
+| Sleep, Session, KeptScroll | Criação sob demanda e suspensão do WebView2. Preserva abas e proporções dos painéis normais. Restaura a rolagem vertical em páginas HTTP(S) quando a URL coincide e o site ainda está no topo. Páginas com carregamento tardio ou rolagem em contêineres internos podem divergir. Não restaura a pilha de navegação ou rascunhos. Não reproduz a política de pressão de memória do Mac. |
 | Shield, Hidden, SiteStyles, UserScripts | Listas básicas de domínios e seletores extraídas do Swift, exceções, regras CSS e scripts por domínio. Faltam a linguagem avançada de filtros, assinaturas, tratamento específico de serviços de mídia e equivalência de bloqueio em frames. |
 | Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |
 | History, Bookmarks, Downloads, Import | Painéis pesquisáveis, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |

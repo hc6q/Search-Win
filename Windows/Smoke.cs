@@ -23,7 +23,7 @@ partial class Browser
         await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
         if (await web!.ExecuteScriptAsync(Resource("reader.js"))!="\"read\"") throw new Exception("Reader");
         string site=Directory.CreateDirectory(Path.Combine(Program.Root,"fixture")).FullName;
-        File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><p class='ad-slot'>ad</p><p id='banner'>banner</p><main>article</main>");
+        File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><p class='ad-slot'>ad</p><p id='banner'>banner</p><main style='height:5000px'>article</main>");
         web.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
         library.For("fixture.test").Hidden.Add("#banner");
         await InstallStyles(current,web);
@@ -36,6 +36,20 @@ partial class Browser
         if(await web.ExecuteScriptAsync("[...document.querySelectorAll('p')].every(x=>getComputedStyle(x).display==='none') && document.querySelector('main').offsetHeight>0")!="true")throw new Exception("Filter CSS");
         for(int retry=0;await web.ExecuteScriptAsync("document.documentElement.dataset.searchFixture === 'on'")!="true";retry++){
             if(retry==100)throw new Exception("Extension content script");
+            await Task.Delay(50);
+        }
+        await web.ExecuteScriptAsync("scrollTo(0,640)");
+        await WaitFor(()=>Math.Abs(current.ScrollY-640)<2);
+        if(Snapshot().Tabs.Single().ScrollY<638)throw new Exception("Scroll snapshot");
+        await web.ExecuteScriptAsync("scrollTo(0,0)");
+        await WaitFor(()=>current.ScrollY==0);
+        current.ScrollY=480;
+        var reloaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        web.NavigationCompleted+=(_,result)=>reloaded.TrySetResult(result.IsSuccess);
+        web.Reload();
+        if(!await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(20)))throw new Exception("Reload");
+        for(int retry=0;await web.ExecuteScriptAsync("Math.abs(scrollY-480)<2")!="true";retry++){
+            if(retry==100)throw new Exception("Scroll restore");
             await Task.Delay(50);
         }
         await extension.EnableAsync(false);

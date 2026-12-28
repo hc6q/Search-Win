@@ -19,6 +19,7 @@ public class Page
     public string Space { get; set; } = "Principal";
     public string Group { get; set; } = "";
     public string Profile { get; set; } = "Default";
+    public int ScrollY { get; set; }
     public double Zoom { get; set; } = 1;
     public bool Private;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -32,6 +33,18 @@ public class Session
 {
     public List<Page> Tabs { get; set; } = [];
     public List<int> SplitTabs { get; set; } = [];
+    public List<double> Dividers { get; set; } = [];
+    public static bool ValidDividers(IReadOnlyList<double> cuts, int count)
+    {
+        if (count is < 2 or > 4 || cuts.Count != count - 1) return false;
+        double prior = 0;
+        foreach (double cut in cuts)
+        {
+            if (!double.IsFinite(cut) || cut < prior + .08999 || cut > .91001) return false;
+            prior = cut;
+        }
+        return true;
+    }
     public int Selected { get; set; }
     public string Space { get; set; } = "Principal";
     public string Profile { get; set; } = "Default";
@@ -39,12 +52,14 @@ public class Session
     public bool Folded { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public List<Page> Visible => Tabs.Where(t => t.Space == Space && t.Profile == Profile).OrderByDescending(t => t.Pinned).ToList();
-    public Session Snapshot(Page? current, IEnumerable<Page>? panes = null)
+    public Session Snapshot(Page? current, IEnumerable<Page>? panes = null, IReadOnlyList<double>? cuts = null)
     {
         var copy = (Session)MemberwiseClone();
         copy.Tabs = Tabs.Where(t => !t.Private).ToList();
         copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
-        copy.Selected = Math.Max(0, copy.Tabs.IndexOf(current!));
+        copy.Dividers = cuts != null && ValidDividers(cuts, copy.SplitTabs.Count) ? [.. cuts] : [];
+        int selected = copy.Tabs.IndexOf(current!);
+        copy.Selected = selected >= 0 ? selected : copy.SplitTabs.FirstOrDefault();
         return copy;
     }
 }
