@@ -147,13 +147,13 @@ partial class Browser
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
         head.Press += WindowAction; foot.Press += WindowAction;
-        tabs.AddPage += () => New();
+        tabs.AddPage += () => { if(IsEmpty(current))FocusAddress(); else New(); };
         tabs.DragFrame += DragFrame;
         tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
         address.Controls.Add(input);
         input.BorderStyle = BorderStyle.None;
         input.Font = new Font("Segoe UI", 11.625f);
-        input.PlaceholderText = "Enter a web address";
+        input.Prompt = "Enter a web address";
         matches.BorderStyle = BorderStyle.None;
         matches.DrawMode = DrawMode.OwnerDrawFixed;
         matches.DrawItem += (_, e) =>
@@ -225,5 +225,21 @@ partial class Browser : IMessageFilter
         Cursor.Current = edge switch { 1 or 2 => Cursors.SizeWE, 3 or 6 => Cursors.SizeNS, 4 or 8 => Cursors.SizeNWSE, _ => Cursors.SizeNESW };
         if (m.Msg == 0x201) { ReleaseCapture(); SendMessage(Handle, 0x112, 0xF000 + edge, 0); }
         return true;
+    }
+}
+
+// Unlike a native cue banner, the prompt remains visible while the empty field has focus.
+sealed class PromptBox : TextBox
+{
+    public string Prompt {get;set;}="";
+    protected override void WndProc(ref Message message)
+    {
+        base.WndProc(ref message);
+        if (message.Msg is not (0xF or 0x317 or 0x318) || TextLength!=0 || !IsHandleCreated || Prompt.Length==0)return;
+        using var g=message.Msg==0xF || message.WParam==IntPtr.Zero?CreateGraphics():Graphics.FromHdc(message.WParam);
+        var box=ClientRectangle;
+        box.Inflate(-2,0);
+        TextRenderer.DrawText(g,Prompt,Font,box,Surface.Gray(BackColor.GetBrightness()>.5?172:124),
+            TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
     }
 }

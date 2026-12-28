@@ -91,7 +91,7 @@ partial class Browser : Form
     readonly List<Page> panes = [];
     readonly TabStrip tabs = new();
     readonly Panel stage = new();
-    readonly TextBox input = new() { BorderStyle = BorderStyle.FixedSingle, PlaceholderText = "Pesquisar ou digitar endereço" };
+    readonly PromptBox input = new();
     readonly ListBox matches = new() { IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle };
 
     readonly ToolTip tip = new();
@@ -152,6 +152,7 @@ partial class Browser : Form
         {
             if (button == MouseButtons.Middle) ClosePage(p);
             else if (button == MouseButtons.Right) TabMenu(p);
+            else if(p==current)FocusAddress();
             else SelectPage(p);
         };
         tabs.Divide += p => Split(p);
@@ -262,10 +263,13 @@ partial class Browser : Form
         tip.SetToolTip(foot, "Menu    ·    " + session.Profile + " / " + session.Space);
         head.CanBack = web?.CanGoBack == true; head.CanForward = web?.CanGoForward == true;
         head.Loading = active?.Loading == true; head.Invalidate();
-        tabs.Display(session.Visible, current, session.Side);
+        var visible=session.Visible;
+        if(visible.Count==1 && IsEmpty(current))visible.Clear();
+        tabs.Display(visible, current, session.Side);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }
+    static bool IsEmpty(Page p)=>!p.Private && !p.Pinned && p.Url=="" && p.Title=="" && p.Alias=="" && p.Group=="";
     public void New(string url = "", bool secret = false)
     {
         var p = new Page { Url = url, Private = secret, Profile = session.Profile, Space = session.Space };
