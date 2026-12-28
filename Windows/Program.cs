@@ -135,20 +135,21 @@ partial class Browser : Form
         MinimumSize = new Size(660, 420);
         Size = new Size(1220, 820);
         Text = "Search";
+        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         menu = Btn("☰", MenuList, "Menu");
         add = Btn("+", () => New(), "Nova aba");
         back = Btn("‹", () => web?.GoBack(), "Voltar");
         forward = Btn("›", () => web?.GoForward(), "Avançar");
         reload = Btn("↻", () => { if (active?.Loading == true) web?.Stop(); else web?.Reload(); }, "Recarregar / parar");
         space = Btn("", Spaces);
-        Controls.AddRange([matches, input, menu, add, back, forward, reload, space, tabs, stage]);
+        Controls.AddRange([matches, input, menu, add, back, forward, reload, space, tabs, favorites, stage]);
         input.Enter += (_, _) => input.SelectAll();
         input.GotFocus += (_, _) => LayoutFrame();
-        input.LostFocus += (_, _) => LayoutFrame();
+        input.LostFocus += (_, _) => { LayoutFrame(); if (current != null && !matches.Visible) input.Text = current.Url; };
         input.MouseClick += (_, _) => { if (input.SelectionLength == 0 && input.Text == current.Url) input.SelectAll(); };
         input.TextChanged += (_, _) => { if (input.Focused) Suggest(); };
         input.KeyDown += InputKeys;
-        input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused) matches.Hide(); });
+        input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) { matches.Hide(); if (current != null) input.Text = current.Url; } });
         matches.MouseClick += (_, _) => Accept();
         matches.Hide();
         tabs.Choose += (p, button) =>
@@ -221,6 +222,7 @@ partial class Browser : Form
         int w = ClientSize.Width, h = ClientSize.Height, u = Px(34);
         bool side = session.Side && !session.Folded;
         foreach (var c in new Control[] { menu, back, forward, reload, input, add, space, tabs }) c.Visible = !full;
+        favorites.Visible = data.BookmarksBar && !full;
         if (full) { matches.Hide(); stage.Bounds = ClientRectangle; return; }
         int rail = side ? Math.Min(Px(252), w / 3) : w;
         menu.SetBounds(0, 0, u, u); back.SetBounds(u, 0, u, u); forward.SetBounds(2 * u, 0, u, u);
@@ -234,6 +236,12 @@ partial class Browser : Form
 
         tabs.SetBounds(side ? 0 : 4 * u, side ? 2 * u : u, side ? rail : w - 4 * u, side ? h - 2 * u : u + Px(18));
         int top = side ? 0 : session.Folded ? u : u * 2 + Px(18);
+        if (data.BookmarksBar)
+        {
+            favorites.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), Px(29));
+            top += Px(29);
+            BuildFavorites();
+        }
         stage.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), h - top);
         if (current != null) RefreshTabs();
     }
@@ -242,6 +250,7 @@ partial class Browser : Form
     {
         if (IsDisposed || current == null) return;
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
+        if (data.BookmarksBar) BuildFavorites();
         space.Text = session.Space;
         tip.SetToolTip(space, session.Profile + " / " + session.Space);
         back.Enabled = web?.CanGoBack == true; forward.Enabled = web?.CanGoForward == true;

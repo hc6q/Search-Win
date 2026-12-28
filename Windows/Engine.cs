@@ -115,6 +115,29 @@ partial class Browser
                 }
                 Changed();
             };
+            c.ContextMenuRequested += (_, e) =>
+            {
+                var target = e.ContextMenuTarget;
+                if (!target.HasLinkUri || !Address.Web(target.LinkUri)) return;
+                var url = target.LinkUri;
+                void Add(string title, Action action)
+                {
+                    var item = env.CreateContextMenuItem(title, null, CoreWebView2ContextMenuItemKind.Command);
+                    item.CustomItemSelected += (_, _) => BeginInvoke(action);
+                    e.MenuItems.Add(item);
+                }
+                Add("Copiar link limpo", () => Copy(Address.Clean(url)));
+                Add("Abrir em aba privada", () => New(url, true));
+                if (panes.Count < 4) Add("Abrir ao lado", () =>
+                {
+                    var tab = new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private };
+                    session.Tabs.Add(tab); Split(tab);
+                });
+                Add("Abrir em segundo plano", () =>
+                {
+                    session.Tabs.Add(new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private }); Changed();
+                });
+            };
             c.NewWindowRequested += (_, e) =>
             {
                 e.Handled = true;

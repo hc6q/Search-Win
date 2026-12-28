@@ -73,6 +73,7 @@ public static class Transfer
         format = "search-settings",
         version = 1,
         look = data.Theme switch { "Escuro" => "dark", "Claro" => "light", _ => "system" },
+        showsBookmarksBar = data.BookmarksBar,
         sidebar = s.Side,
         sidebarHides = s.Folded,
         sleepsTabs = data.SleepMinutes > 0,
@@ -84,6 +85,7 @@ public static class Transfer
         var root = Validate(doc, "search-settings");
         bool? Flag(string key) => root.TryGetProperty(key, out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False ? flag.GetBoolean() : null;
         data.Theme = Text(root, "look") switch { "dark" => "Escuro", "light" => "Claro", "system" => "Sistema", _ => data.Theme };
+        data.BookmarksBar = Flag("showsBookmarksBar") ?? data.BookmarksBar;
         session.Side = Flag("sidebar") ?? session.Side;
         session.Folded = Flag("sidebarHides") ?? session.Folded;
         data.Shield = Flag("blocksAdsAndTrackers") ?? data.Shield;

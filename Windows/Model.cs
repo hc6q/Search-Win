@@ -82,6 +82,7 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool BookmarksBar { get; set; }
     public bool GlobalKey { get; set; }
     public bool Suggestions { get; set; }
     public bool Passwords { get; set; }

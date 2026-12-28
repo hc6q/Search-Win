@@ -93,9 +93,9 @@ partial class Browser
         if (!Address.Web(current.Url)) return;
         if (Ask("Nome do favorito", current.Label) is not string name || Ask("Pasta (opcional)") is not string folder) return;
         library.Bookmarks.RemoveAll(x => x.Url == current.Url);
-        library.Bookmarks.Insert(0, new(name, current.Url, folder)); Program.Dirty = true;
+        library.Bookmarks.Insert(0, new(name, current.Url, folder)); RefreshFavorites(); Program.Dirty = true;
     }
-    void Bookmarks() => Pick("Favoritos", library.Bookmarks, x => x.ToString(), x => Go(x.Url), x => library.Bookmarks.Remove(x),
+    void Bookmarks() => Pick("Favoritos", library.Bookmarks, x => x.ToString(), x => Go(x.Url), x => { library.Bookmarks.Remove(x); RefreshFavorites(); },
         ("Adicionar", Bookmark), ("Importar", ImportLinks), ("Exportar", () => ExportLinks(library.Bookmarks)));
     void History() => Pick("Histórico", library.History, x => x.ToString(), x => Go(x.Url), x => library.History.Remove(x),
         ("Limpar", () => { if (Confirm("Limpar histórico deste perfil?")) { library.History.Clear(); Program.Dirty = true; } }
@@ -111,7 +111,7 @@ partial class Browser
         if (d.ShowDialog(this) != DialogResult.OK) return;
         var imported = BookmarkFile.Parse(File.ReadAllText(d.FileName));
         library.Bookmarks = library.Bookmarks.Concat(imported).DistinctBy(x => x.Url).ToList();
-        Program.Dirty = true; Bookmarks();
+        Program.Dirty = true; RefreshFavorites(); Bookmarks();
     }
     void ExportLinks(List<Link> links)
     {
@@ -203,6 +203,7 @@ partial class Browser
             if (Ask("Um domínio por linha · reabra o navegador para aplicar", string.Join(Environment.NewLine, data.Blocked), true) is string s)
                 data.Blocked = s.ToLowerInvariant().Split('\n').Select(x => x.Trim()).Where(x => Uri.CheckHostName(x) == UriHostNameType.Dns && x.Contains('.')).Distinct().ToList();
         });
+        Toggle("Barra de favoritos", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
         Item("Tema · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));
         Item("Fundo da nova aba", () =>
         {
