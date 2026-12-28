@@ -14,7 +14,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50"/>
+    <PackageReference Include="Markdig" Version="1.1.2"/>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" GeneratePathProperty="true"/>
+    <Content Include="Markdig-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" Link="WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" Link="WebView2-NOTICE.txt" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="$(NuGetPackageRoot)/microsoft.netcore.app.runtime.win-x64/$(RuntimeFrameworkVersion)/LICENSE.TXT" Link="DotNet-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="$(NuGetPackageRoot)/microsoft.netcore.app.runtime.win-x64/$(RuntimeFrameworkVersion)/THIRD-PARTY-NOTICES.TXT" Link="DotNet-NOTICES.txt" CopyToOutputDirectory="PreserveNewest"/>
     <EmbeddedResource Include="*.js;shield.json"/>
     <Content Include="../LICENSE;../THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>

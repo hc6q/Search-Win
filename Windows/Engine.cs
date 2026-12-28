@@ -10,18 +10,22 @@ partial class Browser
 {
     static string Resource(string name)
     {
-        using var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Search."+name)!);
+        using var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Search." + name)!);
         return r.ReadToEnd();
     }
-    static readonly Dictionary<string,string[]> shield = JsonSerializer.Deserialize<Dictionary<string,string[]>>(Resource("shield.json"))!;
+    static readonly Dictionary<string, string[]> shield = JsonSerializer.Deserialize<Dictionary<string, string[]>>(Resource("shield.json"))!;
     Site Rules(Page p) => p.Private ? live[p].Temporary : data.Profiles[p.Profile].For(p.Host);
     Page? picking;
     void Configure(Page p, CoreWebView2 c)
     {
-        c.Profile.PreferredColorScheme = data.Theme switch {
-            "Escuro" => CoreWebView2PreferredColorScheme.Dark, "Claro" => CoreWebView2PreferredColorScheme.Light,
-            _ => CoreWebView2PreferredColorScheme.Auto };
-        if (!p.Private) {
+        c.Profile.PreferredColorScheme = data.Theme switch
+        {
+            "Escuro" => CoreWebView2PreferredColorScheme.Dark,
+            "Claro" => CoreWebView2PreferredColorScheme.Light,
+            _ => CoreWebView2PreferredColorScheme.Auto
+        };
+        if (!p.Private)
+        {
             c.Profile.IsPasswordAutosaveEnabled = data.Passwords;
             c.Profile.IsGeneralAutofillEnabled = data.Forms;
         }
@@ -29,104 +33,127 @@ partial class Browser
 
     async Task ShowPage(Page p)
     {
-        if (live.TryGetValue(p,out var old)) { old.View.Focus(); return; }
+        if (live.TryGetValue(p, out var old)) { old.View.Focus(); return; }
         var view = new WebView2 { DefaultBackgroundColor = paper, AllowExternalDrop = false };
         var l = live[p] = new Live { View = view };
         stage.Controls.Add(view);
         Arrange();
-        try {
+        try
+        {
             var env = await Program.Engine.Value;
             if (view.IsDisposed) return;
             var options = env.CreateCoreWebView2ControllerOptions();
-            options.ProfileName = p.Private ? "Private"+Guid.NewGuid().ToString("N") : p.Profile;
+            options.ProfileName = p.Private ? "Private" + Guid.NewGuid().ToString("N") : p.Profile;
             options.IsInPrivateModeEnabled = p.Private;
-            await view.EnsureCoreWebView2Async(env,options);
+            await view.EnsureCoreWebView2Async(env, options);
             if (view.IsDisposed) return;
             var c = view.CoreWebView2;
-            Configure(p,c);
+            Configure(p, c);
             view.ZoomFactor = p.Zoom;
             c.IsMuted = p.Muted;
             c.Settings.AreHostObjectsAllowed = false;
-            view.ZoomFactorChanged += (_,_) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
-            view.GotFocus += (_,_) => {
+            view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
+            view.GotFocus += (_, _) =>
+            {
                 if (panes.Contains(p) && p != current) { current = p; input.Text = p.Url; Changed(); }
             };
-            view.KeyDown += (_,e) => {
-                if (Command(e.KeyData,out var action)) { e.Handled = true; e.SuppressKeyPress = true; BeginInvoke(action); }
+            view.KeyDown += (_, e) =>
+            {
+                if (Command(e.KeyData, out var action)) { e.Handled = true; e.SuppressKeyPress = true; BeginInvoke(action); }
             };
-            c.NavigationStarting += (_,e) => {
+            c.NavigationStarting += (_, e) =>
+            {
+                if (l.Preview && e.Uri != "about:blank")
+                {
+                    e.Cancel = true;
+                    if (Address.Web(e.Uri)) { string target = e.Uri; BeginInvoke(() => New(target, p.Private)); }
+                    return;
+                }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
                 if (p == picking) picking = null;
                 l.Loading = true; l.Reading = false;
                 if (p == current) reload.Text = "×";
             };
-            c.SourceChanged += (_,_) => {
-                if (!Allowed(c.Source)) return;
+            c.SourceChanged += (_, _) =>
+            {
+                if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
                 p.Url = c.Source;
                 if (current == p && !input.Focused) input.Text = p.Url;
                 Program.Dirty = true;
             };
-            c.DocumentTitleChanged += (_,_) => { p.Title = c.DocumentTitle; Changed(); };
-            c.NavigationCompleted += (_,e) => {
+            c.DocumentTitleChanged += (_, _) => { p.Title = c.DocumentTitle; Changed(); };
+            c.NavigationCompleted += (_, e) =>
+            {
                 l.Loading = false;
-                if (e.IsSuccess && !p.Private && Address.Web(c.Source)) {
+                if (e.IsSuccess && !p.Private && Address.Web(c.Source))
+                {
                     var list = data.Profiles[p.Profile].History;
-                    list.RemoveAll(x=>x.Url == c.Source);
-                    list.Insert(0,new(c.DocumentTitle,c.Source,DateTime.Now.ToString("g")));
-                    if (list.Count>5000) list.RemoveRange(5000,list.Count-5000);
+                    list.RemoveAll(x => x.Url == c.Source);
+                    list.Insert(0, new(c.DocumentTitle, c.Source, DateTime.Now.ToString("g")));
+                    if (list.Count > 5000) list.RemoveRange(5000, list.Count - 5000);
                 }
                 Changed();
             };
-            c.NewWindowRequested += (_,e) => {
+            c.NewWindowRequested += (_, e) =>
+            {
                 e.Handled = true;
-                if (p == current && (e.IsUserInitiated || Rules(p).Popups) && Address.Web(e.Uri)) {
-                    var url = e.Uri; BeginInvoke(()=>New(url,p.Private));
+                if (p == current && (e.IsUserInitiated || Rules(p).Popups) && Address.Web(e.Uri))
+                {
+                    var url = e.Uri; BeginInvoke(() => { if (p.Private) New(url, true); else OpenLink(url); });
                 }
             };
-            c.DownloadStarting += (_,e) => {
-                if (!p.Private) {
+            c.DownloadStarting += (_, e) =>
+            {
+                if (!p.Private)
+                {
                     var op = e.DownloadOperation;
-                    op.StateChanged += (_,_) => {
-                        if (op.State == CoreWebView2DownloadState.Completed) {
-                            data.Profiles[p.Profile].Downloads.Insert(0,new(Path.GetFileName(op.ResultFilePath),op.ResultFilePath));
+                    op.StateChanged += (_, _) =>
+                    {
+                        if (op.State == CoreWebView2DownloadState.Completed)
+                        {
+                            data.Profiles[p.Profile].Downloads.Insert(0, new(Path.GetFileName(op.ResultFilePath), op.ResultFilePath));
                             Program.Dirty = true;
                         }
                     };
                 }
             };
-            c.ContainsFullScreenElementChanged += (_,_) => {
+            c.ContainsFullScreenElementChanged += (_, _) =>
+            {
                 if (current == p && full != c.ContainsFullScreenElement) FullScreen();
             };
-            c.ProcessFailed += (_,e) => {
-                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) BeginInvoke(()=>{ if (!view.IsDisposed) c.Reload(); });
+            c.ProcessFailed += (_, e) =>
+            {
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) BeginInvoke(() => { if (!view.IsDisposed) c.Reload(); });
             };
-            c.WebMessageReceived += (_,e) => {
+            c.WebMessageReceived += (_, e) =>
+            {
                 if (picking != p || p != current || e.Source != c.Source || e.WebMessageAsJson.Length > 1024) return;
                 string? css;
                 try { css = JsonSerializer.Deserialize<string>(e.WebMessageAsJson); } catch { return; }
-                if (css == null || !Regex.IsMatch(css,@"^(?:#[a-zA-Z_][\w-]*|[a-z][\w-]*:nth-child\(\d+\))(?:>[a-z][\w-]*:nth-child\(\d+\))*$")) return;
+                if (css == null || !Regex.IsMatch(css, @"^(?:#[a-zA-Z_][\w-]*|[a-z][\w-]*:nth-child\(\d+\))(?:>[a-z][\w-]*:nth-child\(\d+\))*$")) return;
                 picking = null;
                 Rules(p).Hidden.Add(css); Program.Dirty = true;
-                _ = c.ExecuteScriptAsync("document.querySelector("+JsonSerializer.Serialize(css)+")?.style.setProperty('display','none','important')");
+                _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
-            InstallShield(p,c,env);
-            await InstallStyles(p,c);
+            InstallShield(p, c, env);
+            await InstallStyles(p, c);
             if (view.IsDisposed) return;
-            c.Navigate(p.Url);
+            LoadDocument(c, l, p.Url);
             if (current == p) view.Focus();
         }
-        catch (Exception e) {
+        catch (Exception e)
+        {
             if (view.IsDisposed) return;
             live.Remove(p); view.Dispose();
-            MessageBox.Show("Verifique o Microsoft Edge WebView2 Runtime.\n"+e.Message,"Search");
+            MessageBox.Show("Verifique o Microsoft Edge WebView2 Runtime.\n" + e.Message, "Search");
         }
     }
 
     static bool Allowed(string s) => Address.Web(s) || s == "about:blank" ||
-        Uri.TryCreate(s,UriKind.Absolute,out var url) && url.IsFile && !url.IsUnc;
+        Uri.TryCreate(s, UriKind.Absolute, out var url) && url.IsFile && !url.IsUnc;
     void Go(string raw)
     {
-        var url = Address.Resolve(raw,data.Engine);
+        var url = Address.Resolve(raw, data.Engine);
         if (url == "" || !Address.Web(url)) { System.Media.SystemSounds.Beep.Play(); return; }
         Navigate(url);
     }
@@ -134,7 +161,7 @@ partial class Browser
     {
         matches.Hide(); input.Text = url;
         current.Url = url;
-        if (web is {} c) { active!.View.Focus(); c.Navigate(url); }
+        if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);
         Changed();
     }
@@ -142,29 +169,31 @@ partial class Browser
     {
         // Only matching hosts cross the native request boundary.
         var domains = shield["domains"].Concat(data.Blocked).Distinct().ToArray();
-        foreach (var d in domains) foreach (string pat in new[]{"*://"+d+"/*","*://*."+d+"/*"})
-            c.AddWebResourceRequestedFilter(pat,CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.All);
-        c.WebResourceRequested += (_,e) => {
+        foreach (var d in domains) foreach (string pat in new[] { "*://" + d + "/*", "*://*." + d + "/*" })
+                c.AddWebResourceRequestedFilter(pat, CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
+        c.WebResourceRequested += (_, e) =>
+        {
             if (!data.Shield || Rules(p).NoShield || e.ResourceContext == CoreWebView2WebResourceContext.Document) return;
             string host = Address.Host(e.Request.Uri);
-            if (domains.Any(d=>Address.Matches(host,d) && !Address.Matches(p.Host,d)))
-                e.Response = env.CreateWebResourceResponse(null,403,"Blocked","");
+            if (domains.Any(d => Address.Matches(host, d) && !Address.Matches(p.Host, d)))
+                e.Response = env.CreateWebResourceResponse(null, 403, "Blocked", "");
         };
     }
-    readonly Dictionary<Page,string> scripts = [];
+    readonly Dictionary<Page, string> scripts = [];
     async Task InstallStyles(Page p, CoreWebView2 c)
     {
-        if (scripts.Remove(p,out string? old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
-        var sites = p.Private ? new Dictionary<string,Site> { [p.Host] = Rules(p) } : data.Profiles[p.Profile].Sites;
+        if (scripts.Remove(p, out string? old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
+        var sites = p.Private ? new Dictionary<string, Site> { [p.Host] = Rules(p) } : data.Profiles[p.Profile].Sites;
         var code = new System.Text.StringBuilder("if(window===top && /^https?:$/.test(location.protocol)){let css='',shield=true;switch(location.hostname){");
-        foreach (var (host,r) in sites) {
-            if (!r.NoShield && r.Hidden.Count==0 && r.Css=="" && r.Script=="") continue;
-            string css = r.Css + (r.Hidden.Count>0 ? "\n"+string.Join(',',r.Hidden)+"{display:none!important}" : "");
-            code.Append("case "+JsonSerializer.Serialize(host)+":css="+JsonSerializer.Serialize(css)+";shield="+(r.NoShield?"false":"true")+";");
-            code.Append("document.addEventListener('DOMContentLoaded',()=>{\n"+r.Script+"\n},{once:true});break;");
+        foreach (var (host, r) in sites)
+        {
+            if (!r.NoShield && r.Hidden.Count == 0 && r.Css == "" && r.Script == "") continue;
+            string css = r.Css + (r.Hidden.Count > 0 ? "\n" + string.Join(',', r.Hidden) + "{display:none!important}" : "");
+            code.Append("case " + JsonSerializer.Serialize(host) + ":css=" + JsonSerializer.Serialize(css) + ";shield=" + (r.NoShield ? "false" : "true") + ";");
+            code.Append("document.addEventListener('DOMContentLoaded',()=>{\n" + r.Script + "\n},{once:true});break;");
         }
         code.Append("}");
-        if (data.Shield) code.Append("if(shield)css+=" + JsonSerializer.Serialize("\n"+string.Join(',',shield["slots"])+"{display:none!important}")+";");
+        if (data.Shield) code.Append("if(shield)css+=" + JsonSerializer.Serialize("\n" + string.Join(',', shield["slots"]) + "{display:none!important}") + ";");
         code.Append("""
             if(css){
               const attach=()=>{const s=document.createElement('style');s.textContent=css;document.documentElement.append(s)};
@@ -174,29 +203,32 @@ partial class Browser
             """);
         scripts[p] = await c.AddScriptToExecuteOnDocumentCreatedAsync(code.ToString());
     }
-    async void UpdateRules(bool reloadPage=true)
+    async void UpdateRules(bool reloadPage = true)
     {
         Program.Dirty = true;
         foreach (var b in Program.Open.ToArray())
-            foreach (var (p,l) in b.live.ToArray())
-                if (l.Core is {} c) await b.InstallStyles(p,c);
+            foreach (var (p, l) in b.live.ToArray())
+                if (l.Core is { } c) await b.InstallStyles(p, c);
         if (reloadPage) web?.Reload();
     }
     async void Sleep()
     {
         if (data.SleepMinutes <= 0) return;
-        foreach (var (p,l) in live.ToArray()) {
-            if (l.Core is not {} c || panes.Contains(p) || p.Pinned || l.Suspended || l.Loading || c.IsDocumentPlayingAudio ||
-                (DateTime.UtcNow-l.Last).TotalMinutes < data.SleepMinutes || Rules(p).Awake) continue;
-            try {
+        foreach (var (p, l) in live.ToArray())
+        {
+            if (l.Core is not { } c || panes.Contains(p) || p.Pinned || l.Suspended || l.Loading || c.IsDocumentPlayingAudio ||
+                (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes || Rules(p).Awake) continue;
+            try
+            {
                 l.Suspended = await c.TrySuspendAsync();
                 if (l.Suspended && panes.Contains(p) && !l.View.IsDisposed) { c.Resume(); l.Suspended = false; }
-            } catch (InvalidOperationException) { }
+            }
+            catch (InvalidOperationException) { }
         }
     }
     async void Reader()
     {
-        if (web is not {} c || active is not {} l) return;
+        if (web is not { } c || active is not { } l) return;
         if (l.Reading) { c.Reload(); return; }
         l.Reading = await c.ExecuteScriptAsync(Resource("reader.js")) == "\"read\"";
         if (!l.Reading) MessageBox.Show("Nenhum artigo encontrado.");

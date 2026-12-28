@@ -13,6 +13,7 @@ public class Page
     public string Url { get; set; } = "";
     public string Title { get; set; } = "";
     public string Alias { get; set; } = "";
+    public string Home { get; set; } = "";
     public bool Pinned { get; set; }
     public bool Muted { get; set; }
     public string Space { get; set; } = "Principal";
@@ -55,6 +56,7 @@ public class Site
 
 public class Library
 {
+    public Dictionary<string, string> Routes { get; set; } = [];
     public List<Link> History { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
     public List<Link> Downloads { get; set; } = [];
@@ -79,7 +81,7 @@ public class State
     public bool Forms { get; set; }
     public int SleepMinutes { get; set; } = 15;
     public List<string> Blocked { get; set; } = [];
-    public Dictionary<string,string> Shortcuts { get; set; } = [];
+    public Dictionary<string, string> Shortcuts { get; set; } = [];
     public static State Load(string path) => File.Exists(path)
         ? JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? new() : new();
     public void Save(string path)
@@ -92,10 +94,14 @@ public class State
 public static class Address
 {
     public static readonly string[] Engines = [
-        "https://www.google.com/search?q=%s", "https://duckduckgo.com/?q=%s",
-        "https://www.bing.com/search?q=%s", "https://www.ecosia.org/search?q=%s",
-        "https://www.startpage.com/sp/search?query=%s", "https://kagi.com/search?q=%s",
-        "https://search.brave.com/search?q=%s", "https://www.qwant.com/?q=%s"];
+        "https://www.google.com/search?q=%s",
+        "https://duckduckgo.com/?q=%s",
+        "https://www.bing.com/search?q=%s",
+        "https://www.ecosia.org/search?q=%s",
+        "https://www.startpage.com/sp/search?query=%s",
+        "https://kagi.com/search?q=%s",
+        "https://search.brave.com/search?q=%s",
+        "https://www.qwant.com/?q=%s"];
     public static bool Web(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u)
         && u.Scheme is "https" or "http" && u.UserInfo.Length == 0 && !s.Contains('\\');
     public static string Host(string s) => Web(s) ? new Uri(s).IdnHost : "";
@@ -103,20 +109,23 @@ public static class Address
     {
         s = s.Trim();
         if (Web(s)) return new Uri(s).AbsoluteUri;
-        if (s.Contains("://") || Regex.IsMatch(s, @"^(javascript|file|data|vbscript|about|blob):",RegexOptions.IgnoreCase)) return "";
+        if (s.Contains("://") || Regex.IsMatch(s, @"^(javascript|file|data|vbscript|about|blob):", RegexOptions.IgnoreCase)) return "";
         if (!s.Any(char.IsWhiteSpace) && Uri.TryCreate("https://" + s, UriKind.Absolute, out var url)
             && url.UserInfo.Length == 0 && (url.Host.Contains('.') || url.IsLoopback || url.HostNameType == UriHostNameType.IPv6))
             return new UriBuilder(url) { Scheme = url.IsLoopback ? "http" : "https", Port = url.IsDefaultPort ? -1 : url.Port }.Uri.AbsoluteUri;
         return s == "" ? "" : engine.Replace("%s", Uri.EscapeDataString(s));
     }
     public static bool Suggestible(string s) => s.Length is >= 3 and <= 80 && Regex.IsMatch(s, @"^[\p{L} ]+$") && s.Split(' ').All(w => w.Length <= 20);
-    public static bool Matches(string host, string domain) => host == domain || host.EndsWith("." + domain,StringComparison.OrdinalIgnoreCase);
+    public static bool Matches(string host, string domain) => host == domain || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
+    public static string? Route(string host, Dictionary<string, string> routes, IEnumerable<string> spaces)
+        => routes.Where(x => Matches(host, x.Key) && spaces.Contains(x.Value)).OrderByDescending(x => x.Key.Length)
+            .Select(x => x.Value).FirstOrDefault();
     public static string Clean(string url)
     {
         if (!Web(url)) return url;
         var b = new UriBuilder(url);
         b.Query = string.Join('&', b.Query.TrimStart('?').Split('&').Where(p =>
-            !Regex.IsMatch(p, @"^(utm_[^=]+|fbclid|gclid|msclkid|mc_eid)=",RegexOptions.IgnoreCase)));
+            !Regex.IsMatch(p, @"^(utm_[^=]+|fbclid|gclid|msclkid|mc_eid)=", RegexOptions.IgnoreCase)));
         return b.Uri.AbsoluteUri;
     }
 }
@@ -126,28 +135,33 @@ public static class BookmarkFile
     public static IEnumerable<Link> Parse(string html)
     {
         var stack = new Stack<string>();
-        string folder="";
-        foreach (Match m in Regex.Matches(html,"""<H3[^>]*>(.*?)</H3>|<(/?)DL\b[^>]*>|<A\s+[^>]*?\bHREF\s*=\s*["']([^"']*)["'][^>]*>(.*?)</A>""",
-            RegexOptions.IgnoreCase|RegexOptions.Singleline,TimeSpan.FromSeconds(3))) {
-            if(m.Groups[1].Success) folder=System.Net.WebUtility.HtmlDecode(m.Groups[1].Value);
-            else if(m.Groups[2].Success) {
-                if(m.Groups[2].Value=="/") stack.TryPop(out _);
-                else {stack.Push(folder);folder="";}
-            } else {
-                string url=System.Net.WebUtility.HtmlDecode(m.Groups[3].Value);
-                if(Address.Web(url)) yield return new(System.Net.WebUtility.HtmlDecode(m.Groups[4].Value),url,
-                    string.Join(" / ",stack.Reverse().Where(x=>x.Length>0)));
+        string folder = "";
+        foreach (Match m in Regex.Matches(html, """<H3[^>]*>(.*?)</H3>|<(/?)DL\b[^>]*>|<A\s+[^>]*?\bHREF\s*=\s*["']([^"']*)["'][^>]*>(.*?)</A>""",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline, TimeSpan.FromSeconds(3)))
+        {
+            if (m.Groups[1].Success) folder = System.Net.WebUtility.HtmlDecode(m.Groups[1].Value);
+            else if (m.Groups[2].Success)
+            {
+                if (m.Groups[2].Value == "/") stack.TryPop(out _);
+                else { stack.Push(folder); folder = ""; }
+            }
+            else
+            {
+                string url = System.Net.WebUtility.HtmlDecode(m.Groups[3].Value);
+                if (Address.Web(url)) yield return new(System.Net.WebUtility.HtmlDecode(m.Groups[4].Value), url,
+                    string.Join(" / ", stack.Reverse().Where(x => x.Length > 0)));
             }
         }
     }
     public static string Render(IEnumerable<Link> links)
     {
-        static string Encode(string s)=>System.Net.WebUtility.HtmlEncode(s);
-        var b=new System.Text.StringBuilder("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<meta charset=utf-8>\n<TITLE>Search</TITLE>\n<H1>Search</H1>\n<DL><p>\n");
-        foreach(var group in links.GroupBy(x=>x.Group)) {
-            if(group.Key!="")b.AppendLine($"<DT><H3>{Encode(group.Key)}</H3><DL><p>");
-            foreach(var x in group)b.AppendLine($"<DT><A HREF=\"{Encode(x.Url)}\">{Encode(x.Title)}</A>");
-            if(group.Key!="")b.AppendLine("</DL><p>");
+        static string Encode(string s) => System.Net.WebUtility.HtmlEncode(s);
+        var b = new System.Text.StringBuilder("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<meta charset=utf-8>\n<TITLE>Search</TITLE>\n<H1>Search</H1>\n<DL><p>\n");
+        foreach (var group in links.GroupBy(x => x.Group))
+        {
+            if (group.Key != "") b.AppendLine($"<DT><H3>{Encode(group.Key)}</H3><DL><p>");
+            foreach (var x in group) b.AppendLine($"<DT><A HREF=\"{Encode(x.Url)}\">{Encode(x.Title)}</A>");
+            if (group.Key != "") b.AppendLine("</DL><p>");
         }
         return b.AppendLine("</DL>").ToString();
     }

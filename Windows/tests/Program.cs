@@ -20,6 +20,10 @@ Check(Address.Matches("a.ads.example","ads.example") && !Address.Matches("badads
 Link[] links=[new("A & B","https://example.org/?a=1&b=2","Folder"),new("C","https://test.example/")];
 Check(BookmarkFile.Parse(BookmarkFile.Render(links)).SequenceEqual(links),"bookmarks roundtrip");
 Check(!BookmarkFile.Parse("<a href='javascript:alert(1)'>hi</a>").Any(),"unsafe import");
+var routes=new Dictionary<string,string>{{"example.org","One"},{"docs.example.org","Two"}};
+Check(Address.Route("docs.example.org",routes,["One","Two"])=="Two","route specificity");
+Check(Address.Route("docs.example.org",routes,["One"])=="One","removed destination");
+Check(Address.Route("badexample.org",routes,["One"])==null,"route boundary");
 var state=new State();
 var s1=new Session();
 var secret=new Page { Private=true, Url="https://private.example",Title="private title" };

@@ -29,6 +29,7 @@ jobs:
             if (Test-Path failure.log) { Get-Content failure.log }
             throw 'Smoke test failed'
           }
+          Get-Content timings.log
       - uses: actions/upload-artifact@v4
         with:
           name: Search-Windows-x64
