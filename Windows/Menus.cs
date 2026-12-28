@@ -34,6 +34,7 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         if(!Lit(e.Item))return;
         var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         var r=new Rectangle(Point.Empty,e.Item.Size);
+        if(e.ToolStrip is ToolStripDropDown drop) r.Width=Math.Min(r.Width,drop.ClientSize.Width-e.Item.Bounds.Left);
         r.Inflate(-U(e.ToolStrip,4),0);
         if(r.Width>1)Surface.Fill(g,r,U(e.ToolStrip,5),focus);
     }
@@ -137,7 +138,15 @@ partial class Browser
     {
         var entry=commands.FirstOrDefault(pair=>pair.Value.name==name);
         if(entry.Value.action==null)return;
-        Entry(m,title,entry.Value.action,new KeysConverter().ConvertToString(entry.Key)??"",enabled);
+        Entry(m,title,entry.Value.action,ShortcutLabel(entry.Key),enabled);
+    }
+
+    static string ShortcutLabel(Keys key)
+    {
+        string name = new KeysConverter().ConvertToString(key) ?? "";
+        return name.Replace("Oemcomma", ",", StringComparison.OrdinalIgnoreCase)
+            .Replace("Oemplus", "+", StringComparison.OrdinalIgnoreCase)
+            .Replace("OemMinus", "−", StringComparison.OrdinalIgnoreCase);
     }
 
     ContextMenuStrip AppMenu()
@@ -150,7 +159,7 @@ partial class Browser
         Rule(menu);
         CommandItem(menu,"Open Location…","Endereço");
         CommandItem(menu,"Switch Tab…","Localizar aba");
-        Entry(menu,"All Commands…",()=>Pick("Commands",commands.ToList(),x=>x.Value.name+"    "+new KeysConverter().ConvertToString(x.Key),x=>x.Value.action()));
+        Entry(menu,"All Commands…",()=>Pick("Commands",commands.ToList(),x=>x.Value.name+"    "+ShortcutLabel(x.Key),x=>x.Value.action()));
         var view=Branch(menu,"View");
         CommandItem(view,session.Folded?"Show Sidebar":"Hide Sidebar","Ocultar ou mostrar abas");
         CommandItem(view,session.Side?"Show Tabs Across the Top":"Show Tabs on the Left","Alternar posição das abas");
@@ -204,8 +213,10 @@ partial class Browser
         CommandItem(menu,"Reopen Closed Tab","Reabrir aba",closed.Count>0);
         try {
             string s=Clipboard.GetText().Trim();
-            if(s.Length is >0 and <4096 && !s.Any(char.IsWhiteSpace) && (Address.Web(s)||Address.Web("https://"+s)&&s.Contains('.'))){
-                var address=Address.Resolve(s,data.Engine);
+            if(s.Length is >0 and <4096 && !s.Any(char.IsWhiteSpace) && (Address.Web(s) ||
+                !s.Contains("://") && !s.StartsWith('.') && !s.EndsWith('.') &&
+                Uri.TryCreate("https://"+s,UriKind.Absolute,out var candidate) && candidate.Host.Contains('.'))){
+                var address=Address.Web(s)?s:"https://"+s;
                 if(Address.Web(address)){Rule(menu);Entry(menu,"Paste and Go",()=>New(address,current.Private));}
             }
         }catch(System.Runtime.InteropServices.ExternalException){}

@@ -87,6 +87,13 @@ partial class Browser
                 l.Loading = true; l.Reading = false;
                 if (p == current) { head.Loading = true; head.Invalidate(); }
             };
+            c.HistoryChanged += (_, _) =>
+            {
+                l.CanBack = c.CanGoBack;
+                l.CanForward = c.CanGoForward;
+                if (p != current) return;
+                head.CanBack = l.CanBack; head.CanForward = l.CanForward; head.Invalidate();
+            };
             c.SourceChanged += (_, _) =>
             {
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
@@ -136,7 +143,8 @@ partial class Browser
                         _ = c.ExecuteScriptAsync($"requestAnimationFrame(()=>requestAnimationFrame(()=>{{ if(scrollY===0 && location.href==={JsonSerializer.Serialize(p.Url)}) window.scrollTo(0,{target}); }}))");
                     }
                     var list = data.Profiles[p.Profile].History;
-                    list.RemoveAll(x => x.Url == c.Source);
+                    var visited = c.Source;
+                    list.RemoveAll(x => x.Url == visited);
                     list.Insert(0, new(c.DocumentTitle, c.Source, DateTime.Now.ToString("g")));
                     if (list.Count > 5000) list.RemoveRange(5000, list.Count - 5000);
                 }

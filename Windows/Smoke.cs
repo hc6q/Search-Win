@@ -110,6 +110,14 @@ partial class Browser
         if(await web!.ExecuteScriptAsync("document.querySelector('h1').textContent")!="\"Markdown test\"") throw new Exception("Markdown");
         Navigate(url);
         await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
+        New(url);
+        await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
+        var second=current;
+        var regularWatch=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<40;i++){ SelectPage(i%2==0?first:second); tabs.Update(); }
+        double regularMean=regularWatch.Elapsed.TotalMilliseconds/40;
+        if (live.Count!=2 || live[first].View.Visible || !live[second].View.Visible) throw new Exception("Renderer visibility");
+        ClosePage(second);
         New(url,true);
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
@@ -131,7 +139,7 @@ partial class Browser
         watch.Restart();
         for(int i=0;i<100;i++){ Cycle(1); tabs.Update(); }
         result+=$"; select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
-        result+=$"; warm WebView2 selection and strip paint mean {switchMean:F2} ms";
+        result+=$"; regular warm switch {regularMean:F2} ms; regular/private warm switch {switchMean:F2} ms";
         File.WriteAllText("timings.log",result);
         session.Tabs.RemoveRange(1,1000);
         SelectPage(first);

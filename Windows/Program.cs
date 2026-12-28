@@ -77,7 +77,7 @@ sealed class Live
     public required WebView2 View;
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
-    public bool Suspended, Loading, Reading, Preview, StartingPreview;
+    public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
     public int Downloads;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
@@ -263,8 +263,9 @@ partial class Browser : Form
         if (IsDisposed || current == null) return;
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
-        tip.SetToolTip(foot, "Menu    ·    " + session.Profile + " / " + session.Space);
-        head.CanBack = web?.CanGoBack == true; head.CanForward = web?.CanGoForward == true;
+        var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
+        if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
+        head.CanBack = active?.CanBack == true; head.CanForward = active?.CanForward == true;
         head.Loading = active?.Loading == true; head.Invalidate();
         var visible=session.Visible;
         if(visible.Count==1 && IsEmpty(current))visible.Clear();
@@ -290,10 +291,11 @@ partial class Browser : Form
         session.Profile = p.Profile; session.Space = p.Space;
         if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;
-        input.Text = p.Url;
-        Arrange(); Changed();
-        if (p.Url == "") FocusAddress();
-        else { DismissAddress(); stage.Focus(); _ = ShowPage(p); }
+        if (p.Url == "") { input.Clear(); FocusAddress(); }
+        else DismissAddress();
+        Arrange(focusPage: p.Url != "");
+        Changed();
+        if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
     void ClosePage(Page p,bool remember=true)
@@ -327,7 +329,7 @@ partial class Browser : Form
         if (!panes.Contains(other)) panes.Add(other);
         SelectPage(other);
     }
-    void Arrange()
+    void Arrange(bool focusPage = false)
     {
         if (panes.Count == 0 || stage.ClientSize.Width < 1) return;
         if (cuts.Count != panes.Count - 1)
@@ -350,7 +352,7 @@ partial class Browser : Form
                 dividers.Add(d); stage.Controls.Add(d);
             }
         }
-        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.View.Hide(); }
+
         int left = 0;
         for (int i = 0; i < panes.Count; i++)
         {
@@ -359,10 +361,17 @@ partial class Browser : Form
             {
                 l.View.SetBounds(left, 0, Math.Max(1, right - left), stage.Height);
                 if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
-                l.View.Show();
+                if (!l.View.Visible)
+                {
+                    l.View.BringToFront();
+                    l.View.Show();
+                }
+                if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
             }
             if (i < cuts.Count) dividers[i].SetBounds(right, 0, Px(5), stage.Height);
             left = right + Px(5);
         }
+        // Keep the outgoing renderer behind the new page until the focus handoff.
+        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.View.Hide(); }
     }
 }

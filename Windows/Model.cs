@@ -51,7 +51,19 @@ public class Session
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
-    public List<Page> Visible => Tabs.Where(t => t.Space == Space && t.Profile == Profile).OrderByDescending(t => t.Pinned).ToList();
+    public List<Page> Visible
+    {
+        get
+        {
+            // Stable partition without sorting or allocating an index for every tab.
+            var result = new List<Page>(Math.Min(Tabs.Count, 128));
+            foreach (var page in Tabs)
+                if (page.Pinned && page.Profile == Profile && page.Space == Space) result.Add(page);
+            foreach (var page in Tabs)
+                if (!page.Pinned && page.Profile == Profile && page.Space == Space) result.Add(page);
+            return result;
+        }
+    }
     public Session Snapshot(Page? current, IEnumerable<Page>? panes = null, IReadOnlyList<double>? cuts = null)
     {
         var copy = (Session)MemberwiseClone();
