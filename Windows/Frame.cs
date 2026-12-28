@@ -167,7 +167,8 @@ partial class Browser
             var line = e.Bounds; line.Inflate(-Px(15), 0);
             TextRenderer.DrawText(e.Graphics, matches.Items[e.Index]?.ToString(), Font, line, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
         };
-        Controls.AddRange([matches, address, head, foot, railLine, tabs, favorites, stage]);
+        InstallFold();
+        Controls.AddRange([matches, address, chrome, favorites, stage]);
         tip.SetToolTip(foot, "Menu   ·   Espaços e perfis");
         head.AccessibleName = "Fechar, minimizar, maximizar, voltar, avançar e recarregar";
         foot.AccessibleName = "Menu e espaços";

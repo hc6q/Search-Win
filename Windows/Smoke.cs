@@ -54,7 +54,14 @@ partial class Browser
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception("Sidebar metrics");
         session.Side=false;LayoutFrame();
         CaptureFrame("horizontal");
-        session.Side=true;session.Tabs.Clear();session.Tabs.Add(empty);
+        session.Folded=true;LayoutFrame();
+        if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded strip");
+        session.Side=true;LayoutFrame();
+        if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded column");
+        shownFraction=1;PositionFold();
+        if(!chrome.Visible || chrome.Left!=0 || stage.Left!=0)throw new Exception("Floating column");
+        session.Folded=false;LayoutFrame();
+        session.Tabs.Clear();session.Tabs.Add(empty);
         SelectPage(empty);LayoutFrame();
         if(!address.Visible || address.Width!=Px(560))throw new Exception("Address metrics");
         string file = Path.Combine(Program.Root,"article.html");

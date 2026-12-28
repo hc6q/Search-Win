@@ -200,7 +200,7 @@ partial class Browser : Form
         paper = dark ? Surface.Gray(28) : Color.White;
         ink = dark ? Surface.Gray(237) : Surface.Gray(23);
         selected = dark ? Surface.Gray(45) : Surface.Gray(239);
-        foreach (Control c in Controls)
+        foreach (Control c in Controls.Cast<Control>().Concat(chrome.Controls.Cast<Control>()))
         {
             c.BackColor = paper; c.ForeColor = ink;
             if (c is Button b) b.FlatAppearance.MouseOverBackColor = selected;
@@ -227,10 +227,9 @@ partial class Browser : Form
     {
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
-        bool side = session.Side && !session.Folded;
-        head.Visible = foot.Visible = !full;
-        tabs.Visible = !session.Folded && !full;
-        railLine.Visible = !full;
+        bool side = session.Side;
+        chrome.Size = side ? new Size(Px(232),h) : new Size(w,Px(40));
+        SetFold(session.Folded && !full);
         favorites.Visible = data.BookmarksBar && !full;
         if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; return; }
         int rail = side ? Px(232) : 0;
@@ -247,6 +246,7 @@ partial class Browser : Form
             tabs.SetBounds(Px(174), Px(3), Math.Max(1, w - Px(242)), Px(36));
             railLine.SetBounds(0, top - 1, w, 1);
         }
+        if(session.Folded) { rail=0; top=0; }
         if (data.BookmarksBar)
         {
             favorites.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), Px(29));

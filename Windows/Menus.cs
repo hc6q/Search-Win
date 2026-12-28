@@ -110,6 +110,8 @@ partial class Browser
     {
         var menu=new ContextMenuStrip{ShowCheckMargin=true,ShowImageMargin=false};
         StyleMenu(menu);
+        menu.Opened+=(_,_)=>openPopups++;
+        menu.Closed+=(_,_)=>openPopups--;
         menu.Closed+=(_,_)=>{if(IsHandleCreated)BeginInvoke(menu.Dispose);else menu.Dispose();};
         return menu;
     }
@@ -203,7 +205,7 @@ partial class Browser
     void MenuList()
     {
         var m=AppMenu();
-        if(session.Side&&!session.Folded)m.Show(foot,new Point(Px(8),0),ToolStripDropDownDirection.AboveRight);
+        if(session.Side)m.Show(foot,new Point(Px(8),0),ToolStripDropDownDirection.AboveRight);
         else m.Show(foot,new Point(foot.Width,foot.Height),ToolStripDropDownDirection.BelowLeft);
     }
     ContextMenuStrip ColumnMenu()
@@ -255,6 +257,8 @@ partial class Browser
         }
         void Cancel(object? sender,EventArgs e){menu.Close();Finish();}
         view.Disposed+=Cancel;
+        menu.Opened+=(_,_)=>openPopups++;
+        menu.Closed+=(_,_)=>openPopups--;
         menu.Closed+=(_,_)=>{if(IsHandleCreated)BeginInvoke(Finish);else Finish();};
         try{menu.Show(view,request.Location);}
         catch{Finish();throw;}
