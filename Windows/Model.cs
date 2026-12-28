@@ -50,6 +50,8 @@ public class Session
     public string Profile { get; set; } = "Default";
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
+    public bool RightSide { get; set; }
+    public int SideWidth { get; set; } = 232;
     [System.Text.Json.Serialization.JsonIgnore]
     public List<Page> Visible
     {

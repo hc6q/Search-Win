@@ -164,7 +164,8 @@ partial class Browser
         Entry(menu,"All Commands…",()=>Pick("Commands",commands.ToList(),x=>x.Value.name+"    "+ShortcutLabel(x.Key),x=>x.Value.action()));
         var view=Branch(menu,"View");
         CommandItem(view,session.Folded?"Show Sidebar":"Hide Sidebar","Ocultar ou mostrar abas");
-        CommandItem(view,session.Side?"Show Tabs Across the Top":"Show Tabs on the Left","Alternar posição das abas");
+        CommandItem(view,session.Side?"Show Tabs Across the Top":session.RightSide?"Show Tabs on the Right":"Show Tabs on the Left","Alternar posição das abas");
+        if(session.Side)Entry(view,"Sidebar on the Right",()=>{session.RightSide=!session.RightSide;LayoutFrame();Program.Dirty=true;},check:session.RightSide);
         Entry(view,"Show Bookmarks Bar",()=>{data.BookmarksBar=!data.BookmarksBar;Program.Dirty=true;foreach(var b in Program.Open)b.LayoutFrame();},check:data.BookmarksBar);
         Rule(view);
         CommandItem(view,"Zoom In","Ampliar",web!=null);

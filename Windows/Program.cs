@@ -228,18 +228,23 @@ partial class Browser : Form
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
         bool side = session.Side;
-        chrome.Size = side ? new Size(Px(232),h) : new Size(w,Px(40));
+        int column = Math.Min(Px(Math.Clamp(session.SideWidth,120,440)),Math.Max(Px(120),w-Px(240)));
+        tabs.RightColumn = side && session.RightSide;
+        chrome.Size = side ? new Size(column,h) : new Size(w,Px(40));
         SetFold(session.Folded && !full);
         favorites.Visible = data.BookmarksBar && !full;
         if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; return; }
-        int rail = side ? Px(232) : 0;
+        int rail = side ? column : 0;
+        int inset = side && session.RightSide ? 1 : 0;
+        grip.Visible=side;
+        if(side) grip.SetBounds(session.RightSide?0:rail-Px(5),0,Px(5),h);
         int top = side ? 0 : Px(40);
-        head.SetBounds(0, 0, side ? rail - 1 : Px(174), Px(32));
-        foot.SetBounds(side ? 0 : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
+        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32));
+        foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            tabs.SetBounds(0, Px(42), rail - 1, Math.Max(1, h - Px(74)));
-            railLine.SetBounds(rail - 1, 0, 1, h);
+            tabs.SetBounds(inset, Px(42), rail - 1, Math.Max(1, h - Px(74)));
+            railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
         else
         {
@@ -249,11 +254,11 @@ partial class Browser : Form
         if(session.Folded) { rail=0; top=0; }
         if (data.BookmarksBar)
         {
-            favorites.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), Px(29));
+            favorites.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), Px(29));
             top += Px(29);
             BuildFavorites();
         }
-        stage.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), h - top);
+        stage.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), h - top);
         PositionAddress();
         if (current != null) RefreshTabs();
     }

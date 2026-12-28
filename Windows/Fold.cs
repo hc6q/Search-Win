@@ -10,9 +10,31 @@ partial class Browser
     long movingSince, atEdge, away;
     bool showing, trackingFold;
     int openPopups;
+    int SideX => session.RightSide ? ClientSize.Width-chrome.Width : 0;
+    readonly Panel grip = new() { Cursor=Cursors.VSplit };
+    bool pulling;
     void InstallFold()
     {
-        chrome.Controls.AddRange([head,foot,railLine,tabs]);
+        chrome.Controls.AddRange([grip,head,foot,railLine,tabs]);
+        grip.Paint += (_,e) => {
+            using var pen = new Pen(railLine.BackColor);
+            int x = session.RightSide ? 0 : grip.Width-1;
+            e.Graphics.DrawLine(pen,x,0,x,grip.Height);
+        };
+        grip.MouseDown += (_,e) => {
+            if(e.Button!=MouseButtons.Left)return;
+            if(e.Clicks==2) { session.SideWidth=232; LayoutFrame(); Program.Dirty=true; return; }
+            pulling=grip.Capture=true;
+        };
+        grip.MouseCaptureChanged += (_,_) => { if(!grip.Capture)pulling=false; };
+        grip.MouseMove += (_,e) => {
+            if(!pulling || e.Button!=MouseButtons.Left)return;
+            int x=PointToClient(Cursor.Position).X;
+            int width=Math.Clamp((int)Math.Round((session.RightSide?ClientSize.Width-x:x)*96d/DeviceDpi),120,440);
+            if(session.SideWidth==width)return;
+            session.SideWidth=width;
+            LayoutFrame(); Program.Dirty=true;
+        };
         chrome.MouseDown += (_,e) => { if(e.Button==MouseButtons.Left) DragFrame(); };
         edgeTimer.Tick += (_,_) => TrackEdge();
         FormClosed += (_,_) => edgeTimer.Dispose();
@@ -37,12 +59,12 @@ partial class Browser
         }
         if (full) { chrome.Hide(); return; }
         if(enabled) PositionFold();
-        else { chrome.Location=Point.Empty; chrome.Show(); }
+        else { chrome.Location=session.Side?new Point(SideX,0):Point.Empty; chrome.Show(); }
     }
     void PositionFold()
     {
         int distance = (int)Math.Round((1-shownFraction)*(session.Side?chrome.Width:chrome.Height));
-        chrome.Location = session.Side ? new Point(-distance,0) : new Point(0,-distance);
+        chrome.Location = session.Side ? new Point(SideX+(session.RightSide?distance:-distance),0) : new Point(0,-distance);
         chrome.Visible = shownFraction>0;
         if(chrome.Visible && Controls.GetChildIndex(chrome)!=0) chrome.BringToFront();
     }
@@ -67,9 +89,9 @@ partial class Browser
         long now=Stopwatch.GetTimestamp();
         double Seconds(long stamp)=>Stopwatch.GetElapsedTime(stamp,now).TotalSeconds;
         Point p=PointToClient(Cursor.Position);
-        int axis=session.Side?p.X:p.Y;
+        int axis=session.Side?(session.RightSide?ClientSize.Width-1-p.X:p.X):p.Y;
         bool inside=ClientRectangle.Contains(p);
-        if(openPopups>0 || tabs.Capture || head.Capture || foot.Capture) away=0;
+        if(pulling || openPopups>0 || tabs.Capture || head.Capture || foot.Capture) away=0;
         else if(!showing)
         {
             if(inside && axis<Px(session.Side?6:12) && MouseButtons==MouseButtons.None)

@@ -34,7 +34,7 @@ sealed class FrameBar : Panel
     {
         if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
         if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
-        if (x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
+        if (Width>=U(158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
         return -1;
     }
     protected override void OnMouseMove(MouseEventArgs e)
@@ -64,6 +64,11 @@ sealed class FrameBar : Panel
         float w = Width * 96f / DeviceDpi;
         var gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 148 : 140);
         using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        if ((Footer && hover is 6 or 7) || (!Footer && hover is >=3 and <=5))
+        {
+            int center = Footer ? (hover==6?17:(int)w-17) : (int)w-72+(hover-3)*29;
+            Surface.Fill(g,new Rectangle(center-12,4,24,24),7,Surface.Gray(BackColor.GetBrightness()<.5?45:239));
+        }
         if (Footer)
         {
             for (int i = 0; i < 3; i++)
@@ -77,7 +82,7 @@ sealed class FrameBar : Panel
             if (hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
-        Color[] lights = [Color.FromArgb(255, 95, 87), Color.FromArgb(255, 189, 46), Color.FromArgb(40, 201, 64)];
+        Color[] lights = [Color.FromArgb(236, 103, 101), Color.FromArgb(242, 202, 68), Color.FromArgb(101, 196, 102)];
         for (int i = 0; i < 3; i++)
         {
             int x = 16 + 23 * i;
@@ -92,7 +97,7 @@ sealed class FrameBar : Panel
                 if (i == 2) { g.DrawLine(glyph, x - 3, 16, x + 3, 16); g.DrawLine(glyph, x, 13, x, 19); }
             }
         }
-        if (hover < 3) return;
+        if (hover < 3 || w < 158) return;
         for (int i = 0; i < 3; i++)
         {
             float x = w - 72 + i * 29;

@@ -27,6 +27,7 @@ sealed class TabStrip : Panel
 {
     List<Page> pages = [];
     Page? selected, hover, pressed;
+    public bool RightColumn;
     bool vertical, plusHover, plusDown, closeDown;
     int pins, columns, rowsTop, extent, offset, maximum;
     readonly ToolTip tooltip = new();
@@ -209,7 +210,10 @@ sealed class TabStrip : Panel
             else
             {
                 if (!pin) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
-                string initial = System.Globalization.StringInfo.GetNextTextElement(p.Label.TrimStart().Length == 0 ? "·" : p.Label.TrimStart()).ToUpperInvariant();
+                string domain=p.Host;
+                if(domain.StartsWith("www.",StringComparison.OrdinalIgnoreCase))domain=domain[4..];
+                string name=domain.Length>0?domain:p.Label.TrimStart();
+                string initial=System.Globalization.StringInfo.GetNextTextElement(name.Length==0?"·":name).ToUpperInvariant();
                 TextRenderer.DrawText(g, initial, pin ? font : small, pin ? cell : icon, pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (pin || plus && !vertical) return;
@@ -227,7 +231,7 @@ sealed class TabStrip : Panel
         {
             int size = Math.Max(U(20), Length * Length / (Length + maximum));
             int start = (int)((Length - size) * (double)offset / maximum);
-            Surface.Fill(g, vertical ? new Rectangle(Width - U(5), start, U(3), size) : new Rectangle(start, Height - U(3), size, U(2)), U(1), faint);
+            Surface.Fill(g, vertical ? new Rectangle(RightColumn ? U(6) : Width - U(8), start, U(3), size) : new Rectangle(start, Height - U(3), size, U(2)), U(1), faint);
         }
         int firstPin = Offset / U(38) * (vertical ? columns : 1);
         int lastPin = Math.Min(pins, ((Offset + Length) / U(38) + 1) * (vertical ? columns : 1));
@@ -265,7 +269,7 @@ sealed class TabStrip : Panel
         var p = pages.ElementAtOrDefault(index);
         if (p == null)
         {
-            if (e.Button == MouseButtons.Left && (vertical ? e.X > Width : e.Y > Height)) Divide?.Invoke(source);
+            if (e.Button == MouseButtons.Left && (vertical ? (RightColumn ? e.X < 0 : e.X > Width) : e.Y > Height)) Divide?.Invoke(source);
             return;
         }
         if (p != source) { if (e.Button == MouseButtons.Left) Reorder?.Invoke(source, p); return; }
