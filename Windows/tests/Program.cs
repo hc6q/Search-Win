@@ -1,59 +1,98 @@
 using Search;
 using System.Diagnostics;
 
-int count=0;
-void Check(bool ok,string name)
+int count = 0;
+void Check(bool ok, string name)
 {
-    if(!ok) throw new Exception(name);
+    if (!ok) throw new Exception(name);
     count++;
 }
-string Resolve(string s)=>Address.Resolve(s,Address.Engines[0]);
-Check(Resolve("example.org")=="https://example.org/","domain");
-Check(Resolve("localhost:4321/a")=="http://localhost:4321/a","localhost");
-Check(Resolve("127.0.0.1:8000")=="http://127.0.0.1:8000/","loopback");
-Check(Resolve("a b&ç").EndsWith("a%20b%26%C3%A7"),"query");
-foreach(var template in Address.Engines) Check(Address.Web(Address.Resolve("query",template)),"engine "+template);
-foreach(var s in new[]{"data:text/html,hi","javascript:alert(1)","file:///c:/tmp","https://user@example.org","ftp://host"}) Check(Resolve(s)=="","scheme "+s);
-Check(!Address.Suggestible("foo@example.org") && !Address.Suggestible("123456") && !Address.Suggestible("host.test") && Address.Suggestible("café verde"),"suggestion filters");
-Check(Address.Clean("https://example.org/?utm_source=b&x=a&fbclid=abc#t")=="https://example.org/?x=a#t","link cleaning");
-Check(Address.Matches("a.ads.example","ads.example") && !Address.Matches("badads.example","ads.example"),"domain boundary");
-Link[] links=[new("A & B","https://example.org/?a=1&b=2","Folder"),new("C","https://test.example/")];
-Check(BookmarkFile.Parse(BookmarkFile.Render(links)).SequenceEqual(links),"bookmarks roundtrip");
-Check(!BookmarkFile.Parse("<a href='javascript:alert(1)'>hi</a>").Any(),"unsafe import");
-var routes=new Dictionary<string,string>{{"example.org","One"},{"docs.example.org","Two"}};
-Check(Address.Route("docs.example.org",routes,["One","Two"])=="Two","route specificity");
-Check(Address.Route("docs.example.org",routes,["One"])=="One","removed destination");
-Check(Address.Route("badexample.org",routes,["One"])==null,"route boundary");
-var state=new State();
-var s1=new Session();
-var secret=new Page { Private=true, Url="https://private.example",Title="private title" };
-var p1=new Page { Url="https://example.org" };
-var p2=new Page { Pinned=true, Url="https://work.example" };
-s1.Tabs.AddRange([p1,secret,p2,new Page{Space="Two"},new Page{Profile="Other"}]);
-Check(s1.Visible.SequenceEqual([p2,p1,secret]),"visible tab ordering");
+string Resolve(string s) => Address.Resolve(s, Address.Engines[0]);
+Check(Resolve("example.org") == "https://example.org/", "domain");
+Check(Resolve("localhost:4321/a") == "http://localhost:4321/a", "localhost");
+Check(Resolve("127.0.0.1:8000") == "http://127.0.0.1:8000/", "loopback");
+Check(Resolve("a b&ç").EndsWith("a%20b%26%C3%A7"), "query");
+foreach (var template in Address.Engines) Check(Address.Web(Address.Resolve("query", template)), "engine " + template);
+foreach (var s in new[] { "data:text/html,hi", "javascript:alert(1)", "file:///c:/tmp", "https://user@example.org", "ftp://host" }) Check(Resolve(s) == "", "scheme " + s);
+Check(!Address.Suggestible("foo@example.org") && !Address.Suggestible("123456") && !Address.Suggestible("host.test") && Address.Suggestible("café verde"), "suggestion filters");
+Check(Address.Clean("https://example.org/?utm_source=b&x=a&fbclid=abc#t") == "https://example.org/?x=a#t", "link cleaning");
+Check(Address.Matches("a.ads.example", "ads.example") && !Address.Matches("badads.example", "ads.example"), "domain boundary");
+Link[] links = [new("A & B", "https://example.org/?a=1&b=2", "Folder"), new("C", "https://test.example/")];
+Check(BookmarkFile.Parse(BookmarkFile.Render(links)).SequenceEqual(links), "bookmarks roundtrip");
+Check(!BookmarkFile.Parse("<a href='javascript:alert(1)'>hi</a>").Any(), "unsafe import");
+var routes = new Dictionary<string, string> { { "example.org", "One" }, { "docs.example.org", "Two" } };
+Check(Address.Route("docs.example.org", routes, ["One", "Two"]) == "Two", "route specificity");
+Check(Address.Route("docs.example.org", routes, ["One"]) == "One", "removed destination");
+Check(Address.Route("badexample.org", routes, ["One"]) == null, "route boundary");
+var state = new State();
+var s1 = new Session();
+var secret = new Page { Private = true, Url = "https://private.example", Title = "private title" };
+var p1 = new Page { Url = "https://example.org" };
+var p2 = new Page { Pinned = true, Url = "https://work.example" };
+s1.Tabs.AddRange([p1, secret, p2, new Page { Space = "Two" }, new Page { Profile = "Other" }]);
+Check(s1.Visible.SequenceEqual([p2, p1, secret]), "visible tab ordering");
 state.Windows.Add(s1.Snapshot(p2));
-Check(state.Windows[0].Selected==1 && s1.Snapshot(secret).Selected==0,"private selection");
+Check(state.Windows[0].Selected == 1 && s1.Snapshot(secret).Selected == 0, "private selection");
 state.Profiles["Default"].For("example.org").Hidden.Add("#banner");
-state.Profiles["Other"]=new();
-var path=Path.GetTempFileName();
-try {
+state.Profiles["Other"] = new();
+var path = Path.GetTempFileName();
+try
+{
     state.Save(path);
-    Check(!File.ReadAllText(path).Contains("private"),"private serialization");
-    var restored=State.Load(path);
-    Check(restored.Windows[0].Tabs.Count==4 && restored.Windows[0].Tabs[1].Pinned,"restore");
-    Check(restored.Profiles["Other"].Sites.Count==0 && restored.Profiles["Default"].Sites["example.org"].Hidden.Single()=="#banner","site rules");
-    for(int i=0;i<1000;i++)s1.Tabs.Add(new(){Url="https://example.org/"+i});
-    state.Windows[0]=s1.Snapshot(p1);
+    Check(!File.ReadAllText(path).Contains("private"), "private serialization");
+    var restored = State.Load(path);
+    Check(restored.Windows[0].Tabs.Count == 4 && restored.Windows[0].Tabs[1].Pinned, "restore");
+    Check(restored.Profiles["Other"].Sites.Count == 0 && restored.Profiles["Default"].Sites["example.org"].Hidden.Single() == "#banner", "site rules");
+    for (int i = 0; i < 1000; i++) s1.Tabs.Add(new() { Url = "https://example.org/" + i });
+    state.Windows[0] = s1.Snapshot(p1);
     state.Save(path);
-    var watch=Stopwatch.StartNew();
-    for(int i=0;i<50;i++)Check(State.Load(path).Windows[0].Tabs.Count==1004,"bulk restore");
-    Console.WriteLine($"1004 tabs · mean model load {watch.Elapsed.TotalMilliseconds/50:F2} ms");
-} finally { File.Delete(path); }
-var json=Transfer.Spaces([p1,p2,secret]);
-Check(!json.Contains("private") && Transfer.ReadSpaces(json).Count==2,"portable spaces");
-Check(Transfer.ReadSpaces(json).First().Pinned,"pin transfer");
-var settings=Transfer.Settings(new State{Theme="Escuro",Shield=false},new Session{Side=false});
-Transfer.Apply(settings,state,s1);
-Check(!s1.Side && !state.Shield && state.Theme=="Escuro","settings");
-Check(s1.Snapshot(p2,[p1,secret,p2]).SplitTabs.SequenceEqual([0,1]),"split privacy");
+    var watch = Stopwatch.StartNew();
+    for (int i = 0; i < 50; i++) Check(State.Load(path).Windows[0].Tabs.Count == 1004, "bulk restore");
+    Console.WriteLine($"1004 tabs · mean model load {watch.Elapsed.TotalMilliseconds / 50:F2} ms");
+}
+finally { File.Delete(path); }
+var json = Transfer.Spaces([p1, p2, secret]);
+Check(!json.Contains("private") && Transfer.ReadSpaces(json).Count == 2, "portable spaces");
+Check(Transfer.ReadSpaces(json).First().Pinned, "pin transfer");
+var settings = Transfer.Settings(new State { Theme = "Escuro", Shield = false }, new Session { Side = false });
+Transfer.Apply(settings, state, s1);
+Check(!s1.Side && !state.Shield && state.Theme == "Escuro", "settings");
+Check(s1.Snapshot(p2, [p1, secret, p2]).SplitTabs.SequenceEqual([0, 1]), "split privacy");
+var fixtureRoot = Directory.CreateTempSubdirectory("SearchCrx");
+try
+{
+    const string sample = "abcdefghijklmnopabcdefghijklmnop";
+    Check(StorePackage.Letters(Convert.FromHexString("0123456789ABCDEF0123456789ABCDEF")) == sample, "id encoding");
+    foreach (string input in new[] { sample, "https://chromewebstore.google.com/detail/test/" + sample + "?hl=en", "https://chrome.google.com/webstore/detail/" + sample })
+        Check(StorePackage.ParseId(input) == sample, "store URL");
+    foreach (string input in new[] { "https://example.org/detail/" + sample, "https://chromewebstore.google.com/?id=" + sample, "http://chromewebstore.google.com/detail/" + sample, "https://name@chromewebstore.google.com/detail/" + sample })
+        Check(StorePackage.ParseId(input) == null, "invalid listing");
+    void Refuse(string id, byte[] bytes, string test)
+    {
+        bool rejected = false;
+        try { StorePackage.Prepare(bytes, id, fixtureRoot.FullName); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, test);
+    }
+    foreach (bool ec in new[] { false, true })
+    {
+        var (id, bytes) = CrxFixture.Make(ec);
+        var package = StorePackage.Prepare(bytes, id, fixtureRoot.FullName);
+        Check(package.Name == "Search fixture" && package.Version == "1.0", "verified metadata");
+        Check(package.Permissions.Length == 2 && package.Permissions.Contains("storage"), "permissions");
+        Check(File.Exists(Path.Combine(package.DirectoryPath, "content.js")) && !Directory.Exists(Path.Combine(package.DirectoryPath, "_metadata")), "file layout");
+        Refuse(sample, bytes, "wrong id");
+        Refuse(id, bytes[..15], "truncated header");
+        bytes[^1] ^= 1;
+        Refuse(id, bytes, "modified payload");
+    }
+    foreach (string entryPath in new[] { "../escape.js", "/root.js", "aux.txt", "drive:file", "sub\\bad.js" })
+    {
+        var bad = CrxFixture.Make(true, entryPath);
+        Refuse(bad.Id, bad.Bytes, "invalid archive name");
+    }
+    var theme = CrxFixture.Make(true, manifest: "{\"theme\":{}}");
+    Refuse(theme.Id, theme.Bytes, "Chrome theme");
+}
+finally { fixtureRoot.Delete(true); }
 Console.WriteLine($"{count} assertions passed");

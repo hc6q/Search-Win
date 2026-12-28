@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../Model.cs" />
     <Compile Include="../Transfer.cs" />
+    <Compile Include="../StorePackage.cs" />
   </ItemGroup>
 </Project>

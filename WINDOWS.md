@@ -2,6 +2,8 @@
 
 Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
 
+A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A instalação da Chrome Web Store descrita abaixo está na branch windows após essa versão.
+
 ## Instalação
 
 1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.
@@ -32,6 +34,12 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 | Ctrl+O, Ctrl+P, F11, F12 | Arquivo local, imprimir, tela cheia, DevTools |
 | Ctrl+Alt+Espaço | Abrir aba a partir de outro programa, se ativado |
 
+### Extensões na branch windows
+
+Abra uma página comum e escolha **☰ → Extensões → Loja Chrome**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **☰ → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
+
+O download é feito pelo serviço de atualização do Google somente após a solicitação. O Search verifica o pacote CRX3 e a identidade do editor, lê o manifesto e mantém a pasta extraída em `%LOCALAPPDATA%\SearchWin\Extensions`. Uma assinatura válida identifica a origem do pacote e não garante que a extensão seja confiável. O limite é 64 MiB para download e 256 MiB extraídos. A instalação depende da disponibilidade do pacote e do suporte do WebView2 às APIs usadas. As extensões da loja ainda não são atualizadas automaticamente.
+
 ### Dados e privacidade
 
 - O arquivo `session.json` contém URLs, títulos, histórico, caminhos de downloads, favoritos, regras e preferências em texto simples. Trate o arquivo como privado. Cookies, dados de sites e preenchimento de formulários são geridos pelo WebView2 na pasta `Web`.
@@ -53,7 +61,7 @@ A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara 
 | Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |
 | History, Bookmarks, Downloads, Import | Painéis pesquisáveis, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |
 | Passwords, Passkeys, MessageCodeTarget, Cards | Opções de senha e formulários do WebView2. Sem cofre próprio, migração de senhas, interface de passkeys equivalente, códigos do Mensagens ou cartões personalizados. |
-| Extensions, Crx, ExtensionShims | Instalar pasta, ativar, desativar e remover por perfil. Sem fluxo de instalação da Chrome Web Store, verificação CRX3 própria, APIs suplementares do Search, gerenciamento completo de popups e integração nativa de extensões. |
+| Extensions, Crx, ExtensionShims | Instalar pasta ou pacote CRX3 da loja com verificação da assinatura, ativar, desativar e remover por perfil. Sem APIs suplementares do Search, gerenciamento completo de popups e integração nativa de extensões. |
 | Player, NativePiP, Screenshots, Inspector | Picture-in-picture do motor, captura da área visível, impressão, PDF e DevTools do WebView2. Faltam controles avançados de mídia, captura longa e pacotes especiais de inspeção. |
 | Themes, HomeGrid, Shortcuts, HotKey | Aparência clara, escura e do sistema, cor e imagem próprias, atalhos editáveis e atalho global opcional. Faltam galerias, murais, grade de início e gestos equivalentes. |
 | Windows, AppSites, Proxy, Scripting, Updater | Registro opcional de navegador e encaminhamento de links entre processos. Sem aplicativos independentes por site, controle de proxy por perfil, automação AppleScript/MCP equivalente, instalador assinado ou atualizador do Search. |

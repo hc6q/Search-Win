@@ -206,6 +206,12 @@ partial class Browser
         Item("Modo de leitura", Reader);
         Item("Capturar página", Screenshot);
         Item("Salvar PDF", Pdf);
+        if (!current.Private && web is { } storeView && StorePackage.ParseId(storeView.Source) != null)
+        {
+            string listing = storeView.Source;
+            var profile = storeView.Profile;
+            Item("Instalar extensão desta página", () => _ = InstallFromStore(profile, listing));
+        }
         Item("Extensões", Extensions);
         Item("Configurações", Settings);
         m.Show(menu, 0, menu.Height);

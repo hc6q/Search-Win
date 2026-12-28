@@ -173,13 +173,13 @@ partial class Browser
         var profile = c.Profile;
         var all = await profile.GetBrowserExtensionsAsync();
         Pick("Extensões · selecione para ativar/desativar", all, x => (x.IsEnabled ? "✓  " : "    ") + x.Name, async x => await x.EnableAsync(!x.IsEnabled),
-            null, ("Carregar", async () =>
+            null, ("Loja Chrome", () => _ = InstallFromStore(profile)), ("Pasta local", async () =>
             {
                 using var d = new FolderBrowserDialog();
                 if (d.ShowDialog(this) == DialogResult.OK && Confirm("A extensão poderá acessar seus sites. Confiar nesta pasta?"))
                     await profile.AddBrowserExtensionAsync(d.SelectedPath);
             }
-        ), ("Remover", () => Pick("Remover", all, x => x.Name, async x => { if (Confirm("Remover " + x.Name + "?")) await x.RemoveAsync(); })));
+        ), ("Remover", () => Pick("Remover", all, x => x.Name, async x => await RemoveExtension(profile, x))));
     }
     void Settings()
     {

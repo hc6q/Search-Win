@@ -27,9 +27,20 @@ partial class Browser
         web.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
         library.For("fixture.test").Hidden.Add("#banner");
         await InstallStyles(current,web);
+        var fixture=CrxFixture.Make();
+        var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions"));
+        var extension=await web.Profile.AddBrowserExtensionAsync(package.DirectoryPath);
+        if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         if(await web.ExecuteScriptAsync("[...document.querySelectorAll('p')].every(x=>getComputedStyle(x).display==='none') && document.querySelector('main').offsetHeight>0")!="true")throw new Exception("Filter CSS");
+        for(int retry=0;await web.ExecuteScriptAsync("document.documentElement.dataset.searchFixture === 'on'")!="true";retry++){
+            if(retry==100)throw new Exception("Extension content script");
+            await Task.Delay(50);
+        }
+        await extension.EnableAsync(false);
+        await extension.RemoveAsync();
+        if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(library.History.First().Url!=current.Url)throw new Exception("History");
         data.BookmarksBar=true;
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
