@@ -1,0 +1,37 @@
+name: Windows
+on:
+  push:
+    paths: ["Windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project tests -c Release
+      - run: dotnet publish Search.csproj -c Release -o dist
+      - run: dotnet build Search.csproj -c Debug -p:DefineConstants=SMOKE
+      - name: WebView2 smoke test
+        shell: pwsh
+        run: |
+          $app = Start-Process '.\bin\Debug\net8.0-windows\win-x64\Search.exe' -PassThru
+          if (!$app.WaitForExit(100000)) { throw 'WebView2 smoke test timed out' }
+          if ($app.ExitCode -ne 0) {
+            if (Test-Path trace.log) { Get-Content trace.log }
+            if (Test-Path failure.log) { Get-Content failure.log }
+            throw 'Smoke test failed'
+          }
+          Get-Content timings.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Search-Windows-x64
+          path: Windows/dist/

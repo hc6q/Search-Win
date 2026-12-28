@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+failure.log
+timings.log
+trace.log

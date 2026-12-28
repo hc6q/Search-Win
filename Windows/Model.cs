@@ -1,0 +1,176 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Search;
+
+public record Link(string Title, string Url, string Group = "")
+{
+    public override string ToString() => (Group.Length > 0 ? Group + "   /   " : "") + Title + "    " + Url;
+}
+
+public class Page
+{
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Alias { get; set; } = "";
+    public string Home { get; set; } = "";
+    public bool Pinned { get; set; }
+    public bool Muted { get; set; }
+    public string Space { get; set; } = "Principal";
+    public string Group { get; set; } = "";
+    public string Profile { get; set; } = "Default";
+    public double Zoom { get; set; } = 1;
+    public bool Private;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "Nova aba";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Host => Address.Host(Url);
+    public Page Copy() => (Page)MemberwiseClone();
+}
+
+public class Session
+{
+    public List<Page> Tabs { get; set; } = [];
+    public List<int> SplitTabs { get; set; } = [];
+    public int Selected { get; set; }
+    public string Space { get; set; } = "Principal";
+    public string Profile { get; set; } = "Default";
+    public bool Side { get; set; } = true;
+    public bool Folded { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<Page> Visible => Tabs.Where(t => t.Space == Space && t.Profile == Profile).OrderByDescending(t => t.Pinned).ToList();
+    public Session Snapshot(Page? current, IEnumerable<Page>? panes = null)
+    {
+        var copy = (Session)MemberwiseClone();
+        copy.Tabs = Tabs.Where(t => !t.Private).ToList();
+        copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
+        copy.Selected = Math.Max(0, copy.Tabs.IndexOf(current!));
+        return copy;
+    }
+}
+
+public class Site
+{
+    public bool NoShield { get; set; }
+    public bool Awake { get; set; }
+    public bool Popups { get; set; }
+    public List<string> Hidden { get; set; } = [];
+    public string Css { get; set; } = "";
+    public string Script { get; set; } = "";
+}
+
+public class Library
+{
+    public Dictionary<string, string> Routes { get; set; } = [];
+    public string DownloadFolder { get; set; } = "";
+    public List<Link> History { get; set; } = [];
+    public List<Link> Bookmarks { get; set; } = [];
+    public List<Link> Downloads { get; set; } = [];
+    public Dictionary<string, Site> Sites { get; set; } = [];
+    public Site For(string host)
+    {
+        if (!Sites.TryGetValue(host, out var value)) Sites[host] = value = new();
+        return value;
+    }
+}
+
+public class State
+{
+    public List<Session> Windows { get; set; } = [];
+    public Dictionary<string, Library> Profiles { get; set; } = new() { ["Default"] = new() };
+    public string Engine { get; set; } = Address.Engines[0];
+    public string Theme { get; set; } = "Sistema";
+    public string Wallpaper { get; set; } = "";
+    public bool Shield { get; set; } = true;
+    public bool BookmarksBar { get; set; }
+    public bool GlobalKey { get; set; }
+    public bool Suggestions { get; set; }
+    public bool Passwords { get; set; }
+    public bool Forms { get; set; }
+    public int SleepMinutes { get; set; } = 15;
+    public List<string> Blocked { get; set; } = [];
+    public Dictionary<string, string> Shortcuts { get; set; } = [];
+    public static State Load(string path) => File.Exists(path)
+        ? JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? new() : new();
+    public void Save(string path)
+    {
+        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(this));
+        File.Move(path + ".tmp", path, true);
+    }
+}
+
+public static class Address
+{
+    public static readonly string[] Engines = [
+        "https://www.google.com/search?q=%s",
+        "https://duckduckgo.com/?q=%s",
+        "https://www.bing.com/search?q=%s",
+        "https://www.ecosia.org/search?q=%s",
+        "https://www.startpage.com/sp/search?query=%s",
+        "https://kagi.com/search?q=%s",
+        "https://search.brave.com/search?q=%s",
+        "https://www.qwant.com/?q=%s"];
+    public static bool Web(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u)
+        && u.Scheme is "https" or "http" && u.UserInfo.Length == 0 && !s.Contains('\\');
+    public static string Host(string s) => Web(s) ? new Uri(s).IdnHost : "";
+    public static string Resolve(string s, string engine)
+    {
+        s = s.Trim();
+        if (Web(s)) return new Uri(s).AbsoluteUri;
+        if (s.Contains("://") || Regex.IsMatch(s, @"^(javascript|file|data|vbscript|about|blob):", RegexOptions.IgnoreCase)) return "";
+        if (!s.Any(char.IsWhiteSpace) && Uri.TryCreate("https://" + s, UriKind.Absolute, out var url)
+            && url.UserInfo.Length == 0 && (url.Host.Contains('.') || url.IsLoopback || url.HostNameType == UriHostNameType.IPv6))
+            return new UriBuilder(url) { Scheme = url.IsLoopback ? "http" : "https", Port = url.IsDefaultPort ? -1 : url.Port }.Uri.AbsoluteUri;
+        return s == "" ? "" : engine.Replace("%s", Uri.EscapeDataString(s));
+    }
+    public static bool Suggestible(string s) => s.Length is >= 3 and <= 80 && Regex.IsMatch(s, @"^[\p{L} ]+$") && s.Split(' ').All(w => w.Length <= 20);
+    public static bool Matches(string host, string domain) => host == domain || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
+    public static string? Route(string host, Dictionary<string, string> routes, IEnumerable<string> spaces)
+        => routes.Where(x => Matches(host, x.Key) && spaces.Contains(x.Value)).OrderByDescending(x => x.Key.Length)
+            .Select(x => x.Value).FirstOrDefault();
+    public static string Clean(string url)
+    {
+        if (!Web(url)) return url;
+        var b = new UriBuilder(url);
+        b.Query = string.Join('&', b.Query.TrimStart('?').Split('&').Where(p =>
+            !Regex.IsMatch(p, @"^(utm_[^=]+|fbclid|gclid|msclkid|mc_eid)=", RegexOptions.IgnoreCase)));
+        return b.Uri.AbsoluteUri;
+    }
+}
+
+public static class BookmarkFile
+{
+    public static IEnumerable<Link> Parse(string html)
+    {
+        var stack = new Stack<string>();
+        string folder = "";
+        foreach (Match m in Regex.Matches(html, """<H3[^>]*>(.*?)</H3>|<(/?)DL\b[^>]*>|<A\s+[^>]*?\bHREF\s*=\s*["']([^"']*)["'][^>]*>(.*?)</A>""",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline, TimeSpan.FromSeconds(3)))
+        {
+            if (m.Groups[1].Success) folder = System.Net.WebUtility.HtmlDecode(m.Groups[1].Value);
+            else if (m.Groups[2].Success)
+            {
+                if (m.Groups[2].Value == "/") stack.TryPop(out _);
+                else { stack.Push(folder); folder = ""; }
+            }
+            else
+            {
+                string url = System.Net.WebUtility.HtmlDecode(m.Groups[3].Value);
+                if (Address.Web(url)) yield return new(System.Net.WebUtility.HtmlDecode(m.Groups[4].Value), url,
+                    string.Join(" / ", stack.Reverse().Where(x => x.Length > 0)));
+            }
+        }
+    }
+    public static string Render(IEnumerable<Link> links)
+    {
+        static string Encode(string s) => System.Net.WebUtility.HtmlEncode(s);
+        var b = new System.Text.StringBuilder("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<meta charset=utf-8>\n<TITLE>Search</TITLE>\n<H1>Search</H1>\n<DL><p>\n");
+        foreach (var group in links.GroupBy(x => x.Group))
+        {
+            if (group.Key != "") b.AppendLine($"<DT><H3>{Encode(group.Key)}</H3><DL><p>");
+            foreach (var x in group) b.AppendLine($"<DT><A HREF=\"{Encode(x.Url)}\">{Encode(x.Title)}</A>");
+            if (group.Key != "") b.AppendLine("</DL><p>");
+        }
+        return b.AppendLine("</DL>").ToString();
+    }
+}
