@@ -14,6 +14,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # The runner Swift compiler times out inferring the 200-line view chain.
+      # Only the runner checkout changes. Preserve modifier order and view types.
+      - name: Split the reference expression at modifier boundaries
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          app=Path("Sources/Search/App.swift")
+          lines=app.read_text().splitlines(True)
+          assert lines[1509].strip()=="window_"
+          lines[1509]="        let stage1 = window_\n"
+          for index, boundary in enumerate([1533,1562,1592,1629,1671,1707],1):
+              assert lines[boundary-1].startswith("            .")
+              prefix=f"let stage{index+1} = " if index<6 else ""
+              lines[boundary-1]=f"        {prefix}stage{index}\n"+lines[boundary-1]
+          app.write_text("".join(lines))
+          PYTHON
       - run: bash build.sh debug
       - name: Render the original app in an isolated test profile
         run: |
