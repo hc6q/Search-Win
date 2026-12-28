@@ -1,0 +1,74 @@
+# Search para Windows x64
+
+Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
+
+## Instalação
+
+1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.
+2. Escolha o ZIP com .NET incluído ou o pacote leve. O leve exige o [Desktop Runtime .NET 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0).
+3. Extraia a pasta inteira para um local permanente. Abra `Search.exe`. O executável ainda não tem assinatura de distribuição.
+4. Para associar links externos, abra **Configurações → Registrar como navegador no Windows** e escolha o aplicativo nas configurações do Windows. Essa ação opcional registra HTTP e HTTPS no usuário atual. Mover a pasta depois exige repetir o registro.
+
+Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
+
+## Uso
+
+Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `downloads` ou `configurações`. O botão ☰ reúne os comandos. Clique com o botão direito em uma aba para fixar, silenciar, agrupar ou mover. Arraste para reordenar ou solte sobre a página para dividir. Um clique com o botão do meio fecha a aba. A seta do mouse sobre uma aba também revela o botão de fechar.
+
+| Atalho | Ação |
+|---|---|
+| Ctrl+L, Ctrl+K | Endereço, localizar aba |
+| Ctrl+N, Ctrl+T, Ctrl+Shift+N | Janela, aba, aba privada |
+| Ctrl+W, Ctrl+Shift+T, Ctrl+D | Fechar, reabrir, duplicar |
+| Ctrl+Tab, Ctrl+Shift+Tab | Avançar ou voltar na lista de abas |
+| Ctrl+1…9, Alt+1…9 | Escolher aba ou espaço |
+| Ctrl+S, Ctrl+Shift+S | Recolher ou mudar a posição das abas |
+| Ctrl+Alt+N, Ctrl+Alt+← ou → | Dividir ou separar, mudar o foco do painel |
+| Ctrl+Shift+B, Ctrl+B, Ctrl+Y, Ctrl+Shift+J | Adicionar favorito, favoritos, histórico, downloads |
+| Ctrl+F, F3, Shift+F3 | Buscar, próximo, anterior |
+| Ctrl+Shift+R, Ctrl+Shift+P | Modo de leitura, vídeo flutuante quando permitido |
+| Ctrl+Shift+H, Ctrl+Shift+U | Escolher elemento para ocultar, restaurar elemento |
+| Ctrl+Shift+C, Ctrl+Shift+V | Copiar endereço, colar e abrir |
+| Ctrl+O, Ctrl+P, F11, F12 | Arquivo local, imprimir, tela cheia, DevTools |
+| Ctrl+Alt+Espaço | Abrir aba a partir de outro programa, se ativado |
+
+### Dados e privacidade
+
+- O arquivo `session.json` contém URLs, títulos, histórico, caminhos de downloads, favoritos, regras e preferências em texto simples. Trate o arquivo como privado. Cookies, dados de sites e preenchimento de formulários são geridos pelo WebView2 na pasta `Web`.
+- Cada aba privada usa um perfil InPrivate próprio. Não é reaberta, não alimenta o histórico da aplicação e não envia sugestões online. Arquivos baixados e favoritos salvos deliberadamente permanecem. Não há garantia de anonimato na rede nem de eliminação forense dos dados.
+- Sugestões online, salvamento de senhas e preenchimento automático começam desligados. As sugestões externas só estão disponíveis para Google, DuckDuckGo e Bing. Termos de pesquisa podem conter informações pessoais.
+- Extensões descompactadas e scripts personalizados têm acesso às páginas. Use apenas código de confiança. Abra uma página normal para gerenciar as extensões do perfil.
+- A transferência JSON aceita parte dos formatos `search-settings` e `search-spaces` v1. O exportador de espaços inclui os perfis da janela atual, grupos, páginas HTTP(S) e fixadas. Ignora abas privadas, arquivos locais e espaços vazios. O importador simplifica os nomes dos perfis e mescla perfis de mesmo nome. Uma pasta hierárquica pode virar um grupo simples. Configurações transferidas incluem aparência, posição e visibilidade das abas, barra de favoritos, suspensão e bloqueio. Para outros navegadores use favoritos HTML.
+
+## Cobertura do port
+
+A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara apenas macOS 14. O diretório principal contém 327 arquivos Swift e 193.374 linhas nesse commit. O material sobre iPhone inclui participação no beta e serviços Apple. Não há um alvo iOS nesse checkout.
+
+| Área do original | Implementação Windows e diferenças |
+|---|---|
+| Address, Engine, EngineSuggest, AddressCommands | Oito mecanismos, modelo HTTPS personalizado, sugestões locais e três provedores online, alguns comandos. Faltam os atalhos por site e parte da busca aproximada. |
+| Browser, TabBar, Pins, Spaces, Split, Profiles | Janelas, abas verticais e horizontais, fixação e retorno à origem, rótulos de grupo, espaços, perfis, regras de destino, até quatro colunas. Faltam as pastas dinâmicas, a gestão completa de grupos, a prévia sobreposta e a personalização visual dos espaços. |
+| Sleep, Session, KeptScroll | Criação sob demanda e suspensão do WebView2. Preserva as abas e os painéis, sem reconstruir a pilha interna de navegação, posições de rolagem, divisores ou rascunhos após reiniciar. Não reproduz a política de pressão de memória do Mac. |
+| Shield, Hidden, SiteStyles, UserScripts | Listas básicas de domínios e seletores extraídas do Swift, exceções, regras CSS e scripts por domínio. Faltam a linguagem avançada de filtros, assinaturas, tratamento específico de serviços de mídia e equivalência de bloqueio em frames. |
+| Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |
+| History, Bookmarks, Downloads, Import | Painéis pesquisáveis, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |
+| Passwords, Passkeys, MessageCodeTarget, Cards | Opções de senha e formulários do WebView2. Sem cofre próprio, migração de senhas, interface de passkeys equivalente, códigos do Mensagens ou cartões personalizados. |
+| Extensions, Crx, ExtensionShims | Instalar pasta, ativar, desativar e remover por perfil. Sem fluxo de instalação da Chrome Web Store, verificação CRX3 própria, APIs suplementares do Search, gerenciamento completo de popups e integração nativa de extensões. |
+| Player, NativePiP, Screenshots, Inspector | Picture-in-picture do motor, captura da área visível, impressão, PDF e DevTools do WebView2. Faltam controles avançados de mídia, captura longa e pacotes especiais de inspeção. |
+| Themes, HomeGrid, Shortcuts, HotKey | Aparência clara, escura e do sistema, cor e imagem próprias, atalhos editáveis e atalho global opcional. Faltam galerias, murais, grade de início e gestos equivalentes. |
+| Windows, AppSites, Proxy, Scripting, Updater | Registro opcional de navegador e encaminhamento de links entre processos. Sem aplicativos independentes por site, controle de proxy por perfil, automação AppleScript/MCP equivalente, instalador assinado ou atualizador do Search. |
+| AI, ICloudSync, Handoff | AI está desativada no original por `AI.shipped = false`. A versão Windows não integra o complemento, iCloud ou Handoff. |
+
+## Compilação e testes
+
+Na pasta Windows com SDK .NET 8, use os comandos abaixo.
+
+```powershell
+dotnet run --project tests -c Release
+dotnet publish Search.csproj -c Release -o dist
+dotnet publish Search.csproj -c Release --no-self-contained -o dist-light
+```
+
+O teste de interface em `.github/workflows/windows.yml` compila uma variante Debug com a constante SMOKE, usa um perfil temporário e arquivos locais e exige WebView2. O pacote de distribuição é Release. Para os testes JavaScript, execute `python tests/scripts.py` com Playwright e Chromium no PATH. Para regenerar o leitor e os filtros, use `python extract.py`. O ícone é compilado por `sh icon.sh` com Inkscape e ImageMagick a partir de `Icon/icon.swift`.
+
+As medições da lista usam 1.000 abas vazias e uma página local. O teste de leitura JSON mede apenas o modelo em memória após a leitura do arquivo. Para uma comparação com o original ainda são necessários testes pareados de inicialização fria e quente, navegação nas mesmas páginas, memória com conteúdo real, reprodução de mídia, consumo em repouso e troca de abas carregadas. A equivalência de desempenho não foi demonstrada.

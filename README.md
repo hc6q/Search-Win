@@ -1,5 +1,7 @@
 # Search
 
+**[Windows x64 · versão experimental, instalação e cobertura](WINDOWS.md)**
+
 A small, fast, quiet web browser for the Mac, by [Office Commun](https://officecommun.com).
 
 ![Search, with its tabs down the left and a page taking the rest of the window](.github/screenshot.png)
