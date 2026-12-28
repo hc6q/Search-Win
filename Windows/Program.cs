@@ -75,6 +75,7 @@ static class Program
 sealed class Live
 {
     public required WebView2 View;
+    public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public bool Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
@@ -92,7 +93,7 @@ partial class Browser : Form
     readonly Panel stage = new();
     readonly TextBox input = new() { BorderStyle = BorderStyle.FixedSingle, PlaceholderText = "Pesquisar ou digitar endereço" };
     readonly ListBox matches = new() { IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle };
-    readonly Button menu, add, back, forward, reload, space;
+
     readonly ToolTip tip = new();
     readonly System.Windows.Forms.Timer sleep = new() { Interval = 30000 };
     readonly List<Panel> dividers = [];
@@ -136,20 +137,15 @@ partial class Browser : Form
         Size = new Size(1220, 820);
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        menu = Btn("☰", MenuList, "Menu");
-        add = Btn("+", () => New(), "Nova aba");
-        back = Btn("‹", () => web?.GoBack(), "Voltar");
-        forward = Btn("›", () => web?.GoForward(), "Avançar");
-        reload = Btn("↻", () => { if (active?.Loading == true) web?.Stop(); else web?.Reload(); }, "Recarregar / parar");
-        space = Btn("", Spaces);
-        Controls.AddRange([matches, input, menu, add, back, forward, reload, space, tabs, favorites, stage]);
+        SetFrame();
         input.Enter += (_, _) => input.SelectAll();
-        input.GotFocus += (_, _) => LayoutFrame();
-        input.LostFocus += (_, _) => { LayoutFrame(); if (current != null && !matches.Visible) input.Text = current.Url; };
+
+
         input.MouseClick += (_, _) => { if (input.SelectionLength == 0 && input.Text == current.Url) input.SelectAll(); };
         input.TextChanged += (_, _) => { if (input.Focused) Suggest(); };
         input.KeyDown += InputKeys;
-        input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) { matches.Hide(); if (current != null) input.Text = current.Url; } });
+        input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
+        matches.Leave += (_, _) => BeginInvoke(() => { if (!input.Focused && !matches.Focused) DismissAddress(); });
         matches.MouseClick += (_, _) => Accept();
         matches.Hide();
         tabs.Choose += (p, button) =>
@@ -166,7 +162,7 @@ partial class Browser : Form
             session.Tabs.Insert(destination, from); Changed();
         };
         stage.Resize += (_, _) => Arrange();
-        Resize += (_, _) => LayoutFrame();
+        Resize += (_, _) => { LayoutFrame(); RoundWindow(); };
         Shown += (_, _) =>
         {
             Theme();
@@ -191,7 +187,7 @@ partial class Browser : Form
         {
             if (live.Values.Any(l => l.Downloads > 0) && !Confirm("Há downloads em andamento. Fechar mesmo assim?")) e.Cancel = true;
         };
-        FormClosed += (_, _) => { sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
+        FormClosed += (_, _) => { foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
         BindKeys();
     }
 
@@ -199,14 +195,16 @@ partial class Browser : Form
     {
         bool dark = data.Theme == "Escuro" || data.Theme == "Sistema" &&
             (int?)Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) == 0;
-        paper = dark ? Color.FromArgb(29, 29, 31) : Color.White;
-        ink = dark ? Color.WhiteSmoke : Color.FromArgb(45, 45, 48);
-        selected = dark ? Color.FromArgb(62, 62, 66) : Color.FromArgb(235, 235, 237);
+        paper = dark ? Surface.Gray(28) : Color.White;
+        ink = dark ? Surface.Gray(237) : Surface.Gray(23);
+        selected = dark ? Surface.Gray(45) : Surface.Gray(239);
         foreach (Control c in Controls)
         {
             c.BackColor = paper; c.ForeColor = ink;
             if (c is Button b) b.FlatAppearance.MouseOverBackColor = selected;
         }
+        railLine.BackColor = Surface.Gray(dark ? 51 : 232);
+        input.BackColor = paper; input.ForeColor = ink;
         BackColor = paper;
         stage.BackgroundImage?.Dispose();
         stage.BackgroundImage = null;
@@ -223,23 +221,28 @@ partial class Browser : Form
 
     void LayoutFrame()
     {
-        int w = ClientSize.Width, h = ClientSize.Height, u = Px(34);
+        int w = ClientSize.Width, h = ClientSize.Height;
+        if (w < 1 || h < 1) return;
         bool side = session.Side && !session.Folded;
-        foreach (var c in new Control[] { menu, back, forward, reload, input, add, space, tabs }) c.Visible = !full;
+        head.Visible = foot.Visible = !full;
+        tabs.Visible = !session.Folded && !full;
+        railLine.Visible = !full;
         favorites.Visible = data.BookmarksBar && !full;
-        if (full) { matches.Hide(); stage.Bounds = ClientRectangle; return; }
-        int rail = side ? Math.Min(Px(252), w / 3) : w;
-        menu.SetBounds(0, 0, u, u); back.SetBounds(u, 0, u, u); forward.SetBounds(2 * u, 0, u, u);
-        reload.SetBounds(3 * u, 0, u, u); add.SetBounds(rail - u, 0, u, u);
-        space.Visible = tabs.Visible = !session.Folded;
-        space.SetBounds(side ? 4 * u : 0, side ? 0 : u, side ? rail - 5 * u : 4 * u, u);
-        bool wide = side && input.Focused;
-        int x = side ? Px(7) : 4 * u, y = side ? u + Px(4) : Px(4);
-        input.SetBounds(x, y, side ? (wide ? Math.Min(w - Px(14), Px(670)) : rail - Px(14)) : w - 5 * u, input.PreferredHeight);
-        matches.SetBounds(x, input.Bottom, input.Width, Math.Min(Px(270), matches.ItemHeight * matches.Items.Count + 4));
-
-        tabs.SetBounds(side ? 0 : 4 * u, side ? 2 * u : u, side ? rail : w - 4 * u, side ? h - 2 * u : u + Px(18));
-        int top = side ? 0 : session.Folded ? u : u * 2 + Px(18);
+        if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; return; }
+        int rail = side ? Px(232) : 0;
+        int top = side ? 0 : Px(40);
+        head.SetBounds(0, 0, side ? rail - 1 : Px(174), Px(32));
+        foot.SetBounds(side ? 0 : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
+        if (side)
+        {
+            tabs.SetBounds(0, Px(42), rail - 1, Math.Max(1, h - Px(74)));
+            railLine.SetBounds(rail - 1, 0, 1, h);
+        }
+        else
+        {
+            tabs.SetBounds(Px(174), Px(3), Math.Max(1, w - Px(242)), Px(36));
+            railLine.SetBounds(0, top - 1, w, 1);
+        }
         if (data.BookmarksBar)
         {
             favorites.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), Px(29));
@@ -247,6 +250,7 @@ partial class Browser : Form
             BuildFavorites();
         }
         stage.SetBounds(side ? rail : 0, top, w - (side ? rail : 0), h - top);
+        PositionAddress();
         if (current != null) RefreshTabs();
     }
 
@@ -255,10 +259,9 @@ partial class Browser : Form
         if (IsDisposed || current == null) return;
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
-        space.Text = session.Space;
-        tip.SetToolTip(space, session.Profile + " / " + session.Space);
-        back.Enabled = web?.CanGoBack == true; forward.Enabled = web?.CanGoForward == true;
-        reload.Text = active?.Loading == true ? "×" : "↻";
+        tip.SetToolTip(foot, "Menu    ·    " + session.Profile + " / " + session.Space);
+        head.CanBack = web?.CanGoBack == true; head.CanForward = web?.CanGoForward == true;
+        head.Loading = active?.Loading == true; head.Invalidate();
         tabs.Display(session.Visible, current, session.Side);
     }
 
@@ -283,7 +286,7 @@ partial class Browser : Form
         input.Text = p.Url;
         Arrange(); Changed();
         if (p.Url == "") FocusAddress();
-        else { stage.Focus(); _ = ShowPage(p); }
+        else { DismissAddress(); stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
     void ClosePage(Page p)
@@ -295,7 +298,7 @@ partial class Browser : Form
         if (live.Remove(p, out var l))
         {
             if (p.Private) l.Core?.Profile.Delete();
-            l.View.Dispose();
+            l.Favicon?.Dispose(); l.View.Dispose();
         }
         if (current == p)
         {

@@ -14,7 +14,7 @@ partial class Browser
     void FocusAddress()
     {
         if (full) FullScreen();
-        input.Focus(); input.SelectAll(); LayoutFrame();
+        editing = true; PositionAddress(); input.Focus(); input.SelectAll();
     }
     async void Suggest()
     {
@@ -57,7 +57,7 @@ partial class Browser
     void InputKeys(object? sender, KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Enter) Accept();
-        else if (e.KeyCode == Keys.Escape) { matches.Hide(); input.Text = current.Url; active?.View.Focus(); }
+        else if (e.KeyCode == Keys.Escape) { DismissAddress(); active?.View.Focus(); }
         else if (matches.Visible && e.KeyCode is Keys.Up or Keys.Down)
             matches.SelectedIndex = Math.Clamp(matches.SelectedIndex + (e.KeyCode == Keys.Up ? -1 : 1), -1, matches.Items.Count - 1);
         else return;
@@ -180,7 +180,7 @@ partial class Browser
         full = !full;
         if (full) previous = WindowState;
         WindowState = FormWindowState.Normal;
-        FormBorderStyle = full ? FormBorderStyle.None : FormBorderStyle.Sizable;
+        MaximizedBounds = full ? Screen.FromControl(this).Bounds : Screen.FromControl(this).WorkingArea;
         WindowState = full ? FormWindowState.Maximized : previous;
         LayoutFrame();
     }
@@ -194,6 +194,8 @@ partial class Browser
         var m = new ContextMenuStrip();
         void Item(string name, Action action) => m.Items.Add(name, null, (_, _) => action());
         Item("Abas e comandos…", () => Pick("Comandos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x => x.Value.action()));
+        Item("Endereço", FocusAddress);
+        Item("Nova aba", () => New());
         Item("Nova janela", () => Program.Window());
         Item("Nova aba privada", () => New("", true));
         Item("Opções da aba", () => TabMenu(current));
@@ -214,7 +216,7 @@ partial class Browser
         }
         Item("Extensões", Extensions);
         Item("Configurações", Settings);
-        m.Show(menu, 0, menu.Height);
+        m.Show(foot, 0, foot.Height);
     }
     void TabMenu(Page p)
     {

@@ -1,0 +1,229 @@
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+namespace Search;
+
+sealed class AddressSurface : Panel
+{
+    public AddressSurface() { DoubleBuffered = true; ResizeRedraw = true; }
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (Width < 1 || Height < 1) return;
+        using var path = Surface.Round(ClientRectangle, 14 * DeviceDpi / 96f);
+        var old = Region; Region = new Region(path); old?.Dispose();
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), 14 * DeviceDpi / 96f);
+        using var pen = new Pen(Surface.Gray(BackColor.GetBrightness() < .5 ? 65 : 230), DeviceDpi / 96f);
+        e.Graphics.DrawPath(pen, path);
+    }
+}
+
+sealed class FrameBar : Panel
+{
+    public bool Footer;
+    public bool CanBack, CanForward, Loading;
+    public event Action<int>? Press;
+    int hover = -1;
+    public FrameBar() { DoubleBuffered = true; ResizeRedraw = true; }
+    int U(int n) => (int)Math.Round(n * DeviceDpi / 96d);
+    int At(int x)
+    {
+        if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
+        if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
+        if (x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
+        return -1;
+    }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e); int hot = At(e.X);
+        if (hot != hover) { hover = hot; Invalidate(); }
+    }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button == MouseButtons.Left && At(e.X) < 0) Press?.Invoke(e.Clicks == 2 ? 2 : -1);
+    }
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        int i = At(e.X);
+        if (e.Button == MouseButtons.Right) Press?.Invoke(6);
+        else if (i >= 0) Press?.Invoke(i);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.ScaleTransform(DeviceDpi / 96f, DeviceDpi / 96f);
+        float w = Width * 96f / DeviceDpi;
+        var gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 148 : 140);
+        using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        if (Footer)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                int y = 12 + i * 4, x = i == 1 ? 14 : 20;
+                g.DrawLine(ink, 11, y, 23, y);
+                using var brush = new SolidBrush(BackColor);
+                g.FillEllipse(brush, x - 1.5f, y - 1.5f, 3, 3);
+                g.DrawEllipse(ink, x - 1.5f, y - 1.5f, 3, 3);
+            }
+            if (hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
+            return;
+        }
+        Color[] lights = [Color.FromArgb(255, 95, 87), Color.FromArgb(255, 189, 46), Color.FromArgb(40, 201, 64)];
+        for (int i = 0; i < 3; i++)
+        {
+            int x = 16 + 23 * i;
+            using var fill = new SolidBrush(lights[i]);
+            using var edge = new Pen(Color.FromArgb(34, 0, 0, 0), .7f);
+            g.FillEllipse(fill, x - 7, 9, 14, 14); g.DrawEllipse(edge, x - 6.7f, 9.3f, 13.4f, 13.4f);
+            if (hover is >= 0 and < 3)
+            {
+                using var glyph = new Pen(Color.FromArgb(155, 30, 30, 30), 1.3f);
+                if (i == 0) { g.DrawLine(glyph, x - 3, 13, x + 3, 19); g.DrawLine(glyph, x + 3, 13, x - 3, 19); }
+                if (i == 1) g.DrawLine(glyph, x - 4, 16, x + 4, 16);
+                if (i == 2) { g.DrawLine(glyph, x - 3, 16, x + 3, 16); g.DrawLine(glyph, x, 13, x, 19); }
+            }
+        }
+        if (hover < 3) return;
+        for (int i = 0; i < 3; i++)
+        {
+            float x = w - 72 + i * 29;
+            ink.Color = Color.FromArgb(i == 0 && !CanBack || i == 1 && !CanForward ? 85 : 255, gray);
+            if (i < 2)
+            {
+                int d = i == 0 ? -1 : 1;
+                g.DrawLines(ink, new PointF[] { new(x - 2 * d, 11), new(x + 3 * d, 16), new(x - 2 * d, 21) });
+            }
+            else if (Loading)
+            {
+                g.DrawLine(ink, x - 4, 12, x + 4, 20); g.DrawLine(ink, x + 4, 12, x - 4, 20);
+            }
+            else
+            {
+                g.DrawArc(ink, x - 5, 11, 10, 10, 15, 300);
+                g.DrawLines(ink, new PointF[] { new(x + 4, 9), new(x + 4, 13), new(x, 13) });
+            }
+        }
+    }
+}
+
+partial class Browser
+{
+    readonly FrameBar head = new(), foot = new() { Footer = true };
+    readonly Panel railLine = new();
+    readonly AddressSurface address = new();
+    bool editing;
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int msg, IntPtr w, IntPtr l);
+    void DragFrame()
+    {
+        ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0);
+    }
+    void WindowAction(int n)
+    {
+        switch (n)
+        {
+            case -1: DragFrame(); break;
+            case 0: Close(); break;
+            case 1: WindowState = FormWindowState.Minimized; break;
+            case 2: WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
+            case 3: if (web?.CanGoBack == true) web.GoBack(); break;
+            case 4: if (web?.CanGoForward == true) web.GoForward(); break;
+            case 5: if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
+            case 6: MenuList(); break;
+            case 7: Spaces(); break;
+        }
+    }
+    void SetFrame()
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        DoubleBuffered = true;
+        head.Press += WindowAction; foot.Press += WindowAction;
+        tabs.AddPage += () => New();
+        tabs.DragFrame += DragFrame;
+        tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
+        address.Controls.Add(input);
+        input.BorderStyle = BorderStyle.None;
+        input.Font = new Font("Segoe UI", 11.625f);
+        input.PlaceholderText = "Search or enter address";
+        matches.BorderStyle = BorderStyle.None;
+        matches.DrawMode = DrawMode.OwnerDrawFixed;
+        matches.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0) return;
+            bool hot = e.State.HasFlag(DrawItemState.Selected);
+            using var brush = new SolidBrush(hot ? selected : paper);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            var line = e.Bounds; line.Inflate(-Px(15), 0);
+            TextRenderer.DrawText(e.Graphics, matches.Items[e.Index]?.ToString(), Font, line, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+        };
+        Controls.AddRange([matches, address, head, foot, railLine, tabs, favorites, stage]);
+        tip.SetToolTip(foot, "Menu   ·   Espaços e perfis");
+        head.AccessibleName = "Fechar, minimizar, maximizar, voltar, avançar e recarregar";
+        foot.AccessibleName = "Menu e espaços";
+        input.AccessibleName = "Endereço";
+        stage.MouseDown += (_, _) => DismissAddress();
+        Shown += (_, _) => { RoundWindow(); Application.AddMessageFilter(this); };
+        FormClosed += (_, _) => Application.RemoveMessageFilter(this);
+    }
+    void RoundWindow()
+    {
+        if (Width < 1 || Height < 1) return;
+        var old = Region;
+        if (full || WindowState != FormWindowState.Normal) Region = null;
+        else
+        {
+            using var path = Surface.Round(ClientRectangle, Px(16));
+            Region = new Region(path);
+        }
+        old?.Dispose();
+    }
+    void DismissAddress()
+    {
+        editing = false; matches.Hide();
+        if (current == null) return;
+        input.Text = current.Url;
+        if (current.Url != "") address.Hide();
+    }
+    void PositionAddress()
+    {
+        if (current == null || full || (!editing && current.Url != ""))
+        {
+            address.Hide(); matches.Hide(); return;
+        }
+        int width = Math.Min(Px(560), Math.Max(Px(180), stage.Width - Px(28)));
+        int left = stage.Left + (stage.Width - width) / 2;
+        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(110)) / 2);
+        address.SetBounds(left, top, width, Px(50));
+        input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
+        matches.ItemHeight = Px(34);
+        matches.SetBounds(left, address.Bottom + Px(7), width, Math.Min(Px(270), Math.Max(0, ClientSize.Height - address.Bottom - Px(15))));
+        address.Show(); address.BringToFront();
+    }
+}
+
+// Preserve Windows edge resizing despite using a client-drawn title area.
+partial class Browser : IMessageFilter
+{
+    bool IMessageFilter.PreFilterMessage(ref Message m)
+    {
+        if (m.Msg is not (0x200 or 0x201) || full || !ContainsFocus || WindowState != FormWindowState.Normal || !Visible) return false;
+        Point pos = PointToClient(Cursor.Position);
+        if (!ClientRectangle.Contains(pos)) return false;
+        int gap = Px(5);
+        bool left = pos.X < gap, right = pos.X >= ClientSize.Width - gap, top = pos.Y < gap, bottom = pos.Y >= ClientSize.Height - gap;
+        int edge = top ? (left ? 4 : right ? 5 : 3) : bottom ? (left ? 7 : right ? 8 : 6) : left ? 1 : right ? 2 : 0;
+        if (edge == 0) return false;
+        Cursor.Current = edge switch { 1 or 2 => Cursors.SizeWE, 3 or 6 => Cursors.SizeNS, 4 or 8 => Cursors.SizeNWSE, _ => Cursors.SizeNESW };
+        if (m.Msg == 0x201) { ReleaseCapture(); SendMessage(Handle, 0x112, 0xF000 + edge, 0); }
+        return true;
+    }
+}

@@ -63,6 +63,7 @@ partial class Browser
             {
                 if (Command(e.KeyData, out var action)) { e.Handled = true; e.SuppressKeyPress = true; BeginInvoke(action); }
             };
+            int restoreY = 0;
             c.NavigationStarting += (_, e) =>
             {
 #if SMOKE
@@ -81,9 +82,10 @@ partial class Browser
                     return;
                 }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
+                restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Loading = true; l.Reading = false;
-                if (p == current) reload.Text = "×";
+                if (p == current) { head.Loading = true; head.Invalidate(); }
             };
             c.SourceChanged += (_, _) =>
             {
@@ -100,6 +102,24 @@ partial class Browser
                 if (sites.TryGetValue(Address.Host(c.Source), out var rules) && rules.Script.Length > 0)
                     _ = c.ExecuteScriptAsync("if(location.hostname===" + JsonSerializer.Serialize(Address.Host(c.Source)) + "){(()=>{\n" + rules.Script + "\n})()}");
             };
+            c.FaviconChanged += async (_, _) =>
+            {
+                try
+                {
+                    using var png = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+                    if (png == null || view.IsDisposed) return;
+                    var old = l.Favicon;
+                    l.Favicon = null;
+                    old?.Dispose();
+                    if (png.Length is > 0 and < 1048576)
+                    {
+                        using var icon = Image.FromStream(png);
+                        l.Favicon = new Bitmap(icon, 32, 32);
+                    }
+                    tabs.Invalidate();
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException) { }
+            };
             c.DocumentTitleChanged += (_, _) => { p.Title = c.DocumentTitle; Changed(); };
             c.NavigationCompleted += (_, e) =>
             {
@@ -109,8 +129,12 @@ partial class Browser
                 l.Loading = false;
                 if (e.IsSuccess && !p.Private && Address.Web(c.Source))
                 {
-                    if (p.ScrollY > 0 && p.Url == c.Source)
-                        _ = c.ExecuteScriptAsync($"if(scrollY===0 && location.href==={JsonSerializer.Serialize(p.Url)}) window.scrollTo({{top:{p.ScrollY},behavior:'instant'}})");
+                    if (restoreY > 0 && p.Url == c.Source)
+                    {
+                        int target = restoreY;
+                        restoreY = 0;
+                        _ = c.ExecuteScriptAsync($"requestAnimationFrame(()=>requestAnimationFrame(()=>{{ if(scrollY===0 && location.href==={JsonSerializer.Serialize(p.Url)}) window.scrollTo(0,{target}); }}))");
+                    }
                     var list = data.Profiles[p.Profile].History;
                     list.RemoveAll(x => x.Url == c.Source);
                     list.Insert(0, new(c.DocumentTitle, c.Source, DateTime.Now.ToString("g")));
@@ -184,7 +208,7 @@ partial class Browser
             {
                 const string prefix = "\"search-scroll:";
                 var payload = e.WebMessageAsJson;
-                if (!p.Private && !l.Reading && e.Source == p.Url && e.Source == c.Source && payload.Length < 48
+                if (!p.Private && !l.Loading && !l.Reading && e.Source == p.Url && e.Source == c.Source && payload.Length < 48
                    && payload.StartsWith(prefix, StringComparison.Ordinal) && payload.EndsWith('"')
                    && int.TryParse(payload.AsSpan(prefix.Length..^1), out int y) && y is >= 0 and <= 40000000)
                 {
@@ -226,7 +250,7 @@ partial class Browser
     {
         matches.Hide(); input.Text = url;
         if (current.Url != url) current.ScrollY = 0;
-        current.Url = url;
+        current.Url = url; DismissAddress();
         if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);
         Changed();

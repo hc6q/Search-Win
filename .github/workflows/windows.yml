@@ -32,6 +32,14 @@ jobs:
           }
           Get-Content timings.log
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-UI
+          path: |
+            Windows/sidebar.png
+            Windows/blank.png
+            Windows/horizontal.png
+      - uses: actions/upload-artifact@v4
         with:
           name: Search-Windows-x64
           path: Windows/dist/

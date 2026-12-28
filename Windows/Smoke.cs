@@ -16,6 +16,27 @@ partial class Browser
             }
         }
         if (live.Count != 0) throw new Exception("Blank tab created a renderer");
+        void CaptureFrame(string name){
+            using var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height);
+            DrawToBitmap(bitmap,ClientRectangle);
+            bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        var empty=current;
+        CaptureFrame("blank");
+        session.Tabs.Clear();
+        foreach(string letter in new[]{"X","N","F","S"})session.Tabs.Add(new Page{Title=letter,Pinned=true});
+        foreach(string title in new[]{"Office Commun","Mac Studio — Apple","driceroland · GitHub","Are.na"})session.Tabs.Add(new Page{Title=title});
+        current=session.Tabs[4];
+        editing=false;
+        address.Hide();
+        RefreshTabs();
+        CaptureFrame("sidebar");
+        if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception("Sidebar metrics");
+        session.Side=false;LayoutFrame();
+        CaptureFrame("horizontal");
+        session.Side=true;session.Tabs.Clear();session.Tabs.Add(empty);
+        SelectPage(empty);LayoutFrame();
+        if(!address.Visible || address.Width!=Px(560))throw new Exception("Address metrics");
         string file = Path.Combine(Program.Root,"article.html");
         File.WriteAllText(file,"<title>Search test</title><article>"+string.Concat(Enumerable.Repeat("<p>"+new string('a',400)+"</p>",5))+"</article>");
         var url = new Uri(file).AbsoluteUri;
