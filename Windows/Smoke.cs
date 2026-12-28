@@ -34,6 +34,23 @@ partial class Browser
         address.Hide();
         RefreshTabs();
         CaptureFrame("sidebar");
+        void CaptureMenu(ContextMenuStrip popup,string name,string select){
+            popup.Show(this,new Point(60,55));
+            var item=popup.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text==select);
+            item.Select();popup.Update();
+            using var image=new Bitmap(popup.Width,popup.Height);
+            popup.DrawToBitmap(image,popup.ClientRectangle);
+            image.Save("menu-"+name+".png",System.Drawing.Imaging.ImageFormat.Png);
+            popup.Close();
+        }
+        CaptureMenu(AppMenu(),"app","View");
+        CaptureMenu(ColumnMenu(),"column","New Tab");
+        var tabMenu=Popup();PopulateTabMenu(tabMenu,current);
+        CaptureMenu(tabMenu,"tab","Duplicate");
+        var oldLook=data.Theme;
+        data.Theme="Escuro";Theme();
+        CaptureFrame("sidebar-dark"); CaptureMenu(AppMenu(),"dark","Tabs");
+        data.Theme=oldLook;Theme();
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception("Sidebar metrics");
         session.Side=false;LayoutFrame();
         CaptureFrame("horizontal");

@@ -293,9 +293,9 @@ partial class Browser : Form
         else { DismissAddress(); stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
-    void ClosePage(Page p)
+    void ClosePage(Page p,bool remember=true)
     {
-        if (!p.Private && p.Url != "") closed.Push(p);
+        if (remember && !p.Private && p.Url != "") closed.Push(p);
         int index = session.Visible.IndexOf(p);
         session.Tabs.Remove(p); panes.Remove(p);
         scripts.Remove(p);

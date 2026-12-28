@@ -36,7 +36,8 @@ jobs:
         with:
           name: Windows-UI
           path: |
-            Windows/sidebar.png
+            Windows/sidebar*.png
+            Windows/menu-*.png
             Windows/blank.png
             Windows/settings.png
             Windows/horizontal.png

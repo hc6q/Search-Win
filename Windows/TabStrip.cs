@@ -33,7 +33,7 @@ sealed class TabStrip : Panel
     public event Action<Page, MouseButtons>? Choose;
     public event Action<Page, Page>? Reorder;
     public event Action<Page>? Divide;
-    public event Action? AddPage, DragFrame;
+    public event Action? AddPage, DragFrame, EmptyMenu;
     public Func<Page, Image?>? IconFor;
     int U(int value) => (int)Math.Round(value * DeviceDpi / 96d);
     bool Dark => BackColor.GetBrightness() < .5;
@@ -188,6 +188,7 @@ sealed class TabStrip : Panel
     {
         base.OnMouseUp(e);
         int index = IndexAt(e.Location);
+        if(e.Button==MouseButtons.Right && pressed==null){EmptyMenu?.Invoke();return;}
         if (plusDown && index == pages.Count && e.Button == MouseButtons.Left) AddPage?.Invoke();
         plusDown = false;
         if (pressed is not Page source) return;

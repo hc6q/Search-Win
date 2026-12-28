@@ -52,7 +52,7 @@ sealed class FrameBar : Panel
     {
         base.OnMouseClick(e);
         int i = At(e.X);
-        if (e.Button == MouseButtons.Right) Press?.Invoke(6);
+        if (e.Button == MouseButtons.Right) Press?.Invoke(8);
         else if (i >= 0) Press?.Invoke(i);
     }
     protected override void OnPaint(PaintEventArgs e)
@@ -140,6 +140,7 @@ partial class Browser
             case 5: if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
             case 6: MenuList(); break;
             case 7: Spaces(); break;
+            case 8: ColumnMenu().Show(Cursor.Position);break;
         }
     }
     void SetFrame()
@@ -149,6 +150,7 @@ partial class Browser
         head.Press += WindowAction; foot.Press += WindowAction;
         tabs.AddPage += () => { if(IsEmpty(current))FocusAddress(); else New(); };
         tabs.DragFrame += DragFrame;
+        tabs.EmptyMenu+=()=>ColumnMenu().Show(Cursor.Position);
         tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
         address.Controls.Add(input);
         input.BorderStyle = BorderStyle.None;

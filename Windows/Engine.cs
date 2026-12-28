@@ -145,7 +145,7 @@ partial class Browser
             c.ContextMenuRequested += (_, e) =>
             {
                 var target = e.ContextMenuTarget;
-                if (!target.HasLinkUri || !Address.Web(target.LinkUri)) return;
+                if (!target.HasLinkUri || !Address.Web(target.LinkUri)){PageMenu(view,e);return;}
                 var url = target.LinkUri;
                 void Add(string title, Action action)
                 {
@@ -153,17 +153,18 @@ partial class Browser
                     item.CustomItemSelected += (_, _) => BeginInvoke(action);
                     e.MenuItems.Add(item);
                 }
-                Add("Copiar link limpo", () => Copy(Address.Clean(url)));
-                Add("Abrir em aba privada", () => New(url, true));
-                if (panes.Count < 4) Add("Abrir ao lado", () =>
+                Add("Copy Clean Link", () => Copy(Address.Clean(url)));
+                Add("Open Link in Private Tab", () => New(url, true));
+                if (panes.Count < 4) Add("Open Link in Split View", () =>
                 {
                     var tab = new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private };
                     session.Tabs.Add(tab); Split(tab);
                 });
-                Add("Abrir em segundo plano", () =>
+                Add("Open Link in Background", () =>
                 {
                     session.Tabs.Add(new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private }); Changed();
                 });
+                PageMenu(view,e);
             };
             c.NewWindowRequested += (_, e) =>
             {

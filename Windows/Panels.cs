@@ -151,8 +151,8 @@ partial class Browser
     {
         if (web == null || current.Host == "") return;
         var r = Rules(current);
-        var m = new ContextMenuStrip();
-        void Option(string name, bool on, Action a) => m.Items.Add((on ? "✓   " : "     ") + name, null, (_, _) => { a(); UpdateRules(); });
+        var m = Popup();
+        void Option(string name, bool on, Action a) => Entry(m,name,()=>{a();UpdateRules();},check:on);
         Option("Bloquear anúncios", !r.NoShield, () => r.NoShield = !r.NoShield);
         Option("Manter ativo", r.Awake, () => r.Awake = !r.Awake);
         Option("Permitir pop-ups", r.Popups, () => r.Popups = !r.Popups);
