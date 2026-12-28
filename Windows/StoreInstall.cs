@@ -24,7 +24,7 @@ partial class Browser
                 MessageBox.Show("Esta extensão já está instalada neste perfil. Remova-a antes de instalar outra cópia."); return;
             }
             using var cancellation = new CancellationTokenSource();
-            using (var wait = Dialog("Chrome Web Store", 110))
+            using (var wait = Card("Chrome Web Store", 620, 110))
             {
                 var info = new Label { Text = "Baixando e verificando a assinatura…", AutoSize = true, Location = new Point(Px(20), Px(18)) };
                 var cancel = Btn("Cancelar", wait.Close);
@@ -56,11 +56,11 @@ partial class Browser
 
     bool Review(StorePackage package, string profileName)
     {
-        using var dialog = Dialog("Confirmar instalação · " + profileName, 410);
+        using var dialog = Card("Confirmar instalação · " + profileName, 620, 410);
         var summary = new TextBox { ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, BackColor = paper, ForeColor = ink };
-        summary.SetBounds(Px(15), Px(14), Px(590), Px(325));
+        summary.SetBounds(Px(15), Px(14), Px(555), Px(325));
         summary.Text = string.Join(Environment.NewLine, new[]{
-            "ID verificado · "+package.Id,
+            "Perfil · "+profileName,"ID verificado · "+package.Id,
             "Instale apenas extensões de confiança. Elas podem ler ou modificar páginas.",
             "A compatibilidade depende das APIs disponíveis no WebView2.",
             "",package.Name+" · "+package.Version,"","Permissões e sites declarados"

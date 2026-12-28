@@ -28,7 +28,7 @@ sealed class TabStrip : Panel
     List<Page> pages = [];
     Page? selected, hover, pressed;
     bool vertical, plusHover, plusDown, closeDown;
-    int pins, columns, rowsTop, extent;
+    int pins, columns, rowsTop, extent, offset, maximum;
     readonly ToolTip tooltip = new();
     public event Action<Page, MouseButtons>? Choose;
     public event Action<Page, Page>? Reorder;
@@ -39,18 +39,24 @@ sealed class TabStrip : Panel
     bool Dark => BackColor.GetBrightness() < .5;
     public TabStrip()
     {
-        AutoScroll = true; DoubleBuffered = true; ResizeRedraw = true;
+        AutoScroll = false; DoubleBuffered = true; ResizeRedraw = true;
         MouseLeave += (_, _) => { hover = null; plusHover = false; Invalidate(); };
         Scroll += (_, _) => Invalidate();
     }
-    int Offset => vertical ? -AutoScrollPosition.Y : -AutoScrollPosition.X;
+    int Offset => offset;
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        offset = Math.Clamp(offset - e.Delta * U(90) / 120, 0, maximum);
+        Invalidate();
+        base.OnMouseWheel(e);
+    }
     int Length => vertical ? ClientSize.Height : ClientSize.Width;
     Rectangle Cell(int i)
     {
         if (!vertical)
         {
             int x = i < pins ? i * U(38) : pins * U(38) + (i - pins) * extent;
-            return new(x - Offset, U(3), i < pins ? U(34) : i == pages.Count ? U(30) : U(186), U(28));
+            return new(x - Offset, U(3), i < pins ? U(34) : i == pages.Count ? U(30) : extent - U(2), U(28));
         }
         if (i < pins) return new(U(10) + i % columns * U(38), i / columns * U(38) - Offset, U(34), U(34));
         return new(U(10), rowsTop + (i - pins) * extent - Offset, ClientSize.Width - U(20), U(28));
@@ -76,17 +82,18 @@ sealed class TabStrip : Panel
         bool reveal = selected != current || vertical != side;
         pages = items; selected = current; vertical = side;
         pins = items.TakeWhile(p => p.Pinned).Count();
-        extent = U(side ? 30 : 188);
+        extent = side ? U(30) : Math.Clamp((ClientSize.Width - pins * U(38) - U(32)) / Math.Max(1, items.Count - pins), U(84), U(188));
         columns = Math.Max(1, (Width - U(20) + U(4)) / U(38));
         rowsTop = side ? (pins == 0 ? 0 : ((pins + columns - 1) / columns) * U(38) + U(6)) : pins * U(38);
         int length = rowsTop + extent * (items.Count - pins) + (side ? U(30) : U(32));
-        AutoScrollMinSize = side ? new Size(0, length) : new Size(length, 0);
+        maximum = Math.Max(0, length - Length);
+        offset = Math.Clamp(offset, 0, maximum);
         if (reveal && Length > 0 && items.IndexOf(current) is int index && index >= 0)
         {
             var cell = Cell(index);
             int low = side ? cell.Top : cell.Left, high = side ? cell.Bottom : cell.Right;
             int target = Offset + (low < 0 ? low : Math.Max(0, high - Length));
-            AutoScrollPosition = side ? new(0, target) : new(target, 0);
+            offset = Math.Clamp(target, 0, maximum);
         }
         Invalidate();
     }
@@ -100,7 +107,7 @@ sealed class TabStrip : Panel
         var hoverFill = Surface.Gray(Dark ? 38 : 246);
         var muted = Surface.Gray(Dark ? 148 : 140);
         var faint = Surface.Gray(Dark ? 82 : 212);
-        using var font = new Font("Segoe UI", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
+        using var font = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
         using var small = new Font("Segoe UI", U(8), FontStyle.Bold, GraphicsUnit.Pixel);
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
         void Draw(int i)
@@ -146,6 +153,12 @@ sealed class TabStrip : Panel
                 int x = cell.Right - U(14), r = U(3);
                 g.DrawLine(pen, x - r, mid - r, x + r, mid + r); g.DrawLine(pen, x - r, mid + r, x + r, mid - r);
             }
+        }
+        if (maximum > 0 && (hover != null || plusHover))
+        {
+            int size = Math.Max(U(20), Length * Length / (Length + maximum));
+            int start = (int)((Length - size) * (double)offset / maximum);
+            Surface.Fill(g, vertical ? new Rectangle(Width - U(5), start, U(3), size) : new Rectangle(start, Height - U(3), size, U(2)), U(1), faint);
         }
         int firstPin = Offset / U(38) * (vertical ? columns : 1);
         int lastPin = Math.Min(pins, ((Offset + Length) / U(38) + 1) * (vertical ? columns : 1));

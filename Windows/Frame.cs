@@ -153,7 +153,7 @@ partial class Browser
         address.Controls.Add(input);
         input.BorderStyle = BorderStyle.None;
         input.Font = new Font("Segoe UI", 11.625f);
-        input.PlaceholderText = "Search or enter address";
+        input.PlaceholderText = "Enter a web address";
         matches.BorderStyle = BorderStyle.None;
         matches.DrawMode = DrawMode.OwnerDrawFixed;
         matches.DrawItem += (_, e) =>

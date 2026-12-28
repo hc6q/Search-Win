@@ -38,6 +38,7 @@ jobs:
           path: |
             Windows/sidebar.png
             Windows/blank.png
+            Windows/settings.png
             Windows/horizontal.png
       - uses: actions/upload-artifact@v4
         with:

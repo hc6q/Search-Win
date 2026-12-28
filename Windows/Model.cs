@@ -23,7 +23,7 @@ public class Page
     public double Zoom { get; set; } = 1;
     public bool Private;
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "Nova aba";
+    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New tab";
     [System.Text.Json.Serialization.JsonIgnore]
     public string Host => Address.Host(Url);
     public Page Copy() => (Page)MemberwiseClone();

@@ -10,30 +10,29 @@ partial class Browser
 {
     Form Dialog(string title, int height)
     {
-        return new Form
+        var dialog = Card(title, 620, height + 42);
+        var header = new Label
         {
             Text = title,
-            StartPosition = FormStartPosition.CenterParent,
-            Font = Font,
-            MinimizeBox = false,
-            MaximizeBox = false,
-            ShowInTaskbar = false,
-            BackColor = paper,
-            ForeColor = ink,
-            ClientSize = new Size(Px(620), Px(height)),
-            FormBorderStyle = FormBorderStyle.FixedDialog
+            UseMnemonic = false,
+            AutoEllipsis = true,
+            Font = new Font("Segoe UI Semibold", 10.5f),
+            TextAlign = ContentAlignment.MiddleLeft
         };
+        header.SetBounds(Px(18), Px(6), Px(548), Px(34));
+        dialog.Controls.Add(header);
+        return dialog;
     }
     string? Ask(string title, string initial = "", bool multi = false)
     {
         using var f = Dialog(title, multi ? 355 : 98);
         var box = new TextBox { Text = initial, Multiline = multi, ScrollBars = multi ? ScrollBars.Vertical : ScrollBars.None, ForeColor = ink, BackColor = paper };
-        box.SetBounds(Px(16), Px(15), Px(588), Px(multi ? 280 : 32));
+        box.SetBounds(Px(16), Px(57), Px(588), Px(multi ? 280 : 32));
         var ok = Btn("OK", () => f.DialogResult = DialogResult.OK);
         ok.SetBounds(Px(505), f.ClientSize.Height - Px(45), Px(100), Px(32));
         var cancel = Btn("Cancelar", () => f.DialogResult = DialogResult.Cancel);
         cancel.SetBounds(Px(390), ok.Top, Px(110), ok.Height);
-        f.Controls.AddRange([box, ok, cancel]); f.CancelButton = cancel;
+        f.Controls.AddRange([box, ok, cancel]); f.ActiveControl = box; f.CancelButton = cancel;
         if (!multi) f.AcceptButton = ok;
         return f.ShowDialog(this) == DialogResult.OK ? box.Text.Trim() : null;
     }
@@ -43,9 +42,19 @@ partial class Browser
     {
         using var f = Dialog(title, 465);
         var search = new TextBox { PlaceholderText = "Pesquisar", ForeColor = ink, BackColor = paper };
-        search.SetBounds(Px(14), Px(14), Px(592), Px(30));
+        search.SetBounds(Px(14), Px(56), Px(592), Px(30));
         var list = new ListBox { ForeColor = ink, BackColor = paper, IntegralHeight = false, HorizontalScrollbar = true, BorderStyle = BorderStyle.None };
-        list.SetBounds(Px(14), Px(56), Px(592), Px(342));
+        list.SetBounds(Px(14), Px(98), Px(592), Px(342));
+        list.DrawMode = DrawMode.OwnerDrawFixed; list.ItemHeight = Px(34);
+        list.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0 || e.Index >= list.Items.Count) return;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
+            if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(9), selected);
+            var rect = e.Bounds; rect.Inflate(-Px(11), 0);
+            TextRenderer.DrawText(e.Graphics, list.Items[e.Index]?.ToString(), Font, rect, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Px(48), Padding = new Padding(Px(10), 0, 0, 0) };
         List<T> filtered = [];
         void Filter()
@@ -70,7 +79,7 @@ partial class Browser
         }
         void Button(string name, Action a)
         {
-            var b = Btn(name, a); b.Size = new Size(Px(110), Px(34)); buttons.Controls.Add(b);
+            var b = Btn(name, a); b.BackColor = selected; b.Size = new Size(Px(110), Px(34)); buttons.Controls.Add(b);
         }
         Button("Selecionar", SelectItem);
         if (delete != null) Button("Excluir", Remove);
@@ -85,7 +94,7 @@ partial class Browser
             if (e.KeyCode == Keys.Escape) f.Close();
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SelectItem(); }
         };
-        f.Controls.AddRange([search, list, buttons]); Filter(); f.ShowDialog(this);
+        f.Controls.AddRange([search, list, buttons]); f.ActiveControl = search; Filter(); f.ShowDialog(this);
         next?.Invoke();
     }
     void Bookmark()
@@ -181,51 +190,52 @@ partial class Browser
             }
         ), ("Remover", () => Pick("Remover", all, x => x.Name, async x => await RemoveExtension(profile, x))));
     }
-    void Settings()
+    List<Choice> Choices()
     {
-        var m = new ContextMenuStrip();
-        void Item(string name, Action a) => m.Items.Add(name, null, (_, _) =>
-        {
-            a(); Program.Dirty = true;
-            foreach (var b in Program.Open.ToArray()) b.Theme();
-        });
-        void Toggle(string name, bool on, Action a) => Item((on ? "✓  " : "    ") + name, a);
-        Item("Mecanismo de pesquisa", () => Pick("Pesquisa", Address.Engines, x => Address.Host(x), x => { data.Engine = x; }, null, ("Personalizar", () =>
+        List<Choice> items = [];
+        void Item(int section, string title, Action run) => items.Add(new(section, title, run));
+        void Toggle(int section, string title, bool on, Action run) => items.Add(new(section, title, run, on));
+        Item(0, "Release notes", () => New("https://github.com/hc6q/Search-Win/releases"));
+        Item(4, "Switch tab bar position", () => { session.Side = !session.Side; session.Folded = false; });
+        Item(6, "Spaces and profiles", Spaces);
+        Item(9, "Manage extensions", Extensions);
+        Item(11, "Search for Windows · hc6q", () => New("https://github.com/hc6q/Search-Win"));
+        Item(5, "Search engine", () => Pick("Pesquisa", Address.Engines, x => Address.Host(x), x => { data.Engine = x; }, null, ("Personalizar", () =>
         {
             var s = Ask("URL HTTPS · use %s para a consulta", data.Engine)?.Replace("{searchTerms}", "%s");
             if (s != null && s.StartsWith("https://") && s.Contains("%s") && Address.Web(s.Replace("%s", "abc"))) data.Engine = s;
         }
         )));
-        Toggle("Sugestões online · Google, DuckDuckGo, Bing", data.Suggestions, () => data.Suggestions = !data.Suggestions);
-        Toggle("Bloquear anúncios e rastreadores", data.Shield, () => { data.Shield = !data.Shield; UpdateRules(); });
-        Item("Domínios bloqueados", () =>
+        Toggle(5, "Suggestions from your search engine", data.Suggestions, () => data.Suggestions = !data.Suggestions);
+        Toggle(8, "Block ads and trackers", data.Shield, () => { data.Shield = !data.Shield; UpdateRules(); });
+        Item(8, "Blocked domains", () =>
         {
             if (Ask("Um domínio por linha · reabra o navegador para aplicar", string.Join(Environment.NewLine, data.Blocked), true) is string s)
                 data.Blocked = s.ToLowerInvariant().Split('\n').Select(x => x.Trim()).Where(x => Uri.CheckHostName(x) == UriHostNameType.Dns && x.Contains('.')).Distinct().ToList();
         });
-        Toggle("Barra de favoritos", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
-        Item("Tema · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));
-        Item("Fundo da nova aba", () =>
+        Toggle(2, "Bookmarks bar", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
+        Item(2, "Appearance · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));
+        Item(3, "Choose a background image", () =>
         {
             using var d = new OpenFileDialog { Filter = "Imagens|*.png;*.jpeg;*.jpg;*.bmp" };
             if (d.ShowDialog(this) == DialogResult.OK) data.Wallpaper = d.FileName;
         });
-        Item("Cor de fundo", () => { using var d = new ColorDialog(); if (d.ShowDialog(this) == DialogResult.OK) data.Wallpaper = $"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}"; });
-        Item("Restaurar fundo", () => data.Wallpaper = "");
-        Item("Suspensão · " + data.SleepMinutes + " min", () =>
+        Item(3, "Background colour", () => { using var d = new ColorDialog(); if (d.ShowDialog(this) == DialogResult.OK) data.Wallpaper = $"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}"; });
+        Item(3, "Reset background", () => data.Wallpaper = "");
+        Item(4, "Sleep unused tabs · " + data.SleepMinutes + " min", () =>
         {
             if (int.TryParse(Ask("Minutos sem uso · 0 desativa", data.SleepMinutes.ToString()), out int mins) && mins >= 0) data.SleepMinutes = mins;
         });
-        Toggle("Oferecer salvar senhas pelo WebView2", data.Passwords, () => data.Passwords = !data.Passwords);
-        Toggle("Preenchimento de formulários", data.Forms, () => data.Forms = !data.Forms);
-        Item("Limpar dados do perfil", async () =>
+        Toggle(7, "Offer to save passwords", data.Passwords, () => data.Passwords = !data.Passwords);
+        Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
+        Item(8, "Clear browsing data", async () =>
         {
             if (web is { } c && !current.Private && Confirm("Excluir cookies, cache, senhas e histórico do perfil atual?"))
             {
                 library.History.Clear(); library.Downloads.Clear(); await c.Profile.ClearBrowsingDataAsync();
             }
         });
-        Item("Atalhos", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>
+        Item(10, "Shortcuts", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>
         {
             var converter = new KeysConverter();
             if (Ask("Atalho · exemplo Ctrl+Shift+G", converter.ConvertToString(x.Key) ?? "") is not string s) return;
@@ -238,15 +248,15 @@ partial class Browser
             foreach (var b in Program.Open) b.BindKeys();
         }, null, ("Restaurar", () => { data.Shortcuts.Clear(); foreach (var b in Program.Open) b.BindKeys(); }
         )));
-        Item("Registrar como navegador no Windows", () =>
+        Item(1, "Set Search as default browser", () =>
         {
             if (Confirm("Registrar o Search para HTTP e HTTPS neste usuário e abrir os aplicativos padrão?")) Desktop.Register();
         });
-        Item("Pasta de downloads", Folder);
-        Item("Permissões de sites", Permissions);
-        Toggle("Nova aba de qualquer aplicativo · Ctrl+Alt+Espaço", data.GlobalKey, () => { data.GlobalKey = !data.GlobalKey; Program.Open[0].ActivateHotKey(); });
-        Item("Transferir dados do Search", () => Pick("JSON · Mac e Windows", new[] { "Importar espaços", "Exportar espaços", "Importar configurações", "Exportar configurações" }, x => x, x => TransferFile(x.EndsWith("espaços"), x.StartsWith("Exportar"))));
-        Item("Sempre visível", () => TopMost = !TopMost);
-        m.Show(Cursor.Position);
+        Item(1, "Downloads folder", Folder);
+        Item(8, "Site permissions", Permissions);
+        Toggle(10, "New tab from any app · Ctrl+Alt+Space", data.GlobalKey, () => { data.GlobalKey = !data.GlobalKey; Program.Open[0].ActivateHotKey(); });
+        Item(6, "Import and export Search data", () => Pick("JSON · Mac e Windows", new[] { "Importar espaços", "Exportar espaços", "Importar configurações", "Exportar configurações" }, x => x, x => TransferFile(x.EndsWith("espaços"), x.StartsWith("Exportar"))));
+        Toggle(1, "Always on top", TopMost, () => TopMost = !TopMost);
+        return items;
     }
 }

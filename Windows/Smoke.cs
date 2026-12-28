@@ -19,10 +19,13 @@ partial class Browser
         void CaptureFrame(string name){
             using var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height);
             DrawToBitmap(bitmap,ClientRectangle);
+            // WM_PRINT paints child controls back-to-front differently from the desktop.
+            if(address.Visible)address.DrawToBitmap(bitmap,address.Bounds);
             bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
         }
         var empty=current;
         CaptureFrame("blank");
+        Settings();
         session.Tabs.Clear();
         foreach(string letter in new[]{"X","N","F","S"})session.Tabs.Add(new Page{Title=letter,Pinned=true});
         foreach(string title in new[]{"Office Commun","Mac Studio — Apple","driceroland · GitHub","Are.na"})session.Tabs.Add(new Page{Title=title});
