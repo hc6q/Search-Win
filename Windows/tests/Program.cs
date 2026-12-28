@@ -1,0 +1,48 @@
+using Search;
+using System.Diagnostics;
+
+int count=0;
+void Check(bool ok,string name)
+{
+    if(!ok) throw new Exception(name);
+    count++;
+}
+string Resolve(string s)=>Address.Resolve(s,Address.Engines[0]);
+Check(Resolve("example.org")=="https://example.org/","domain");
+Check(Resolve("localhost:4321/a")=="http://localhost:4321/a","localhost");
+Check(Resolve("127.0.0.1:8000")=="http://127.0.0.1:8000/","loopback");
+Check(Resolve("a b&ç").EndsWith("a%20b%26%C3%A7"),"query");
+foreach(var template in Address.Engines) Check(Address.Web(Address.Resolve("query",template)),"engine "+template);
+foreach(var s in new[]{"data:text/html,hi","javascript:alert(1)","file:///c:/tmp","https://user@example.org","ftp://host"}) Check(Resolve(s)=="","scheme "+s);
+Check(!Address.Suggestible("foo@example.org") && !Address.Suggestible("123456") && !Address.Suggestible("host.test") && Address.Suggestible("café verde"),"suggestion filters");
+Check(Address.Clean("https://example.org/?utm_source=b&x=a&fbclid=abc#t")=="https://example.org/?x=a#t","link cleaning");
+Check(Address.Matches("a.ads.example","ads.example") && !Address.Matches("badads.example","ads.example"),"domain boundary");
+Link[] links=[new("A & B","https://example.org/?a=1&b=2","Folder"),new("C","https://test.example/")];
+Check(BookmarkFile.Parse(BookmarkFile.Render(links)).SequenceEqual(links),"bookmarks roundtrip");
+Check(!BookmarkFile.Parse("<a href='javascript:alert(1)'>hi</a>").Any(),"unsafe import");
+var state=new State();
+var s1=new Session();
+var secret=new Page { Private=true, Url="https://private.example",Title="private title" };
+var p1=new Page { Url="https://example.org" };
+var p2=new Page { Pinned=true, Url="https://work.example" };
+s1.Tabs.AddRange([p1,secret,p2,new Page{Space="Two"},new Page{Profile="Other"}]);
+Check(s1.Visible.SequenceEqual([p2,p1,secret]),"visible tab ordering");
+state.Windows.Add(s1.Snapshot(p2));
+Check(state.Windows[0].Selected==1 && s1.Snapshot(secret).Selected==0,"private selection");
+state.Profiles["Default"].For("example.org").Hidden.Add("#banner");
+state.Profiles["Other"]=new();
+var path=Path.GetTempFileName();
+try {
+    state.Save(path);
+    Check(!File.ReadAllText(path).Contains("private"),"private serialization");
+    var restored=State.Load(path);
+    Check(restored.Windows[0].Tabs.Count==4 && restored.Windows[0].Tabs[1].Pinned,"restore");
+    Check(restored.Profiles["Other"].Sites.Count==0 && restored.Profiles["Default"].Sites["example.org"].Hidden.Single()=="#banner","site rules");
+    for(int i=0;i<1000;i++)s1.Tabs.Add(new(){Url="https://example.org/"+i});
+    state.Windows[0]=s1.Snapshot(p1);
+    state.Save(path);
+    var watch=Stopwatch.StartNew();
+    for(int i=0;i<50;i++)Check(State.Load(path).Windows[0].Tabs.Count==1004,"bulk restore");
+    Console.WriteLine($"1004 tabs · mean model load {watch.Elapsed.TotalMilliseconds/50:F2} ms");
+} finally { File.Delete(path); }
+Console.WriteLine($"{count} assertions passed");

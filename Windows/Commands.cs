@@ -1,0 +1,240 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Net.Http;
+using System.Text.RegularExpressions;
+using Microsoft.Web.WebView2.Core;
+
+namespace Search;
+
+partial class Browser
+{
+    static readonly HttpClient http = new(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 64000 };
+    int query;
+    void FocusAddress()
+    {
+        if (full) FullScreen();
+        input.Focus(); input.SelectAll(); LayoutFrame();
+    }
+    async void Suggest()
+    {
+        int token = ++query;
+        string s = input.Text.Trim();
+        matches.Items.Clear();
+        matches.Hide();
+        if (s.Length == 0 || s == current.Url) return;
+        var results = library.Bookmarks.Concat(library.History).Where(x=>x.ToString().Contains(s,StringComparison.CurrentCultureIgnoreCase))
+            .DistinctBy(x=>x.Url).Take(7).ToArray();
+        matches.Items.AddRange(results);
+        PlaceSuggestions();
+        if (current.Private || !data.Suggestions || !Address.Suggestible(s)) return;
+        string? endpoint = Array.IndexOf(Address.Engines,data.Engine) switch {
+            0 => "https://suggestqueries.google.com/complete/search?client=firefox&q=",
+            1 => "https://duckduckgo.com/ac/?type=list&q=",
+            2 => "https://api.bing.com/osjson.aspx?query=",
+            _ => null };
+        if (endpoint == null) return;
+        try {
+            await Task.Delay(250);
+            if (token != query || !input.Focused || current.Private || !data.Suggestions) return;
+            using var response = JsonDocument.Parse(await http.GetStringAsync(endpoint+Uri.EscapeDataString(s)));
+            if (token != query || !input.Focused || current.Private || !data.Suggestions) return;
+            foreach (var item in response.RootElement[1].EnumerateArray().Take(5))
+                if (item.GetString() is string term) matches.Items.Add(term);
+            PlaceSuggestions();
+        } catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException or IndexOutOfRangeException) { }
+    }
+    void PlaceSuggestions()
+    {
+        matches.Height = Math.Min(Px(280),matches.ItemHeight*matches.Items.Count+4);
+        matches.Visible = matches.Items.Count > 0;
+        matches.BringToFront();
+    }
+    void InputKeys(object? sender,KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter) Accept();
+        else if (e.KeyCode == Keys.Escape) { matches.Hide(); input.Text = current.Url; active?.View.Focus(); }
+        else if (matches.Visible && e.KeyCode is Keys.Up or Keys.Down)
+            matches.SelectedIndex = Math.Clamp(matches.SelectedIndex+(e.KeyCode==Keys.Up?-1:1),-1,matches.Items.Count-1);
+        else return;
+        e.SuppressKeyPress = true;
+    }
+    void Accept()
+    {
+        ++query;
+        var item = matches.Visible ? matches.SelectedItem : null;
+        matches.Hide();
+        if (item is Link x) { Go(x.Url); return; }
+        if (item is string term) { Go(data.Engine.Replace("%s",Uri.EscapeDataString(term))); return; }
+        switch (input.Text.Trim().ToLowerInvariant()) {
+            case "settings": case "configurações": Settings(); break;
+            case "new tab": case "nova aba": New(); break;
+            case "new private tab": case "aba privada": New("",true); break;
+            case "bookmarks": case "favoritos": Bookmarks(); break;
+            case "downloads": Downloads(); break;
+            case "history": case "histórico": History(); break;
+            case "new space": case "novo espaço": NewSpace(); break;
+            default: Go(input.Text); break;
+        }
+    }
+
+    readonly Dictionary<Keys,(string name,Action action)> commands = [];
+    void BindKeys()
+    {
+        commands.Clear();
+        const Keys C = Keys.Control, S = C|Keys.Shift, A = C|Keys.Alt;
+        void Bind(Keys key,string name,Action action)
+        {
+            if (data.Shortcuts.TryGetValue(name,out string? custom) && Enum.TryParse<Keys>(custom,out var k)) key = k;
+            commands[key] = (name,action);
+        }
+        Bind(C|Keys.N,"Nova janela",()=>Program.Window());
+        Bind(C|Keys.T,"Nova aba",()=>New());
+        Bind(S|Keys.N,"Nova aba privada",()=>New("",true));
+        Bind(C|Keys.W,"Fechar aba",()=>ClosePage(current));
+        Bind(S|Keys.W,"Fechar janela",Close);
+        Bind(S|Keys.T,"Reabrir aba",()=>{ if (closed.TryPop(out var p)) { session.Tabs.Add(p); SelectPage(p); } });
+        Bind(C|Keys.L,"Endereço",FocusAddress);
+        Bind(C|Keys.K,"Localizar aba",()=>Pick("Abas",session.Tabs,p=>p.Profile+" / "+p.Space+"    "+p.Label+"  "+p.Url,SelectPage));
+        Bind(C|Keys.D,"Duplicar aba",()=>New(current.Url,current.Private));
+        Bind(C|Keys.Tab,"Próxima aba",()=>Cycle(1));
+        Bind(S|Keys.Tab,"Aba anterior",()=>Cycle(-1));
+        Bind(S|Keys.S,"Alternar posição das abas",()=>{ session.Side=!session.Side; session.Folded=false; LayoutFrame(); Changed(); });
+        Bind(C|Keys.S,"Ocultar ou mostrar abas",()=>{ session.Folded=!session.Folded; LayoutFrame(); Changed(); });
+        Bind(A|Keys.N,"Dividir ou separar",()=>{ if (panes.Count == 1) Split(); else { panes.Clear(); SelectPage(current); } });
+        Bind(A|Keys.Left,"Painel anterior",()=>MovePane(-1));
+        Bind(A|Keys.Right,"Próximo painel",()=>MovePane(1));
+        Bind(Keys.Alt|Keys.Left,"Voltar",()=>web?.GoBack());
+        Bind(Keys.Alt|Keys.Right,"Avançar",()=>web?.GoForward());
+        Bind(C|Keys.R,"Recarregar",()=>web?.Reload());
+        Bind(A|Keys.R,"Recarregar sem cache",()=>web?.CallDevToolsProtocolMethodAsync("Page.reload","{\"ignoreCache\":true}"));
+        Bind(S|Keys.C,"Copiar endereço",()=>Copy(current.Url));
+        Bind(S|Keys.V,"Colar e abrir",()=>Go(Clipboard.GetText()));
+        Bind(S|Keys.B,"Adicionar favorito",Bookmark);
+        Bind(C|Keys.B,"Favoritos",Bookmarks);
+        Bind(C|Keys.Y,"Histórico",History);
+        Bind(S|Keys.J,"Downloads",Downloads);
+        Bind(S|Keys.R,"Leitura",Reader);
+        Bind(S|Keys.H,"Ocultar elemento",()=>{ if (web != null) { picking=current; _=web.ExecuteScriptAsync(Resource("picker.js")); } });
+        Bind(S|Keys.U,"Elementos ocultos",Hidden);
+        Bind(S|Keys.P,"Vídeo flutuante",()=>web?.ExecuteScriptAsync("""
+          (async()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');
+          if(document.pictureInPictureElement)await document.exitPictureInPicture();
+          else if(v) await v.requestPictureInPicture()})()
+          """));
+        Bind(C|Keys.P,"Imprimir",()=>web?.ShowPrintUI());
+        Bind(C|Keys.O,"Abrir arquivo",OpenFile);
+        Bind(C|Keys.Oemcomma,"Configurações",Settings);
+        Bind(Keys.F11,"Tela cheia",FullScreen);
+        Bind(Keys.F12,"Ferramentas de desenvolvedor",()=>web?.OpenDevToolsWindow());
+        Bind(C|Keys.Oemplus,"Ampliar",()=>Zoom(.1));
+        Bind(C|Keys.OemMinus,"Reduzir",()=>Zoom(-.1));
+        Bind(C|Keys.D0,"Zoom padrão",()=>Zoom(0));
+        Bind(C|Keys.F,"Buscar na página",Find);
+        Bind(Keys.F3,"Resultado seguinte",()=>web?.Find.FindNext());
+        Bind(Keys.Shift|Keys.F3,"Resultado anterior",()=>web?.Find.FindPrevious());
+    }
+    void Zoom(double change)
+    {
+        if (active is {} l) l.View.ZoomFactor = change == 0 ? 1 : Math.Clamp(l.View.ZoomFactor+change,.25,5);
+    }
+    async void Find()
+    {
+        if (web is not {} c) return;
+        c.Find.Stop();
+        if (Ask("Buscar na página · F3 para avançar") is { Length: >0 } s)
+            { var opt=c.Environment.CreateFindOptions(); opt.FindTerm=s; await c.Find.StartAsync(opt); }
+    }
+    bool Command(Keys key,out Action action)
+    {
+        action = ()=>{};
+        if (current == null) return false;
+        if (commands.TryGetValue(key,out var entry)) { action=entry.action; return true; }
+        int digit = (int)(key & Keys.KeyCode)-(int)Keys.D1;
+        if (digit is >=0 and <9) {
+            if ((key&Keys.Modifiers)==Keys.Control && session.Visible.ElementAtOrDefault(digit) is Page p) { action=()=>SelectPage(p); return true; }
+            if ((key&Keys.Modifiers)==Keys.Alt && SpaceNames().ElementAtOrDefault(digit) is string name) { action=()=>Switch(name,session.Profile); return true; }
+        }
+        return false;
+    }
+    protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
+    {
+        if (!Command(keyData,out var action)) return base.ProcessCmdKey(ref msg,keyData);
+        action(); return true;
+    }
+    void Cycle(int delta)
+    {
+        var pages = session.Visible;
+        SelectPage(pages[(pages.IndexOf(current)+delta+pages.Count)%pages.Count]);
+    }
+    void MovePane(int d) => SelectPage(panes[(panes.IndexOf(current)+d+panes.Count)%panes.Count]);
+    static void Copy(string text) { if (text.Length>0) Clipboard.SetText(text); }
+    void FullScreen()
+    {
+        full = !full;
+        if (full) previous = WindowState;
+        WindowState = FormWindowState.Normal;
+        FormBorderStyle = full ? FormBorderStyle.None : FormBorderStyle.Sizable;
+        WindowState = full ? FormWindowState.Maximized : previous;
+        LayoutFrame();
+    }
+    void OpenFile()
+    {
+        using var dlg = new OpenFileDialog();
+        if (dlg.ShowDialog(this)==DialogResult.OK && !new Uri(dlg.FileName).IsUnc) Navigate(new Uri(dlg.FileName).AbsoluteUri);
+    }
+    void MenuList()
+    {
+        var m = new ContextMenuStrip();
+        void Item(string name,Action action) => m.Items.Add(name,null,(_,_)=>action());
+        Item("Abas e comandos…",()=>Pick("Comandos",commands.ToList(),x=>x.Value.name+"    "+new KeysConverter().ConvertToString(x.Key),x=>x.Value.action()));
+        Item("Nova janela",()=>Program.Window());
+        Item("Nova aba privada",()=>New("",true));
+        Item("Opções da aba",()=>TabMenu(current));
+        Item("Adicionar painel",()=>Split());
+        Item("Espaços e perfis",Spaces);
+        Item("Opções deste site",SiteMenu);
+        m.Items.Add(new ToolStripSeparator());
+        Item("Favoritos",Bookmarks); Item("Histórico",History); Item("Downloads",Downloads);
+        Item("Adicionar favorito",Bookmark);
+        Item("Modo de leitura",Reader);
+        Item("Capturar página",Screenshot);
+        Item("Salvar PDF",Pdf);
+        Item("Extensões",Extensions);
+        Item("Configurações",Settings);
+        m.Show(menu,0,menu.Height);
+    }
+    void TabMenu(Page p)
+    {
+        var m = new ContextMenuStrip();
+        void Item(string name,Action action) => m.Items.Add(name,null,(_,_)=>{action();Changed();});
+        Item(p.Pinned?"Desafixar":"Fixar",()=>p.Pinned=!p.Pinned);
+        Item(p.Muted?"Ativar áudio":"Silenciar",()=>{ p.Muted=!p.Muted; if (live.GetValueOrDefault(p)?.Core is {} c) c.IsMuted=p.Muted; });
+        Item("Renomear",()=>p.Alias=Ask("Nome da aba",p.Alias)??p.Alias);
+        Item("Grupo",()=>p.Group=Ask("Grupo da aba",p.Group)??p.Group);
+        Item("Mover para espaço",()=>{ if (Ask("Espaço",p.Space) is { Length:>0 } name) { p.Space=name; panes.Clear(); SelectPage(p); } });
+        Item("Duplicar",()=>New(p.Url,p.Private));
+        Item("Copiar link limpo",()=>Copy(Address.Clean(p.Url)));
+        Item("Adicionar à divisão",()=>Split(p));
+        Item("Separar painéis",()=>{ panes.Clear(); SelectPage(p); });
+        Item("Fechar outras",()=>{ SelectPage(p); foreach(var t in session.Visible.Where(t=>t!=p&&!t.Pinned)) ClosePage(t); });
+        Item("Fechar",()=>ClosePage(p));
+        m.Show(Cursor.Position);
+    }
+    IEnumerable<string> SpaceNames() => session.Tabs.Where(p=>p.Profile==session.Profile).Select(p=>p.Space).Distinct();
+    void NewSpace() { if (Ask("Novo espaço") is {Length:>0} s) Switch(s,session.Profile); }
+    void Spaces()
+    {
+        var m = new ContextMenuStrip();
+        foreach (var name in SpaceNames()) m.Items.Add("◇   "+name,null,(_,_)=>Switch(name,session.Profile));
+        m.Items.Add("+ Espaço",null,(_,_)=>NewSpace());
+        m.Items.Add(new ToolStripSeparator());
+        foreach (var name in data.Profiles.Keys) m.Items.Add("●   "+name,null,(_,_)=>Switch(session.Tabs.FirstOrDefault(t=>t.Profile==name)?.Space??"Principal",name));
+        m.Items.Add("+ Perfil",null,(_,_)=>{
+            if (Ask("Perfil · letras, números, _ ou -") is not string name || !Regex.IsMatch(name,"^[a-zA-Z0-9_-]{1,48}$") ||
+                data.Profiles.Keys.Contains(name,StringComparer.OrdinalIgnoreCase)) return;
+            data.Profiles.Add(name,new()); Switch("Principal",name);
+        });
+        m.Show(Cursor.Position);
+    }
+}
