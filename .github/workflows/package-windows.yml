@@ -1,0 +1,54 @@
+name: Package Windows release draft
+on:
+  push:
+    branches: [windows]
+    paths: [.github/workflows/package-windows.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.repository == 'hc6q/Search-Win'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      SOURCE_REV: 0e55bcbae5461ba372739500b124ec8ca913285b
+      RELEASE_TAG: windows-v0.1.0-alpha.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REV }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build both packages from the reviewed revision
+        shell: pwsh
+        run: |
+          dotnet run --project Windows/tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($variant in @('full','light')) {
+            $include = if ($variant -eq 'full') { 'true' } else { 'false' }
+            $suffix = if ($variant -eq 'full') { '' } else { '-light' }
+            $dest = "$variant/Search"
+            dotnet publish Windows/Search.csproj -c Release --self-contained $include -o $dest
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            Copy-Item WINDOWS.md $dest
+            foreach ($file in @('Search.exe','Search.dll','WebView2Loader.dll','Markdig.dll')) {
+              if (!(Test-Path "$dest/$file")) { throw "Missing $file" }
+            }
+            if ((Test-Path "$dest/coreclr.dll") -ne ($variant -eq 'full')) { throw 'Incorrect runtime' }
+            Compress-Archive -Path $dest -DestinationPath "Search-Windows-x64$suffix.zip"
+          }
+          Get-ChildItem *.zip | ForEach-Object {
+            (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
+          } | Tee-Object -FilePath SHA256SUMS.txt
+      - name: Attach packages to an existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $draft = gh release view $env:RELEASE_TAG --json isDraft,targetCommitish,assets | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:SOURCE_REV -or $draft.assets.Count) { throw 'Expected empty draft on selected revision' }
+          gh release upload $env:RELEASE_TAG Search-Windows-x64.zip Search-Windows-x64-light.zip SHA256SUMS.txt
