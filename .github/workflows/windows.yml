@@ -26,6 +26,7 @@ jobs:
           $app = Start-Process '.\bin\Debug\net8.0-windows\win-x64\Search.exe' -PassThru
           if (!$app.WaitForExit(100000)) { throw 'WebView2 smoke test timed out' }
           if ($app.ExitCode -ne 0) {
+            if (Test-Path trace.log) { Get-Content trace.log }
             if (Test-Path failure.log) { Get-Content failure.log }
             throw 'Smoke test failed'
           }

@@ -6,10 +6,14 @@ partial class Browser
     // Isolated build for the Windows runner. No real user profile or external site.
     public async Task Smoke()
     {
-        async Task WaitFor(Func<bool> ready)
+        async Task WaitFor(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
         {
+            File.AppendAllText("trace.log","Wait at line "+line+"\n");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(35));
-            while (!ready()) await Task.Delay(50,timeout.Token);
+            while (!ready()) {
+                if(timeout.IsCancellationRequested)throw new TimeoutException($"Line {line}: {web?.DocumentTitle}, loading={active?.Loading}");
+                await Task.Delay(50);
+            }
         }
         if (live.Count != 0) throw new Exception("Blank tab created a renderer");
         string file = Path.Combine(Program.Root,"article.html");

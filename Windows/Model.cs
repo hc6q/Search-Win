@@ -21,7 +21,9 @@ public class Page
     public string Profile { get; set; } = "Default";
     public double Zoom { get; set; } = 1;
     public bool Private;
+    [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "Nova aba";
+    [System.Text.Json.Serialization.JsonIgnore]
     public string Host => Address.Host(Url);
     public Page Copy() => (Page)MemberwiseClone();
 }
@@ -29,16 +31,19 @@ public class Page
 public class Session
 {
     public List<Page> Tabs { get; set; } = [];
+    public List<int> SplitTabs { get; set; } = [];
     public int Selected { get; set; }
     public string Space { get; set; } = "Principal";
     public string Profile { get; set; } = "Default";
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
     public List<Page> Visible => Tabs.Where(t => t.Space == Space && t.Profile == Profile).OrderByDescending(t => t.Pinned).ToList();
-    public Session Snapshot(Page? current)
+    public Session Snapshot(Page? current, IEnumerable<Page>? panes = null)
     {
         var copy = (Session)MemberwiseClone();
         copy.Tabs = Tabs.Where(t => !t.Private).ToList();
+        copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
         copy.Selected = Math.Max(0, copy.Tabs.IndexOf(current!));
         return copy;
     }
@@ -57,6 +62,7 @@ public class Site
 public class Library
 {
     public Dictionary<string, string> Routes { get; set; } = [];
+    public string DownloadFolder { get; set; } = "";
     public List<Link> History { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
     public List<Link> Downloads { get; set; } = [];
@@ -76,6 +82,7 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool GlobalKey { get; set; }
     public bool Suggestions { get; set; }
     public bool Passwords { get; set; }
     public bool Forms { get; set; }

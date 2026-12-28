@@ -234,6 +234,8 @@ partial class Browser
     {
         var m = new ContextMenuStrip();
         foreach (var name in SpaceNames()) m.Items.Add("◇   " + name, null, (_, _) => Switch(name, session.Profile));
+        m.Items.Add("Exportar espaço", null, (_, _) => ExportSpace());
+        m.Items.Add("Importar espaço", null, (_, _) => ImportSpace());
         m.Items.Add("+ Espaço", null, (_, _) => NewSpace());
         m.Items.Add(new ToolStripSeparator());
         foreach (var name in data.Profiles.Keys) m.Items.Add("●   " + name, null, (_, _) => Switch(session.Tabs.FirstOrDefault(t => t.Profile == name)?.Space ?? "Principal", name));

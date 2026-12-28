@@ -28,10 +28,17 @@ static class Program
     {
         var b = new Browser(saved ?? new());
         Open.Add(b);
-        b.FormClosing += (_, _) =>
+        b.FormClosing += (_, e) =>
         {
+            if (e.Cancel) return;
             if (Open.Count == 1) Save();
+            bool first = Open[0] == b;
             Open.Remove(b);
+            if (first && Open.Count > 0)
+            {
+                b.Unbind();
+                Open[0].ActivateHotKey();
+            }
             Dirty = true;
         };
         b.FormClosed += (_, _) => { if (Open.Count == 0) Application.ExitThread(); };
@@ -50,7 +57,7 @@ static class Program
         Application.ThreadException += (_, e) => MessageBox.Show(e.Exception.Message, "Search");
         foreach (var s in Data.Windows.ToArray()) Window(s);
         if (Open.Count == 0) Window();
-        if (args.FirstOrDefault() is string url && Address.Web(url)) Open[0].OpenLink(url);
+        if (args.FirstOrDefault() is string url && Address.Web(url)) Open[0].BeginInvoke(() => Open[0].OpenLink(url));
         _ = Desktop.Listen();
         using var tick = new System.Windows.Forms.Timer { Interval = 2500 };
         tick.Tick += (_, _) => { if (Dirty && Open.Count > 0) Save(); };
@@ -69,8 +76,9 @@ sealed class Live
 {
     public required WebView2 View;
     public DateTime Last = DateTime.UtcNow;
-    public bool Suspended, Loading, Reading, Preview;
-    public Site Temporary = new();
+    public bool Suspended, Loading, Reading, Preview, StartingPreview;
+    public Library Temporary = new();
+    public int Downloads;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
 }
 
@@ -98,7 +106,7 @@ partial class Browser : Form
     FormWindowState previous;
     Color ink, paper, selected;
     int Px(int n) => (int)Math.Round(n * DeviceDpi / 96d);
-    public Session Snapshot() => session.Snapshot(current);
+    public Session Snapshot() => session.Snapshot(current, panes);
 
     Button Btn(string label, Action action, string hint = "")
     {
@@ -162,11 +170,22 @@ partial class Browser : Form
         {
             Theme();
             LayoutFrame();
-            if (session.Tabs.ElementAtOrDefault(session.Selected) is Page page && session.Visible.Contains(page)) SelectPage(page);
+            ActivateHotKey();
+            foreach (int i in session.SplitTabs.Distinct().Take(4))
+                if (session.Tabs.ElementAtOrDefault(i) is Page t && session.Visible.Contains(t)) panes.Add(t);
+            if (session.Tabs.ElementAtOrDefault(session.Selected) is Page page && session.Visible.Contains(page))
+            {
+                SelectPage(page);
+                foreach (var t in panes.Where(t => t != page && t.Url != "").ToArray()) _ = ShowPage(t);
+            }
             else Switch(session.Space, session.Profile);
         };
         sleep.Tick += (_, _) => Sleep();
         sleep.Start();
+        FormClosing += (_, e) =>
+        {
+            if (live.Values.Any(l => l.Downloads > 0) && !Confirm("Há downloads em andamento. Fechar mesmo assim?")) e.Cancel = true;
+        };
         FormClosed += (_, _) => { sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
         BindKeys();
     }

@@ -241,6 +241,10 @@ partial class Browser
         {
             if (Confirm("Registrar o Search para HTTP e HTTPS neste usuário e abrir os aplicativos padrão?")) Desktop.Register();
         });
+        Item("Pasta de downloads", Folder);
+        Item("Permissões de sites", Permissions);
+        Toggle("Nova aba de qualquer aplicativo · Ctrl+Alt+Espaço", data.GlobalKey, () => { data.GlobalKey = !data.GlobalKey; Program.Open[0].ActivateHotKey(); });
+        Item("Transferir dados do Search", () => Pick("JSON · Mac e Windows", new[] { "Importar espaços", "Exportar espaços", "Importar configurações", "Exportar configurações" }, x => x, x => TransferFile(x.EndsWith("espaços"), x.StartsWith("Exportar"))));
         Item("Sempre visível", () => TopMost = !TopMost);
         m.Show(Cursor.Position);
     }

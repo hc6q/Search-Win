@@ -14,7 +14,7 @@ partial class Browser
         return r.ReadToEnd();
     }
     static readonly Dictionary<string, string[]> shield = JsonSerializer.Deserialize<Dictionary<string, string[]>>(Resource("shield.json"))!;
-    Site Rules(Page p) => p.Private ? live[p].Temporary : data.Profiles[p.Profile].For(p.Host);
+    Site Rules(Page p) => p.Private ? live[p].Temporary.For(p.Host) : data.Profiles[p.Profile].For(p.Host);
     Page? picking;
     void Configure(Page p, CoreWebView2 c)
     {
@@ -26,6 +26,8 @@ partial class Browser
         };
         if (!p.Private)
         {
+            var folder = data.Profiles[p.Profile].DownloadFolder;
+            if (Directory.Exists(folder)) c.Profile.DefaultDownloadFolderPath = folder;
             c.Profile.IsPasswordAutosaveEnabled = data.Passwords;
             c.Profile.IsGeneralAutofillEnabled = data.Forms;
         }
@@ -63,6 +65,15 @@ partial class Browser
             };
             c.NavigationStarting += (_, e) =>
             {
+#if SMOKE
+                File.AppendAllText("trace.log","Start "+e.Uri[..Math.Min(85,e.Uri.Length)]+"\n");
+#endif
+                if (l.Preview && l.StartingPreview && (e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)))
+                {
+                    l.StartingPreview = false;
+                    l.Loading = true;
+                    return;
+                }
                 if (l.Preview && e.Uri != "about:blank")
                 {
                     e.Cancel = true;
@@ -81,9 +92,19 @@ partial class Browser
                 if (current == p && !input.Focused) input.Text = p.Url;
                 Program.Dirty = true;
             };
+            c.DOMContentLoaded += (_, _) =>
+            {
+                if (!Address.Web(c.Source) || !live.ContainsKey(p)) return;
+                var sites = p.Private ? l.Temporary.Sites : data.Profiles[p.Profile].Sites;
+                if (sites.TryGetValue(Address.Host(c.Source), out var rules) && rules.Script.Length > 0)
+                    _ = c.ExecuteScriptAsync("if(location.hostname===" + JsonSerializer.Serialize(Address.Host(c.Source)) + "){(()=>{\n" + rules.Script + "\n})()}");
+            };
             c.DocumentTitleChanged += (_, _) => { p.Title = c.DocumentTitle; Changed(); };
             c.NavigationCompleted += (_, e) =>
             {
+#if SMOKE
+                File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
+#endif
                 l.Loading = false;
                 if (e.IsSuccess && !p.Private && Address.Web(c.Source))
                 {
@@ -104,9 +125,17 @@ partial class Browser
             };
             c.DownloadStarting += (_, e) =>
             {
+                l.Downloads++;
+                bool running = true;
+                var op = e.DownloadOperation;
+                op.StateChanged += (_, _) =>
+                {
+                    bool downloading = op.State == CoreWebView2DownloadState.InProgress;
+                    if (running != downloading) l.Downloads += downloading ? 1 : -1;
+                    running = downloading;
+                };
                 if (!p.Private)
                 {
-                    var op = e.DownloadOperation;
                     op.StateChanged += (_, _) =>
                     {
                         if (op.State == CoreWebView2DownloadState.Completed)
@@ -132,7 +161,7 @@ partial class Browser
                 try { css = JsonSerializer.Deserialize<string>(e.WebMessageAsJson); } catch { return; }
                 if (css == null || !Regex.IsMatch(css, @"^(?:#[a-zA-Z_][\w-]*|[a-z][\w-]*:nth-child\(\d+\))(?:>[a-z][\w-]*:nth-child\(\d+\))*$")) return;
                 picking = null;
-                Rules(p).Hidden.Add(css); Program.Dirty = true;
+                Rules(p).Hidden.Add(css); UpdateRules(false);
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
             InstallShield(p, c, env);
@@ -183,14 +212,14 @@ partial class Browser
     async Task InstallStyles(Page p, CoreWebView2 c)
     {
         if (scripts.Remove(p, out string? old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
-        var sites = p.Private ? new Dictionary<string, Site> { [p.Host] = Rules(p) } : data.Profiles[p.Profile].Sites;
+        var sites = p.Private ? live[p].Temporary.Sites : data.Profiles[p.Profile].Sites;
         var code = new System.Text.StringBuilder("if(window===top && /^https?:$/.test(location.protocol)){let css='',shield=true;switch(location.hostname){");
         foreach (var (host, r) in sites)
         {
             if (!r.NoShield && r.Hidden.Count == 0 && r.Css == "" && r.Script == "") continue;
             string css = r.Css + (r.Hidden.Count > 0 ? "\n" + string.Join(',', r.Hidden) + "{display:none!important}" : "");
             code.Append("case " + JsonSerializer.Serialize(host) + ":css=" + JsonSerializer.Serialize(css) + ";shield=" + (r.NoShield ? "false" : "true") + ";");
-            code.Append("document.addEventListener('DOMContentLoaded',()=>{\n" + r.Script + "\n},{once:true});break;");
+            code.Append("break;");
         }
         code.Append("}");
         if (data.Shield) code.Append("if(shield)css+=" + JsonSerializer.Serialize("\n" + string.Join(',', shield["slots"]) + "{display:none!important}") + ";");
@@ -216,7 +245,7 @@ partial class Browser
         if (data.SleepMinutes <= 0) return;
         foreach (var (p, l) in live.ToArray())
         {
-            if (l.Core is not { } c || panes.Contains(p) || p.Pinned || l.Suspended || l.Loading || c.IsDocumentPlayingAudio ||
+            if (l.Core is not { } c || panes.Contains(p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
                 (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes || Rules(p).Awake) continue;
             try
             {

@@ -96,7 +96,7 @@ partial class Browser
               """ + "<title>" + System.Net.WebUtility.HtmlEncode(Path.GetFileName(u.LocalPath)) + "</title>" + Markdown.ToHtml(text, pipeline);
             if (Encoding.UTF8.GetByteCount(html) < 1900000)
             {
-                l.Preview = true;
+                l.StartingPreview = l.Preview = true;
                 c.NavigateToString(html);
                 return;
             }

@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Model.cs" />
+    <Compile Include="../Transfer.cs" />
   </ItemGroup>
 </Project>

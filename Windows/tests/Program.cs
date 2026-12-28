@@ -49,4 +49,11 @@ try {
     for(int i=0;i<50;i++)Check(State.Load(path).Windows[0].Tabs.Count==1004,"bulk restore");
     Console.WriteLine($"1004 tabs · mean model load {watch.Elapsed.TotalMilliseconds/50:F2} ms");
 } finally { File.Delete(path); }
+var json=Transfer.Spaces([p1,p2,secret]);
+Check(!json.Contains("private") && Transfer.ReadSpaces(json).Count==2,"portable spaces");
+Check(Transfer.ReadSpaces(json).First().Pinned,"pin transfer");
+var settings=Transfer.Settings(new State{Theme="Escuro",Shield=false},new Session{Side=false});
+Transfer.Apply(settings,state,s1);
+Check(!s1.Side && !state.Shield && state.Theme=="Escuro","settings");
+Check(s1.Snapshot(p2,[p1,secret,p2]).SplitTabs.SequenceEqual([0,1]),"split privacy");
 Console.WriteLine($"{count} assertions passed");
