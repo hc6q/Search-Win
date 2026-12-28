@@ -83,6 +83,28 @@ partial class Browser
             menu.Region=new Region(shape);old?.Dispose();
         };
     }
+    void EditMenu(TextBox box)
+    {
+        var menu = new ContextMenuStrip { ShowCheckMargin = true, ShowImageMargin = false };
+        StyleMenu(menu);
+        var undo = Entry(menu,"Undo",box.Undo,"Ctrl+Z");
+        Rule(menu);
+        var cut = Entry(menu,"Cut",box.Cut,"Ctrl+X");
+        var copy = Entry(menu,"Copy",box.Copy,"Ctrl+C");
+        var paste = Entry(menu,"Paste",()=>box.Paste(),"Ctrl+V");
+        var clear = Entry(menu,"Delete",()=>box.SelectedText="");
+        Rule(menu);
+        var all = Entry(menu,"Select All",box.SelectAll,"Ctrl+A");
+        menu.Opening += (_,_) => {
+            if (!SystemInformation.HighContrast) menu.Renderer = new MenuSurface(box.BackColor.GetBrightness()<.5);
+            undo.Enabled = box.CanUndo;
+            cut.Enabled = copy.Enabled = clear.Enabled = box.SelectionLength > 0;
+            paste.Enabled = Clipboard.ContainsText();
+            all.Enabled = box.TextLength > 0;
+        };
+        box.ContextMenuStrip = menu;
+        box.Disposed += (_,_) => menu.Dispose();
+    }
     ContextMenuStrip Popup()
     {
         var menu=new ContextMenuStrip{ShowCheckMargin=true,ShowImageMargin=false};

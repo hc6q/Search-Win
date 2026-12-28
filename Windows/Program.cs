@@ -138,6 +138,7 @@ partial class Browser : Form
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
+        EditMenu(input);
         input.Enter += (_, _) => input.SelectAll();
 
 
@@ -204,6 +205,8 @@ partial class Browser : Form
             c.BackColor = paper; c.ForeColor = ink;
             if (c is Button b) b.FlatAppearance.MouseOverBackColor = selected;
         }
+        renderedProfile = null;
+        if (favorites.Visible) BuildFavorites();
         railLine.BackColor = Surface.Gray(dark ? 51 : 232);
         input.BackColor = paper; input.ForeColor = ink;
         BackColor = paper;

@@ -10,29 +10,45 @@ partial class Browser
 {
     Form Dialog(string title, int height)
     {
-        var dialog = Card(title, 620, height + 42);
+        var dialog = Card(title, 600, height + 54);
         var header = new Label
         {
             Text = title,
             UseMnemonic = false,
             AutoEllipsis = true,
-            Font = new Font("Segoe UI Semibold", 10.5f),
+            Font = new Font("Segoe UI Semibold", 12.75f),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        header.SetBounds(Px(18), Px(6), Px(548), Px(34));
+        header.SetBounds(Px(22), Px(10), Px(528), Px(34));
         dialog.Controls.Add(header);
         return dialog;
+    }
+    void Field(Form f, TextBox box, int y, int height, bool search = false)
+    {
+        var field = new AddressSurface { BackColor = paper };
+        field.SetBounds(Px(22), Px(y), Px(556), Px(height));
+        box.BorderStyle = BorderStyle.None;
+        box.Font = Font;
+        int left = search ? 34 : 12;
+        box.SetBounds(Px(left), box.Multiline ? Px(9) : (field.Height-box.PreferredHeight)/2, field.Width-Px(left+12), field.Height-Px(18));
+        EditMenu(box);
+        if (search) field.Paint += (_,e) => {
+            using var pen = new Pen(Surface.Gray(144),1.4f*DeviceDpi/96);
+            e.Graphics.DrawEllipse(pen,Px(13),Px(11),Px(10),Px(10));
+            e.Graphics.DrawLine(pen,Px(22),Px(20),Px(26),Px(24));
+        };
+        field.Controls.Add(box); f.Controls.Add(field);
     }
     string? Ask(string title, string initial = "", bool multi = false)
     {
         using var f = Dialog(title, multi ? 355 : 98);
         var box = new TextBox { Text = initial, Multiline = multi, ScrollBars = multi ? ScrollBars.Vertical : ScrollBars.None, ForeColor = ink, BackColor = paper };
-        box.SetBounds(Px(16), Px(57), Px(588), Px(multi ? 280 : 32));
+        Field(f,box,54,multi ? 290 : 36);
         var ok = Btn("OK", () => f.DialogResult = DialogResult.OK);
-        ok.SetBounds(Px(505), f.ClientSize.Height - Px(45), Px(100), Px(32));
-        var cancel = Btn("Cancelar", () => f.DialogResult = DialogResult.Cancel);
-        cancel.SetBounds(Px(390), ok.Top, Px(110), ok.Height);
-        f.Controls.AddRange([box, ok, cancel]); f.ActiveControl = box; f.CancelButton = cancel;
+        ok.SetBounds(Px(478), f.ClientSize.Height - Px(48), Px(100), Px(32));
+        var cancel = Btn("Cancel", () => f.DialogResult = DialogResult.Cancel);
+        cancel.SetBounds(Px(363), ok.Top, Px(110), ok.Height);
+        ok.BackColor = selected; f.Controls.AddRange([ok, cancel]); f.ActiveControl = box; f.CancelButton = cancel;
         if (!multi) f.AcceptButton = ok;
         return f.ShowDialog(this) == DialogResult.OK ? box.Text.Trim() : null;
     }
@@ -40,12 +56,25 @@ partial class Browser
     void Pick<T>(string title, IEnumerable<T> source, Func<T, string> label, Action<T> choose, Action<T>? delete = null,
         params (string name, Action action)[] extras)
     {
-        using var f = Dialog(title, 465);
-        var search = new TextBox { PlaceholderText = "Pesquisar", ForeColor = ink, BackColor = paper };
-        search.SetBounds(Px(14), Px(56), Px(592), Px(30));
-        var list = new ListBox { ForeColor = ink, BackColor = paper, IntegralHeight = false, HorizontalScrollbar = true, BorderStyle = BorderStyle.None };
-        list.SetBounds(Px(14), Px(98), Px(592), Px(342));
-        list.DrawMode = DrawMode.OwnerDrawFixed; list.ItemHeight = Px(34);
+        bool downloads = title=="Downloads";
+        bool links = typeof(T)==typeof(Link);
+        int rowHeight = links ? 46 : 34;
+        int top = downloads ? 54 : 104;
+        int area = links ? Math.Clamp(source.Count(),2,8)*rowHeight : 340;
+        using var f = Dialog(title, top + area + 18);
+        var search = new PromptBox { Prompt = title switch { "History"=>"Search everywhere you have been", "Bookmarks"=>"Search bookmarks", _=>"Search" }, ForeColor = ink, BackColor = paper };
+        if (!downloads) Field(f,search,54,36); else f.Disposed += (_,_) => search.Dispose();
+        var card = new AddressSurface { BackColor=paper };
+        card.SetBounds(Px(22),Px(top),Px(556),Px(area+12));
+        var list = new ListBox { ForeColor = ink, BackColor = paper, IntegralHeight = false, BorderStyle = BorderStyle.None };
+        list.SetBounds(Px(6),Px(6),Px(544),Px(area));
+        list.DrawMode = DrawMode.OwnerDrawFixed; list.ItemHeight = Px(rowHeight);
+        var muted = Surface.Gray(paper.GetBrightness()<.5?148:140);
+        var empty = new Label { Bounds=list.Bounds, ForeColor=muted, TextAlign=ContentAlignment.MiddleCenter };
+        card.Controls.AddRange([list,empty]);
+        List<T> filtered = [];
+        using var detail = new Font("Segoe UI", 8.5f);
+        using var strong = new Font("Segoe UI Semibold", 9.5f);
         list.DrawItem += (_, e) =>
         {
             if (e.Index < 0 || e.Index >= list.Items.Count) return;
@@ -53,10 +82,20 @@ partial class Browser
             using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
             if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(9), selected);
             var rect = e.Bounds; rect.Inflate(-Px(11), 0);
+            if (filtered[e.Index] is Link link)
+            {
+                var flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
+                rect.Y+=Px(3);rect.Height=Px(21);
+                TextRenderer.DrawText(e.Graphics,link.Title==""?link.Url:link.Title,strong,rect,ink,flags);
+                rect.Y+=Px(20);rect.Height=Px(18);
+                TextRenderer.DrawText(e.Graphics,link.Group==""?link.Url:link.Group+"   /   "+link.Url,detail,rect,muted,flags);
+                return;
+            }
             TextRenderer.DrawText(e.Graphics, list.Items[e.Index]?.ToString(), Font, rect, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Px(48), Padding = new Padding(Px(10), 0, 0, 0) };
-        List<T> filtered = [];
+        var buttons = new FlowLayoutPanel { BackColor=paper, WrapContents=false };
+        buttons.SetBounds(Px(22), f.Height-Px(46),Px(556),Px(34));
+        var actions = new List<Button>();
         void Filter()
         {
             filtered = source.Where(x => label(x).Contains(search.Text, StringComparison.CurrentCultureIgnoreCase)).ToList();
@@ -64,6 +103,9 @@ partial class Browser
             list.Items.AddRange(filtered.Select(label).ToArray());
             if (filtered.Count > 0) list.SelectedIndex = 0;
             list.EndUpdate();
+            empty.Text = search.TextLength > 0 ? "Nothing matches." : title switch { "Bookmarks"=>"Nothing kept yet.", "Downloads"=>"No downloads yet.", _=>"Nothing yet." };
+            empty.Visible=filtered.Count==0; list.Visible=filtered.Count>0;
+            foreach (var action in actions) action.Enabled = filtered.Count>0;
         }
         Action? next = null;
         void Finish(Action a) { next = a; f.Close(); }
@@ -77,24 +119,42 @@ partial class Browser
             if (delete == null || list.SelectedIndex < 0) return;
             delete(filtered[list.SelectedIndex]); Program.Dirty = true; Filter();
         }
-        void Button(string name, Action a)
+        void Button(string name, Action a, bool needsItem=false)
         {
-            var b = Btn(name, a); b.BackColor = selected; b.Size = new Size(Px(110), Px(34)); buttons.Controls.Add(b);
+            var b = Btn(name, a); b.BackColor = selected; b.Size = new Size(Px(Math.Min(108, 530/(extras.Length+(delete==null?1:2)))), Px(30));
+            b.TabStop = true; b.Margin = new Padding(0,0,Px(5),0);
+            using var path=Surface.Round(b.ClientRectangle,Px(12));b.Region=new Region(path);
+            buttons.Controls.Add(b); if(needsItem)actions.Add(b);
         }
-        Button("Selecionar", SelectItem);
-        if (delete != null) Button("Excluir", Remove);
+        Button(downloads?"Show in folder":links?"Open":"Select", SelectItem,true);
+        if (delete != null) Button("Remove", Remove,true);
         foreach (var (name, a) in extras) Button(name, () => Finish(a));
         search.TextChanged += (_, _) => Filter();
         search.KeyDown += (_, e) => { if (e.KeyCode == Keys.Down) { list.Focus(); e.SuppressKeyPress = true; } };
-        list.DoubleClick += (_, _) => SelectItem();
+        list.MouseClick += (_,e) => {
+            if (e.Button!=MouseButtons.Left || list.IndexFromPoint(e.Location)<0 || !links) return;
+            if (ModifierKeys.HasFlag(Keys.Control) && !downloads && filtered[list.SelectedIndex] is Link l) Finish(()=>New(l.Url));
+            else SelectItem();
+        };
+        if(!links) list.DoubleClick += (_, _) => SelectItem();
         list.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete) Remove(); };
         f.KeyPreview = true;
         f.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape) f.Close();
-            if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SelectItem(); }
+            if (e.KeyCode == Keys.Enter && f.ActiveControl is not System.Windows.Forms.Button) { e.SuppressKeyPress = true; SelectItem(); }
         };
-        f.Controls.AddRange([search, list, buttons]); f.ActiveControl = search; Filter(); f.ShowDialog(this);
+        f.Controls.AddRange([card,buttons]); Filter();
+        f.ActiveControl = downloads ? list : search;
+#if SMOKE
+        f.Shown += (_,_) => f.BeginInvoke(() => {
+            using var shot = new Bitmap(f.Width,f.Height);
+            f.DrawToBitmap(shot,f.ClientRectangle);
+            shot.Save("panel-"+title+".png",System.Drawing.Imaging.ImageFormat.Png);
+            f.Close();
+        });
+#endif
+        f.ShowDialog(this);
         next?.Invoke();
     }
     void Bookmark()
@@ -104,16 +164,16 @@ partial class Browser
         library.Bookmarks.RemoveAll(x => x.Url == current.Url);
         library.Bookmarks.Insert(0, new(name, current.Url, folder)); RefreshFavorites(); Program.Dirty = true;
     }
-    void Bookmarks() => Pick("Favoritos", library.Bookmarks, x => x.ToString(), x => Go(x.Url), x => { library.Bookmarks.Remove(x); RefreshFavorites(); },
-        ("Adicionar", Bookmark), ("Importar", ImportLinks), ("Exportar", () => ExportLinks(library.Bookmarks)));
-    void History() => Pick("Histórico", library.History, x => x.ToString(), x => Go(x.Url), x => library.History.Remove(x),
-        ("Limpar", () => { if (Confirm("Limpar histórico deste perfil?")) { library.History.Clear(); Program.Dirty = true; } }
+    void Bookmarks() => Pick("Bookmarks", library.Bookmarks, x => x.ToString(), x => Go(x.Url), x => { library.Bookmarks.Remove(x); RefreshFavorites(); },
+        ("Add", Bookmark), ("Import", ImportLinks), ("Export", () => ExportLinks(library.Bookmarks)));
+    void History() => Pick("History", library.History, x => x.ToString(), x => Go(x.Url), x => library.History.Remove(x),
+        ("Clear", () => { if (Confirm("Limpar histórico deste perfil?")) { library.History.Clear(); Program.Dirty = true; } }
     ),
-        ("Exportar", () => ExportLinks(library.History)));
-    void Downloads() => Pick("Downloads concluídos", library.Downloads, x => x.ToString(), x =>
+        ("Export", () => ExportLinks(library.History)));
+    void Downloads() => Pick("Downloads", library.Downloads, x => x.ToString(), x =>
     {
         if (File.Exists(x.Url)) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", x.Url } });
-    }, x => library.Downloads.Remove(x), ("Em andamento", () => web?.OpenDefaultDownloadDialog()));
+    }, x => library.Downloads.Remove(x), ("In progress", () => web?.OpenDefaultDownloadDialog()), ("Clear list", () => { library.Downloads.Clear(); Program.Dirty=true; }));
     void ImportLinks()
     {
         using var d = new OpenFileDialog { Filter = "Favoritos HTML|*.html;*.htm" };

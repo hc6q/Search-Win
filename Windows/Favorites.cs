@@ -16,6 +16,7 @@ partial class Browser
     {
         if (renderedProfile == session.Profile) return;
         renderedProfile = session.Profile;
+        if (!SystemInformation.HighContrast) favorites.Renderer = new MenuSurface(paper.GetBrightness() < .5);
         while (favorites.Items.Count > 0) favorites.Items[0].Dispose();
         var folders = new Dictionary<string, ToolStripMenuItem>();
         foreach (var link in library.Bookmarks)
@@ -28,6 +29,7 @@ partial class Browser
                     folder = new ToolStripMenuItem(link.Group.Replace("&", "&&"));
                     folders[link.Group] = folder;
                     items.Add(folder);
+                    StyleMenu(folder.DropDown);
                 }
                 items = folder.DropDownItems;
             }
@@ -36,6 +38,6 @@ partial class Browser
             item.Click += (_, _) => Go(link.Url);
             items.Add(item);
         }
-        favorites.Items.Add("+ Favorito", null, (_, _) => Bookmark());
+        favorites.Items.Add("+ Bookmark", null, (_, _) => Bookmark());
     }
 }

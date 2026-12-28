@@ -101,6 +101,7 @@ partial class Browser
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
         LayoutFrame();
         if(favorites.Items.Count!=2)throw new Exception("Bookmarks");
+        History(); Bookmarks(); Downloads();
         var first=current;
         string md=Path.Combine(Program.Root,"test.md");
         File.WriteAllText(md,"# Markdown test\n\n<script>document.title='fail'</script>");
@@ -112,6 +113,11 @@ partial class Browser
         New(url,true);
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
+        var privateTab=current;
+        var switchWatch=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }
+        double switchMean=switchWatch.Elapsed.TotalMilliseconds/40;
+        if(live.Count!=2 || current!=privateTab) throw new Exception("Warm tabs");
         Split(first);
         if (panes.Count!=2 || !live.Values.All(l=>l.View.Visible)) throw new Exception("Split");
         ClosePage(panes.First(p=>p.Private));
@@ -125,6 +131,7 @@ partial class Browser
         watch.Restart();
         for(int i=0;i<100;i++){ Cycle(1); tabs.Update(); }
         result+=$"; select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
+        result+=$"; warm WebView2 selection and strip paint mean {switchMean:F2} ms";
         File.WriteAllText("timings.log",result);
         session.Tabs.RemoveRange(1,1000);
         SelectPage(first);

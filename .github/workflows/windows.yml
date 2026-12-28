@@ -38,6 +38,7 @@ jobs:
           path: |
             Windows/sidebar*.png
             Windows/menu-*.png
+            Windows/panel-*.png
             Windows/blank.png
             Windows/settings.png
             Windows/horizontal.png

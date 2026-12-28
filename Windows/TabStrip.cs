@@ -39,14 +39,66 @@ sealed class TabStrip : Panel
     bool Dark => BackColor.GetBrightness() < .5;
     public TabStrip()
     {
+        pulse.Tick += (_, _) => Animate();
         AutoScroll = false; DoubleBuffered = true; ResizeRedraw = true;
         MouseLeave += (_, _) => { hover = null; plusHover = false; Invalidate(); };
         Scroll += (_, _) => Invalidate();
     }
     int Offset => offset;
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 15 };
+    Rectangle origin, destination, highlight;
+    long started, wheelStart;
+    int wheelFrom, wheelTarget;
+    bool Motion => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession;
+    void StopMotion()
+    {
+        pulse.Stop();
+        highlight = Rectangle.Empty;
+        wheelStart = 0;
+    }
+    void Animate()
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (wheelStart != 0)
+        {
+            double t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(wheelStart, now).TotalSeconds / .145);
+            offset = wheelTarget + (int)Math.Round((wheelFrom - wheelTarget) * Math.Pow(1-t,3));
+            if (t >= 1) wheelStart = 0;
+            var point = PointToClient(Cursor.Position);
+            int index = IndexAt(point);
+            hover = pages.ElementAtOrDefault(index);
+            plusHover = index == pages.Count;
+            Invalidate();
+        }
+        if (!highlight.IsEmpty)
+        {
+            // Design.Motion.glideSpring. Solve the damped spring at the actual frame time.
+            const double damping = .82;
+            double t = System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalSeconds;
+            double omega = 2 * Math.PI / .34, w = omega * Math.Sqrt(1 - damping * damping);
+            double remaining = Math.Exp(-damping * omega * t) * (Math.Cos(w*t) + damping * omega / w * Math.Sin(w*t));
+            int Blend(int a, int b) => b + (int)Math.Round((a-b) * remaining);
+            var old = highlight;
+            highlight = new(Blend(origin.X,destination.X), Blend(origin.Y,destination.Y), destination.Width, destination.Height);
+            var dirty = Rectangle.Union(old, highlight);
+            if (t >= .35) { dirty = Rectangle.Union(dirty,destination); highlight = Rectangle.Empty; }
+            dirty.Inflate(2,2);
+            Invalidate(dirty);
+        }
+        if (wheelStart == 0 && highlight.IsEmpty) pulse.Stop();
+    }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
-        offset = Math.Clamp(offset - e.Delta * U(90) / 120, 0, maximum);
+        int goal = Math.Clamp((wheelStart == 0 ? offset : wheelTarget) - e.Delta * U(90) / 120, 0, maximum);
+        StopMotion();
+        tooltip.SetToolTip(this, "");
+        if (Motion && Math.Abs(e.Delta) >= 120 && goal != offset)
+        {
+            wheelFrom = offset; wheelTarget = goal;
+            wheelStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            pulse.Start();
+        }
+        else offset = goal;
         Invalidate();
         base.OnMouseWheel(e);
     }
@@ -80,6 +132,11 @@ sealed class TabStrip : Panel
     public void Display(List<Page> items, Page current, bool side)
     {
         bool reveal = selected != current || vertical != side;
+        var previous = selected;
+        int oldOffset = offset;
+        int oldIndex = reveal && previous != null && vertical == side && pages.Count == items.Count ? pages.IndexOf(previous) : -1;
+        var from = oldIndex < 0 ? Rectangle.Empty : highlight.IsEmpty ? Cell(oldIndex) : highlight;
+        bool resized = vertical != side || pages.Count != items.Count;
         pages = items; selected = current; vertical = side;
         pins = items.TakeWhile(p => p.Pinned).Count();
         extent = side ? U(30) : Math.Clamp((ClientSize.Width - pins * U(38) - U(32)) / Math.Max(1, items.Count - pins), U(84), U(188));
@@ -94,6 +151,17 @@ sealed class TabStrip : Panel
             int low = side ? cell.Top : cell.Left, high = side ? cell.Bottom : cell.Right;
             int target = Offset + (low < 0 ? low : Math.Max(0, high - Length));
             offset = Math.Clamp(target, 0, maximum);
+        }
+        if (reveal || resized || offset != oldOffset || (!highlight.IsEmpty && (items.IndexOf(current) is int pos && (pos < 0 || Cell(pos) != destination)))) StopMotion();
+        if (oldIndex >= pins && items[oldIndex] == previous && offset == oldOffset && from.IntersectsWith(ClientRectangle) && Motion)
+        {
+            int to = items.IndexOf(current);
+            if (to >= pins && from.Size == Cell(to).Size)
+            {
+                origin = highlight = from; destination = Cell(to);
+                started = System.Diagnostics.Stopwatch.GetTimestamp();
+                pulse.Start();
+            }
         }
         Invalidate();
     }
@@ -110,14 +178,15 @@ sealed class TabStrip : Panel
         using var font = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
         using var small = new Font("Segoe UI", U(8), FontStyle.Bold, GraphicsUnit.Pixel);
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+        if (!highlight.IsEmpty) Surface.Fill(g, highlight, U(9), wash);
         void Draw(int i)
         {
             var cell = Cell(i);
-            if (!cell.IntersectsWith(ClientRectangle)) return;
+            if (!cell.IntersectsWith(e.ClipRectangle)) return;
             bool plus = i == pages.Count, pin = i < pins;
             var p = plus ? null : pages[i];
             bool active = p != null && p == selected, hot = plus ? plusHover : hover == p;
-            if (pin || active || hot) Surface.Fill(g, cell, U(9), active ? wash : pin && hot ? wash : hoverFill);
+            if (pin || active && highlight.IsEmpty || hot && !active && !cell.IntersectsWith(highlight)) Surface.Fill(g, cell, U(9), active ? wash : pin && hot ? wash : hoverFill);
             int mid = cell.Y + cell.Height / 2;
             int cx = pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);
             var color = active ? ForeColor : plus && !hot ? faint : muted;
@@ -204,7 +273,7 @@ sealed class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) tooltip.Dispose();
+        if (disposing) { pulse.Dispose(); tooltip.Dispose(); }
         base.Dispose(disposing);
     }
 }

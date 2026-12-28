@@ -57,6 +57,7 @@ partial class Browser
         var title = new Label { AutoSize = true, Font = heading, Location = new(Px(220), Px(18)), UseMnemonic = false };
         var caption = new Label { Text = "Settings", Font = bold, AutoSize = true, Location = new(Px(18), Px(19)) };
         var filter = new PromptBox { Prompt = "Find a setting", BorderStyle = BorderStyle.None, ForeColor = ink, BackColor = paper };
+        EditMenu(filter);
         var field = new AddressSurface { BackColor = paper };
         field.SetBounds(Px(8), Px(48), Px(180), Px(28)); filter.SetBounds(Px(10), Px(5), Px(160), filter.PreferredHeight);
         field.Controls.Add(filter); side.Controls.AddRange([caption, field]);
