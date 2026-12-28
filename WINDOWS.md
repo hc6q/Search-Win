@@ -2,20 +2,20 @@
 
 Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
 
-A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A instalação da Chrome Web Store e a restauração da rolagem e dos divisores estão na branch windows após essa versão.
+A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
 
 ## Instalação
 
 1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.
 2. Escolha o ZIP com .NET incluído ou o pacote leve. O leve exige o [Desktop Runtime .NET 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0).
 3. Extraia a pasta inteira para um local permanente. Abra `Search.exe`. O executável ainda não tem assinatura de distribuição.
-4. Para associar links externos, abra **Configurações → Registrar como navegador no Windows** e escolha o aplicativo nas configurações do Windows. Essa ação opcional registra HTTP e HTTPS no usuário atual. Mover a pasta depois exige repetir o registro.
+4. Para associar links externos, abra **Configurações → General → Set Search as default browser** e escolha o aplicativo nas configurações do Windows. Essa ação opcional registra HTTP e HTTPS no usuário atual. Mover a pasta depois exige repetir o registro.
 
 Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
 
 ## Uso
 
-Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `downloads` ou `configurações`. O botão ☰ reúne os comandos. Clique com o botão direito em uma aba para fixar, silenciar, agrupar ou mover. Arraste para reordenar ou solte sobre a página para dividir. Um clique com o botão do meio fecha a aba. A seta do mouse sobre uma aba também revela o botão de fechar.
+Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `downloads` ou `configurações`. Use Ctrl+L para editar o endereço e Ctrl+, para abrir Settings. O ícone de ajustes no canto inferior esquerdo reúne os comandos. No modo horizontal ele fica à direita. Passe o cursor ao lado dos três círculos para ver os botões de navegação. Clique com o botão direito em uma aba para fixar, silenciar, agrupar ou mover. Arraste para reordenar ou solte sobre a página para dividir. Um clique com o botão do meio fecha a aba. A seta do mouse sobre uma aba também revela o botão de fechar.
 
 | Atalho | Ação |
 |---|---|
@@ -34,9 +34,15 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 | Ctrl+O, Ctrl+P, F11, F12 | Arquivo local, imprimir, tela cheia, DevTools |
 | Ctrl+Alt+Espaço | Abrir aba a partir de outro programa, se ativado |
 
-### Extensões na branch windows
+### Referência visual
 
-Abra uma página comum e escolha **☰ → Extensões → Loja Chrome**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **☰ → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
+A janela segue a captura em `.github/screenshot.png` e as medidas de `Design.swift`, `Side.swift`, `Omnibox.swift` e `Settings.swift`. Em escala de 100%, a coluna tem 232 px, com linhas de 28 px e intervalos de 2 px. As abas fixadas ocupam quadrados de 34 px. A caixa de endereço mede até 560 × 50 px e a janela de ajustes mede 720 × 540 px com coluna de 196 px. Os valores acompanham o DPI do monitor.
+
+A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, animações e menus de contexto podem diferir dos equivalentes da Apple. Os diálogos do sistema e as páginas usam os controles do Windows e do WebView2. O artefato Windows-UI da integração contínua registra a lateral, as abas horizontais, a aba vazia e os ajustes usando dados locais de teste.
+
+### Extensões da loja
+
+Abra uma página comum e escolha **Menu → Extensões → Loja Chrome**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **Menu → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
 
 O download é feito pelo serviço de atualização do Google somente após a solicitação. O Search verifica o pacote CRX3 e a identidade do editor, lê o manifesto e mantém a pasta extraída em `%LOCALAPPDATA%\SearchWin\Extensions`. Uma assinatura válida identifica a origem do pacote e não garante que a extensão seja confiável. O limite é 64 MiB para download e 256 MiB extraídos. A instalação depende da disponibilidade do pacote e do suporte do WebView2 às APIs usadas. As extensões da loja ainda não são atualizadas automaticamente.
 
