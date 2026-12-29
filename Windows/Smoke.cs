@@ -125,7 +125,8 @@ partial class Browser
         session.RightSide=false;session.SideWidth=232;LayoutFrame();
         data.Theme="Claro";data.Cards=true;Theme();LayoutFrame();CheckToggle();
         CaptureFrame("sidebar-expanded");
-        compactButton.PerformClick();CheckToggle();CaptureFrame("sidebar-compact");
+        if(!Command(Keys.Control|Keys.Alt|Keys.S,out var toggle))throw new Exception("Missing icon shortcut");
+        toggle();CheckToggle();CaptureFrame("sidebar-compact");
         compactButton.PerformClick();CheckToggle();
         data.Theme=originalTheme;Theme();
         session.Tabs.Clear();session.Tabs.Add(empty);
@@ -251,11 +252,15 @@ partial class Browser
         for(int i=0;i<100;i++){Cycle(-1);tabs.Update();}
         result+=$"; icons only select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
         if(current!=first || live.Count!=1)throw new Exception("Compact cycle");
+        if(!Compact || !session.SideIcons)throw new Exception("Compact state lost while cycling");
         compactButton.PerformClick();
         File.WriteAllText("timings.log",result);
         session.Tabs.RemoveRange(1,1000);
         SelectPage(first);
+        session.SideIcons=true;Program.Dirty=true;Program.AutoSave();
+        session.SideIcons=false;
         Program.Save();
+        if(State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single().SideIcons)throw new Exception("Pending autosave superseded final state");
         if (State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single().Tabs.Single().Url!=url)
             throw new Exception("Restore");
     }

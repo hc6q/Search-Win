@@ -31,6 +31,7 @@ Check(Address.Matches("a.ads.example", "ads.example") && !Address.Matches("badad
 Link[] links = [new("A & B", "https://example.org/?a=1&b=2", "Folder"), new("C", "https://test.example/")];
 Check(BookmarkFile.Parse(BookmarkFile.Render(links)).SequenceEqual(links), "bookmarks roundtrip");
 Check(!BookmarkFile.Parse("<a href='javascript:alert(1)'>hi</a>").Any(), "unsafe import");
+Check(links[0].Matches("folder") && links[0].Matches("EXAMPLE.org") && links[0].Matches("a & b") && !links[0].Matches("other"),"Search link fields");
 var routes = new Dictionary<string, string> { { "example.org", "One" }, { "docs.example.org", "Two" } };
 Check(Address.Route("docs.example.org", routes, ["One", "Two"]) == "Two", "route specificity");
 Check(Address.Route("docs.example.org", routes, ["One"]) == "One", "removed destination");
@@ -53,7 +54,13 @@ state.Profiles["Other"] = new();
 var path = Path.GetTempFileName();
 try
 {
+    state.Windows[0].SideIcons=true;
+    var writing=state.SaveAsync(path);
+    state.Windows[0].SideIcons=false;
+    writing.GetAwaiter().GetResult();
+    Check(State.Load(path).Windows[0].SideIcons && !File.Exists(path+".tmp"), "Background save snapshot isolation");
     state.Save(path);
+    Check(!State.Load(path).Windows[0].SideIcons,"Final save replaces autosave");
     Check(!File.ReadAllText(path).Contains("private"), "private serialization");
     var restored = State.Load(path);
     Check(restored.Windows[0].Tabs[1].ScrollY==810 && restored.Windows[0].Dividers.SequenceEqual([.61]),"scroll and divider restore");

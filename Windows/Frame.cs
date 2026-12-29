@@ -65,7 +65,7 @@ sealed class FrameBar : Panel
         base.OnMouseClick(e);
         int i = At(e.X, e.Y);
         if (e.Button == MouseButtons.Right) Press?.Invoke(8);
-        else if (i >= 0) Press?.Invoke(i);
+        else if (e.Button == MouseButtons.Left && i >= 0) Press?.Invoke(i);
     }
     protected override void OnPaint(PaintEventArgs e)
     {

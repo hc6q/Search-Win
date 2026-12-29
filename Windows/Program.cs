@@ -18,8 +18,32 @@ static class Program
     public static readonly Lazy<Task<CoreWebView2Environment>> Engine = new(() =>
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Root, "Web"), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true }));
     public static bool Dirty;
+    static Task pendingWrite = Task.CompletedTask;
+    static bool reportedWriteError;
+    public static async void AutoSave()
+    {
+        if (!Dirty || Open.Count == 0 || !pendingWrite.IsCompleted) return;
+        try
+        {
+            Data.Windows = Open.Select(b => b.Snapshot()).ToList();
+            pendingWrite = Data.SaveAsync(FileName);
+            Dirty = false;
+            await pendingWrite;
+            reportedWriteError = false;
+        }
+        catch (Exception e)
+        {
+            Dirty = true;
+            if (reportedWriteError || Open.Count == 0) return;
+            reportedWriteError = true;
+            MessageBox.Show(e.Message, "Falha ao salvar sessão");
+        }
+    }
     public static void Save()
     {
+        // Closing the last window must commit the newest state after any queued write.
+        try { pendingWrite.GetAwaiter().GetResult(); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); } // Retry with the latest snapshot below.
         Data.Windows = Open.Select(b => b.Snapshot()).ToList();
         try { Data.Save(FileName); Dirty = false; }
         catch (Exception e) { Dirty = false; MessageBox.Show(e.Message, "Falha ao salvar sessão"); }
@@ -60,7 +84,7 @@ static class Program
         if (args.FirstOrDefault() is string url && Address.Web(url)) Open[0].BeginInvoke(() => Open[0].OpenLink(url));
         _ = Desktop.Listen();
         using var tick = new System.Windows.Forms.Timer { Interval = 2500 };
-        tick.Tick += (_, _) => { if (Dirty && Open.Count > 0) Save(); };
+        tick.Tick += (_, _) => AutoSave();
         tick.Start();
 #if SMOKE
         Open[0].BeginInvoke(async () => {

@@ -5,6 +5,10 @@ namespace Search;
 
 public record Link(string Title, string Url, string Group = "")
 {
+    public bool Matches(string term) =>
+        Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        Url.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        Group.Contains(term, StringComparison.CurrentCultureIgnoreCase);
     public override string ToString() => (Group.Length > 0 ? Group + "   /   " : "") + Title + "    " + Url;
 }
 
@@ -162,9 +166,16 @@ public class State
     public Dictionary<string, string> Shortcuts { get; set; } = [];
     public static State Load(string path) => File.Exists(path)
         ? JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? new() : new();
-    public void Save(string path)
+    public void Save(string path) => Write(path, JsonSerializer.SerializeToUtf8Bytes(this));
+    public Task SaveAsync(string path)
     {
-        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(this));
+        // The live session is UI-owned. Pass immutable bytes to the disk worker.
+        byte[] snapshot = JsonSerializer.SerializeToUtf8Bytes(this);
+        return Task.Run(() => Write(path, snapshot));
+    }
+    static void Write(string path, byte[] snapshot)
+    {
+        File.WriteAllBytes(path + ".tmp", snapshot);
         File.Move(path + ".tmp", path, true);
     }
 }

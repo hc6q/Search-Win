@@ -23,7 +23,7 @@ partial class Browser
         matches.Items.Clear();
         matches.Hide();
         if (s.Length == 0 || s == current.Url) return;
-        var results = library.Bookmarks.Concat(library.History).Where(x => x.ToString().Contains(s, StringComparison.CurrentCultureIgnoreCase))
+        var results = library.Bookmarks.Concat(library.History).Where(x => x.Matches(s))
             .DistinctBy(x => x.Url).Take(7).ToArray();
         matches.Items.AddRange(results);
         PlaceSuggestions();

@@ -274,7 +274,7 @@ sealed class TabStrip : Panel
                 g.DrawPath(pen, shape); g.DrawLine(pen, icon.Left, icon.Top + U(5), icon.Right, icon.Top + U(5));
             }
             else if (Cards && p.Url == "" && p.Title == "" && !p.Private) { }
-            else if (p.Private)
+            else if (p.Private && (!icons || p.Url == ""))
             {
                 TextRenderer.DrawText(g, "◈", font, icon, color, flags | TextFormatFlags.HorizontalCenter);
             }
@@ -291,6 +291,12 @@ sealed class TabStrip : Panel
             }
             if (icons)
             {
+                if (p is { Private: true, Url.Length: > 0 })
+                {
+                    var privacy = new Rectangle(cell.Right - U(11), cell.Top, U(11), U(11));
+                    Surface.Fill(g, privacy, U(6), ForeColor);
+                    TextRenderer.DrawText(g, "P", small, privacy, BackColor, flags | TextFormatFlags.HorizontalCenter);
+                }
                 if (p?.Muted == true)
                 {
                     var badge = new Rectangle(cell.Right - U(13), cell.Bottom - U(13), U(14), U(14));
