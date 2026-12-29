@@ -130,9 +130,9 @@ partial class Browser
         menu.Items.Add(item);
         return item;
     }
-    ToolStripDropDown Branch(ToolStrip parent, string title)
+    ToolStripDropDown Branch(ToolStrip parent, string title, bool enabled = true)
     {
-        var item = Entry(parent, title);
+        var item = Entry(parent, title, enabled: enabled);
         var child = new ToolStripDropDownMenu { ShowImageMargin = false, ShowCheckMargin = true };
         StyleMenu(child); item.DropDown = child;
         return child;
@@ -254,12 +254,16 @@ partial class Browser
             for (int i = 0; i < source.Count; i++)
             {
                 var command = source[i];
+                if (command == null) continue;
                 if (command.Kind == CoreWebView2ContextMenuItemKind.Separator) { Rule(parent); continue; }
                 string label = (command.Label ?? command.Name ?? "").Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&");
                 if (command.Kind == CoreWebView2ContextMenuItemKind.Submenu)
                 {
-                    var child = Branch(parent, label); child.OwnerItem!.Enabled = Flag(() => command.IsEnabled, true);
-                    Populate(child, command.Children);
+                    // OwnerItem is assigned when the submenu opens, not at construction.
+                    var children = command.Children;
+                    if (children == null || children.Count == 0) continue;
+                    var child = Branch(parent, label, Flag(() => command.IsEnabled, true));
+                    Populate(child, children);
                 }
                 else
                 {
