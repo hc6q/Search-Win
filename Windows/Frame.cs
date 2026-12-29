@@ -225,7 +225,7 @@ partial class Browser
         address.VisibleChanged += (_, _) => stage.Invalidate();
         stage.Paint += (_, e) =>
         {
-            if ((current?.Url == "" || data.PagesOnGlass) && stage.BackgroundImage == null && own == null) PaintMaterial(stage, e.Graphics);
+            if ((current?.Url == "" || data.PagesOnGlass) && own == null) PaintMaterial(stage, e.Graphics);
             if (!address.Visible || SystemInformation.HighContrast) return;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;

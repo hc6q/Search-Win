@@ -6,7 +6,7 @@ namespace Search;
 // expanded width without changing the position or the fold preference.
 partial class Browser
 {
-    readonly Button compactButton = new()
+    readonly SettingButton compactButton = new()
     {
         FlatStyle = FlatStyle.Flat,
         Cursor = Cursors.Hand,
@@ -70,7 +70,6 @@ partial class Browser
     }
     void InstallCompact()
     {
-        Corners.Finish(compactButton, 7);
         Controls.Add(railMask); Controls.Add(railGhost);
         morph.Tick += (_, _) => DrawMorph();
         Resize += (_, _) => EndMorph();
@@ -79,10 +78,13 @@ partial class Browser
         compactButton.BringToFront();
         compactButton.FlatAppearance.BorderSize = 0;
         compactButton.Click += (_, _) => ToggleIcons();
-        compactButton.Paint += (_, e) =>
+        compactButton.Render += (_, e) =>
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (compactButton.Hot)
+                Surface.Fill(g, Rectangle.Inflate(compactButton.ClientRectangle, -1, -1), Px(7), Color.FromArgb(compactButton.Capture ? 48 : 27, ink));
+            var state = g.Save();
             g.TranslateTransform(compactButton.Width / 2f, compactButton.Height / 2f);
             float scale = DeviceDpi / 96f;
             g.ScaleTransform(session.RightSide ? -scale : scale, scale);
@@ -92,6 +94,7 @@ partial class Browser
             g.DrawPath(pen, outline); g.DrawLine(pen, -3, -6, -3, 6);
             int d = Compact ? 1 : -1;
             g.DrawLines(pen, new PointF[] { new(2.5f - d, -2), new(2.5f + d, 0), new(2.5f - d, 2) });
+            g.Restore(state);
         };
     }
     void LayoutCompact(int rail)
@@ -106,8 +109,6 @@ partial class Browser
             tip.SetToolTip(compactButton, label);
         }
         compactButton.BackColor = chrome.BackColor;
-        compactButton.FlatAppearance.MouseOverBackColor = Surface.Gray(paper.GetBrightness() < .5 ? 52 : 228);
-        compactButton.FlatAppearance.MouseDownBackColor = Surface.Gray(paper.GetBrightness() < .5 ? 62 : 215);
         int size = Px(28);
         bool top = data.Cards && rail >= Px(216);
         var parent = Compact || top ? head : foot;

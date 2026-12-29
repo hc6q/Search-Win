@@ -20,10 +20,10 @@ sealed class SettingButton : Button
 {
     public bool Hot;
     public event PaintEventHandler? Render;
-    public SettingButton(Action click)
+    public SettingButton(Action? click = null)
     {
         DoubleBuffered = true; FlatStyle = FlatStyle.Flat; TabStop = true; UseMnemonic = false;
-        Click += (_, _) => click();
+        if (click != null) Click += (_, _) => click();
     }
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hot = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hot = false; Invalidate(); }
@@ -133,30 +133,33 @@ partial class Browser
         ApplyBackdrop();
         if (!Frost) return;
         texture = new Bitmap(96, 64, PixelFormat.Format32bppPArgb);
-        using var g = Graphics.FromImage(texture);
-        g.Clear(paper);
-        if (stage.BackgroundImage is { } wallpaper)
+        using (var g = Graphics.FromImage(texture))
         {
-            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-            g.DrawImage(wallpaper, 0, 0, 96, 64);
-            using var wash = new SolidBrush(Color.FromArgb(174, paper)); g.FillRectangle(wash, 0, 0, 96, 64);
-        }
-        else
-        {
-            bool dark = paper.GetBrightness() < .5;
-            if (data.Wallpaper.StartsWith('#')) g.Clear(Glass.Mix(paper, stage.BackColor, .25));
-            void Pool(float x, float y, float radius, Color color, int alpha)
+            g.Clear(paper);
+            if (stage.BackgroundImage is { } wallpaper)
             {
-                using var shape = new GraphicsPath(); shape.AddEllipse(x - radius, y - radius, radius * 2, radius * 2);
-                using var brush = new PathGradientBrush(shape) { CenterColor = Color.FromArgb(alpha, color), SurroundColors = [Color.FromArgb(0, color)] };
-                g.FillPath(brush, shape);
+                g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                g.DrawImage(wallpaper, 0, 0, 96, 64);
+                using var wash = new SolidBrush(Color.FromArgb(174, paper)); g.FillRectangle(wash, 0, 0, 96, 64);
             }
-            Pool(2, 7, 74, Color.FromArgb(85, 153, 244), dark ? 57 : 63);
-            Pool(90, 5, 67, Color.FromArgb(191, 130, 224), dark ? 46 : 55);
-            Pool(55, 71, 66, Color.FromArgb(61, 183, 186), dark ? 39 : 46);
+            else
+            {
+                bool dark = paper.GetBrightness() < .5;
+                if (data.Wallpaper.StartsWith('#')) g.Clear(Glass.Mix(paper, stage.BackColor, .25));
+                void Pool(float x, float y, float radius, Color color, int alpha)
+                {
+                    using var shape = new GraphicsPath(); shape.AddEllipse(x - radius, y - radius, radius * 2, radius * 2);
+                    using var brush = new PathGradientBrush(shape) { CenterColor = Color.FromArgb(alpha, color), SurroundColors = [Color.FromArgb(0, color)] };
+                    g.FillPath(brush, shape);
+                }
+                Pool(2, 7, 74, Color.FromArgb(85, 153, 244), dark ? 57 : 63);
+                Pool(90, 5, 67, Color.FromArgb(191, 130, 224), dark ? 46 : 55);
+                Pool(55, 71, 66, Color.FromArgb(61, 183, 186), dark ? 39 : 46);
+            }
         }
-        g.Flush();
-        for (int y = 0; y < 64; y++) for (int x = 0; x < 96; x++) original[y * 96 + x] = texture.GetPixel(x, y).ToArgb();
+        var source = texture.LockBits(new(0, 0, 96, 64), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        try { Marshal.Copy(source.Scan0, original, 0, original.Length); }
+        finally { texture.UnlockBits(source); }
         refracted = new Bitmap(96, 64, PixelFormat.Format32bppPArgb);
         reflection = new(ClientSize.Width * .3f, ClientSize.Height * .3f); Refract();
     }
@@ -170,13 +173,18 @@ partial class Browser
         var state = g.Save();
         g.TranslateTransform(-origin.X, -origin.Y);
         using var attr = new ImageAttributes(); attr.SetWrapMode(WrapMode.TileFlipXY);
-        if (!acrylic)
+        if (surface == stage && stage.BackgroundImage != null)
+        {
+            // Keep detail on new tabs while letting the displaced texture move above it.
+            attr.SetColorMatrix(new ColorMatrix { Matrix33 = .16f });
+        }
+        else if (!acrylic)
         {
             float strength = .28f + Math.Clamp(data.GlassTransparency, 0, 85) / 85f;
             var blend = new ColorMatrix { Matrix00 = strength, Matrix11 = strength, Matrix22 = strength, Matrix40 = (1 - strength) * paper.R / 255f, Matrix41 = (1 - strength) * paper.G / 255f, Matrix42 = (1 - strength) * paper.B / 255f };
             attr.SetColorMatrix(blend);
         }
-        if (acrylic)
+        else if (acrylic)
         {
             g.CompositingMode = CompositingMode.SourceCopy;
             float clarity = Math.Clamp(data.GlassTransparency, 0, 85) / 100f;
