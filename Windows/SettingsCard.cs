@@ -42,29 +42,31 @@ partial class Browser
     {
         bool dark = paper.GetBrightness() < .5;
         var rail = Surface.Gray(dark ? 35 : 248);
-        var muted = Surface.Gray(dark ? 148 : 140);
+        var muted = Surface.Gray(dark ? 155 : 135);
         var line = Surface.Gray(dark ? 51 : 232);
         var side = new BufferedPanel { BackColor = rail, AutoScroll = true };
         var divider = new Panel { BackColor = line };
         var body = new BufferedPanel { AutoScroll = true, BackColor = paper };
         var heading = PageFont(dialog, 17, true);
         var bold = PageFont(dialog, 13, true);
+        var medium = Typography.Medium(9.75f);
+        dialog.Disposed += (_, _) => medium.Dispose();
         var detail = PageFont(dialog, 11.5f);
         var captionFont = PageFont(dialog, 10.5f, true);
 
-        var title = new Label { BackColor = Color.Transparent, AutoSize = true, Font = heading, UseMnemonic = false };
+        var title = new InterfaceLabel { BackColor = Color.Transparent, AutoSize = true, Font = heading, UseMnemonic = false };
         string filterIcon = Symbols.Sections[settingsSection];
         var mark = new Panel { Size = new(Px(21), Px(21)), BackColor = Color.Transparent };
         mark.Paint += (_, e) => Symbols.Draw(e.Graphics, filterIcon, mark.ClientRectangle, ink);
-        var caption = new Label { BackColor = Color.Transparent, Text = "Settings", Font = bold, AutoSize = true, Location = new(Px(15), Px(20)) };
+        var caption = new InterfaceLabel { BackColor = Color.Transparent, Text = "Settings", Font = bold, AutoSize = true, Location = new(Px(15), Px(22)) };
         var filter = new PromptBox { Prompt = "Find a setting", BorderStyle = BorderStyle.None, ForeColor = ink, BackColor = paper };
         ownSearch = filter; EditMenu(filter);
         var field = new AddressSurface { BackColor = paper };
-        field.SetBounds(Px(8), Px(50), Px(180), Px(28)); filter.SetBounds(Px(29), Px(5), Px(118), filter.PreferredHeight);
+        field.SetBounds(Px(8), Px(50), Px(180), Px(28)); field.Radius = 8; filter.SetBounds(Px(27), Px(6), Px(118), filter.PreferredHeight);
         field.Paint += (_, e) =>
         {
             Symbols.Draw(e.Graphics, "search", new(Px(8), Px(7), Px(14), Px(14)), muted);
-            TextRenderer.DrawText(e.Graphics, "Ctrl F", captionFont, new Point(Px(142), Px(7)), muted);
+            InterfaceText.Draw(e.Graphics, "Ctrl F", captionFont, new Rectangle(Px(135), 0, Px(34), field.Height), muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         };
         field.Controls.Add(filter); side.Controls.AddRange([caption, field]); dialog.Controls.AddRange([side, divider, body, title, mark]);
         var rows = new List<Button>();
@@ -78,7 +80,7 @@ partial class Browser
             side.SetBounds(0, 0, Px(196), h);
             divider.SetBounds(Px(196), 0, 1, h);
             mark.Location = new Point(left - Px(2), Px(43));
-            title.Location = new Point(left + Px(24), Px(43));
+            title.Location = new Point(left + Px(25), Px(43));
             body.SetBounds(left, Px(80), width, Math.Max(Px(180), h - Px(98)));
             foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
         }
@@ -95,9 +97,9 @@ partial class Browser
             string Group(Choice x) => x.Section != 1 ? Sections[x.Section] : x.Title switch { "Save to" or "Ask where to save each file" or "Remember the last download folder" => "Downloads", "Always on top" or "Confirm before quitting" or "Preview Markdown files" or "Show screenshots in Downloads" => "Advanced", _ => "Your browser" };
             foreach (var group in choices.GroupBy(Group))
             {
-                var label = new Label { BackColor = Color.Transparent, Text = group.Key.ToUpperInvariant(), Font = captionFont, AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(18), y) };
-                string role = group.Key == "Downloads" ? "download" : group.Key == "Advanced" ? advancedOpen ? "down" : "next" : Symbols.Sections[group.First().Section];
-                var symbol = new Panel { BackColor = Color.Transparent, Size = new(Px(14), Px(14)), Location = new(0, y) };
+                var label = new InterfaceLabel { BackColor = Color.Transparent, Text = group.Key.ToUpperInvariant(), Font = captionFont, AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(18), y + Px(2)) };
+                string role = group.Key == "Your browser" ? "globe" : group.Key == "Downloads" ? "download" : group.Key == "Advanced" ? advancedOpen ? "down" : "next" : Symbols.Sections[group.First().Section];
+                var symbol = new Panel { BackColor = Color.Transparent, Size = new(Px(14), Px(14)), Location = new(Px(1), y + Px(2)) };
                 symbol.Paint += (_, e) => Symbols.Draw(e.Graphics, role, symbol.ClientRectangle, muted);
                 body.Controls.AddRange([symbol, label]); y += Px(24);
                 if (group.Key == "Advanced" && term == "")
@@ -114,7 +116,7 @@ partial class Browser
                     var (captionText, description, actionText) = item.Title switch
                     {
                         "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default"),
-                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "    ⌄"),
+                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "     "),
                         "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…"),
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         _ => (item.Title, "", "")
@@ -144,8 +146,8 @@ partial class Browser
                         if (item.Title != "Ask where to save each file") Symbols.Draw(g, Symbols.Row(item.Title, item.Section), new(Px(19), mid - Px(8), Px(16), Px(16)), ink);
                         int width = actionText == "" ? Px(42) : TextRenderer.MeasureText(actionText, detail).Width + Px(14);
                         int remaining = Math.Max(Px(20), row.Width - width - Px(78));
-                        TextRenderer.DrawText(g, captionText, description == "" ? Font : bold, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
-                        if (description != "") TextRenderer.DrawText(g, description, detail, new Rectangle(Px(52), Px(9), remaining, row.Height), muted, flags);
+                        InterfaceText.Draw(g, captionText, medium, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
+                        if (description != "") InterfaceText.Draw(g, description, detail, new Rectangle(Px(52), Px(9), remaining, row.Height), muted, flags);
                         if (item.On is bool on)
                         {
                             var r = new Rectangle(row.Width - Px(44), mid - Px(9), Px(30), Px(18));
@@ -159,15 +161,22 @@ partial class Browser
                             bool primary = actionText == "Make default";
                             using var pill = Surface.Round(r, Px(12));
                             if (primary) Surface.Fill(g, r, Px(12), ink); else if (item.Title == "Email links open in") Surface.Fill(g, r, Px(6), selected); else g.DrawPath(pen, pill);
-                            TextRenderer.DrawText(g, actionText, detail, r, primary ? paper : ink, flags | TextFormatFlags.HorizontalCenter);
+                            if (item.Title == "Email links open in")
+                            {
+                                int x = r.Right - Px(13);
+                                using var arrows = new Pen(ink, 1.2f * DeviceDpi / 96f);
+                                foreach (int d in new[] { -1, 1 }) g.DrawLines(arrows, new Point[] { new(x - Px(3), mid + d * Px(2)), new(x, mid + d * Px(5)), new(x + Px(3), mid + d * Px(2)) });
+                                r.Width -= Px(16);
+                            }
+                            InterfaceText.Draw(g, actionText.TrimEnd(), detail, r, primary ? paper : ink, flags | TextFormatFlags.HorizontalCenter);
                         }
-                        else TextRenderer.DrawText(g, "›", heading, new Point(row.Width - Px(26), mid - Px(12)), muted);
+                        else Symbols.Draw(g, "next", new(row.Width - Px(26), mid - Px(6), Px(12), Px(12)), muted);
                     };
                     body.Controls.Add(row); rows.Add(row); y += row.Height;
                 }
                 y += Px(20);
             }
-            if (y == 0) body.Controls.Add(new Label { BackColor = Color.Transparent, Text = "No results", AutoSize = true, ForeColor = muted });
+            if (y == 0) body.Controls.Add(new InterfaceLabel { BackColor = Color.Transparent, Text = "No results", AutoSize = true, ForeColor = muted });
             body.ResumeLayout(true); side.Invalidate(true); Fit();
         }
         int top = 90;
@@ -201,7 +210,7 @@ partial class Browser
                 }
                 var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
                 Symbols.Draw(e.Graphics, Symbols.Sections[section], new(Px(10), Px(7), Px(16), Px(16)), active ? ink : muted);
-                TextRenderer.DrawText(e.Graphics, Sections[section], active ? bold : Font, new Rectangle(Px(35), 0, Px(145), b.Height), active ? ink : muted, flags);
+                InterfaceText.Draw(e.Graphics, Sections[section], active ? bold : medium, new Rectangle(Px(35), 0, Px(145), b.Height), active ? ink : muted, flags);
             };
             side.Controls.Add(b); top += 32;
         }

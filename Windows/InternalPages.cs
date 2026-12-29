@@ -57,7 +57,7 @@ partial class Browser
         var source = downloads ? library.Downloads : bookmarks ? library.Bookmarks : library.History;
         Color muted = Surface.Gray(paper.GetBrightness() < .5 ? 148 : 140);
         var line = Surface.Gray(paper.GetBrightness() < .5 ? 51 : 232);
-        var heading = new Label { Text = title, Font = PageFont(host, 22, true), AutoSize = true };
+        var heading = new InterfaceLabel { Text = title, Font = PageFont(host, 22, true), AutoSize = true };
         var field = new Panel { BackColor = selected, Visible = !downloads };
         var search = new PromptBox { BackColor = selected, ForeColor = ink, BorderStyle = BorderStyle.None, Prompt = bookmarks ? "Search bookmarks" : "Search everywhere you have been" };
         ownSearch = search; EditMenu(search);
@@ -71,12 +71,12 @@ partial class Browser
         };
         Corners.Finish(field, 10);
         var card = new AddressSurface { BackColor = paper };
-        var empty = new Label { ForeColor = muted, TextAlign = ContentAlignment.MiddleLeft };
+        var empty = new InterfaceLabel { ForeColor = muted, TextAlign = ContentAlignment.MiddleLeft };
         var list = new ListBox { BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
         var rule = new Panel { BackColor = line };
-        var count = new Label { ForeColor = muted, Font = PageFont(host, 12), TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+        var count = new InterfaceLabel { ForeColor = muted, Font = PageFont(host, 12), TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
         var buttons = new List<Button>();
-        var bring = new Label { Text = "Bring in from", ForeColor = muted, Font = count.Font, TextAlign = ContentAlignment.MiddleLeft, Visible = bookmarks };
+        var bring = new InterfaceLabel { Text = "Bring in from", ForeColor = muted, Font = count.Font, TextAlign = ContentAlignment.MiddleLeft, Visible = bookmarks };
         host.Controls.Add(bring);
         var small = PageFont(host, 11.5f);
         void Add(string text, Action action)
@@ -91,7 +91,7 @@ partial class Browser
                 using var pen = new Pen(line);
                 if (b.Hot) Surface.Fill(e.Graphics, b.ClientRectangle, Px(12), selected);
                 e.Graphics.DrawPath(pen, path);
-                TextRenderer.DrawText(e.Graphics, text, small, b.ClientRectangle, ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                InterfaceText.Draw(e.Graphics, text, small, b.ClientRectangle, ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             };
             host.Controls.Add(b); buttons.Add(b);
         }
@@ -101,7 +101,7 @@ partial class Browser
             if (host.IsDisposed) return;
             int width = Math.Clamp(host.ClientSize.Width - Px(100), Px(300), Px(620));
             int left = Math.Max(Px(12), (host.ClientSize.Width - width) / 2);
-            heading.Location = new Point(left - Px(5), Px(40));
+            heading.Location = new Point(left - Px(4), Px(40));
             field.SetBounds(left, Px(90), width, Px(32));
             search.SetBounds(Px(32), (field.Height - search.PreferredHeight) / 2, width - Px(44), search.PreferredHeight);
             int y = Px(downloads ? 90 : 136);
@@ -212,13 +212,13 @@ partial class Browser
             {
                 Symbols.Draw(e.Graphics, "folder", new(box.X, box.Y + Px(10), Px(19), Px(19)), muted);
                 box.X += Px(28); box.Width -= Px(28);
-                TextRenderer.DrawText(e.Graphics, link.Group, Font, box, ink, flags);
-                box.Y += Px(19); TextRenderer.DrawText(e.Graphics, "Add a bookmark…", small, box, muted, flags);
+                InterfaceText.Draw(e.Graphics, link.Group, Font, box, ink, flags);
+                box.Y += Px(19); InterfaceText.Draw(e.Graphics, "Add a bookmark…", small, box, muted, flags);
                 return;
             }
-            TextRenderer.DrawText(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, ink, flags);
+            InterfaceText.Draw(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, ink, flags);
             box.Y += Px(19);
-            TextRenderer.DrawText(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, muted, flags);
+            InterfaceText.Draw(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, muted, flags);
         };
         list.MouseDown += (_, e) =>
         {

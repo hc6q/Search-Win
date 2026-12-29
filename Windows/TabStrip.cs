@@ -242,13 +242,13 @@ sealed partial class TabStrip : Panel
         void Tile(Rectangle r, Color tone) => Surface.Fill(g, r, U(9), tone);
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
-        var muted = Surface.Gray(Dark ? 148 : 140);
-        var faint = Surface.Gray(Dark ? 102 : 187);
+        var muted = Surface.Gray(Dark ? 155 : 135);
+        var faint = Surface.Gray(Dark ? 94 : 201);
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;
-            normalFont = Typography.UI(U(13), true, GraphicsUnit.Pixel);
-            smallFont = Typography.UI(U(9), true, GraphicsUnit.Pixel);
+            normalFont = Typography.Medium(13f*DeviceDpi/96, GraphicsUnit.Pixel);
+            smallFont = Typography.UI(9f*DeviceDpi/96, true, GraphicsUnit.Pixel);
             symbolFont = new Font("Segoe MDL2 Assets", U(14), GraphicsUnit.Pixel);
         }
         var font = normalFont!; var small = smallFont!;
@@ -299,11 +299,11 @@ sealed partial class TabStrip : Panel
             else if (Cards && p.Url == "" && p.Title == "" && !p.Private) { }
             else if (p.Private && (!icons || p.Url == ""))
             {
-                TextRenderer.DrawText(g, "◈", font, icon, color, flags | TextFormatFlags.HorizontalCenter);
+                InterfaceText.Draw(g, "◈", font, icon, color, flags | TextFormatFlags.HorizontalCenter);
             }
             else if (p.Pinned && !string.IsNullOrEmpty(p.PinLetter))
             {
-                TextRenderer.DrawText(g, p.PinLetter, font, pin || icons ? cell : icon, color, flags | TextFormatFlags.HorizontalCenter);
+                InterfaceText.Draw(g, p.PinLetter, font, pin || icons ? cell : icon, color, flags | TextFormatFlags.HorizontalCenter);
             }
             else if (IconFor?.Invoke(p) is Image image)
             {
@@ -314,7 +314,7 @@ sealed partial class TabStrip : Panel
             {
                 if (!pin && !icons) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
                 string initial = p.Initial;
-                TextRenderer.DrawText(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
+                InterfaceText.Draw(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (icons)
             {
@@ -322,7 +322,7 @@ sealed partial class TabStrip : Panel
                 {
                     var privacy = new Rectangle(cell.Right - U(11), cell.Top, U(11), U(11));
                     Surface.Fill(g, privacy, U(6), ForeColor);
-                    TextRenderer.DrawText(g, "P", small, privacy, BackColor, flags | TextFormatFlags.HorizontalCenter);
+                    InterfaceText.Draw(g, "P", small, privacy, BackColor, flags | TextFormatFlags.HorizontalCenter);
                 }
                 if (p?.Muted == true)
                 {
@@ -345,7 +345,7 @@ sealed partial class TabStrip : Panel
             int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
             var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (hot && !plus ? 25 : 10)), cell.Height);
             string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
-            TextRenderer.DrawText(g, text, font, label, color, flags);
+            InterfaceText.Draw(g, text, font, label, color, flags);
             if (hot && !plus)
             {
                 using var pen = new Pen(muted, Math.Max(1, U(1)));

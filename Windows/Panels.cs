@@ -105,7 +105,7 @@ partial class Browser
             using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
             if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(9), selected);
             var rect = e.Bounds; rect.Inflate(-Px(11), 0);
-            TextRenderer.DrawText(e.Graphics, list.Items[e.Index]?.ToString(), Font, rect, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            InterfaceText.Draw(e.Graphics, list.Items[e.Index]?.ToString(), Font, rect, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         };
         var buttons = new FlowLayoutPanel { BackColor = paper, WrapContents = false };
         buttons.SetBounds(Px(22), f.Height - Px(46), Px(556), Px(34));

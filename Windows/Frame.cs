@@ -4,6 +4,7 @@ namespace Search;
 
 sealed class AddressSurface : Panel
 {
+    public int Radius = 14;
     public AddressSurface() { DoubleBuffered = true; ResizeRedraw = true; }
     protected override void OnPaintBackground(PaintEventArgs e)
     {
@@ -23,13 +24,13 @@ sealed class AddressSurface : Panel
         }
         else g.Clear(Parent?.BackColor ?? BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        Surface.Fill(g, ClientRectangle, 14 * DeviceDpi / 96f, BackColor);
+        Surface.Fill(g, ClientRectangle, Radius * DeviceDpi / 96f, BackColor);
     }
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), 14 * DeviceDpi / 96f);
+        using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), Radius * DeviceDpi / 96f);
         using var pen = new Pen(Surface.Gray(BackColor.GetBrightness() < .5 ? 65 : 230), DeviceDpi / 96f);
         e.Graphics.DrawPath(pen, path);
     }
@@ -227,7 +228,7 @@ partial class Browser
             using var brush = new SolidBrush(hot ? selected : paper);
             e.Graphics.FillRectangle(brush, e.Bounds);
             var line = e.Bounds; line.Inflate(-Px(15), 0);
-            TextRenderer.DrawText(e.Graphics, matches.Items[e.Index]?.ToString(), Font, line, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+            InterfaceText.Draw(e.Graphics, matches.Items[e.Index]?.ToString(), Font, line, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
         };
         InstallFold();
         Controls.AddRange([matches, address, chrome, favorites, stage]);
@@ -308,7 +309,7 @@ sealed class PromptBox : TextBox
         using var g = message.Msg == 0xF || message.WParam == IntPtr.Zero ? CreateGraphics() : Graphics.FromHdc(message.WParam);
         var box = ClientRectangle;
         box.Inflate(-2, 0);
-        TextRenderer.DrawText(g, Prompt, Font, box, Surface.Gray(BackColor.GetBrightness() > .5 ? 172 : 124),
+        InterfaceText.Draw(g, Prompt, Font, box, Surface.Gray(BackColor.GetBrightness() > .5 ? 172 : 124),
             TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
 }
