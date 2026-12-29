@@ -7,6 +7,15 @@ void Check(bool ok, string name)
     if (!ok) throw new Exception(name);
     count++;
 }
+string draftInput="mailto:a+b@example.org?subject=Caf%C3%A9%0D%0ALink&subject=discard&body=x%26y&other=test";
+Check(Webmail.Compose(draftInput,"Gmail")=="https://mail.google.com/mail/?view=cm&fs=1&to=a%2Bb%40example.org&su=Caf%C3%A9%20Link&body=x%26y","Gmail draft");
+Check(Webmail.Compose(draftInput,"Fastmail")!.Contains("subject=Caf%C3%A9%20Link"),"Fastmail draft");
+Check(Webmail.Compose(draftInput,"Outlook.com")!.StartsWith("https://outlook.live.com/"),"Outlook draft");
+Check(Webmail.Compose(draftInput,"Proton Mail")!.StartsWith("https://mail.proton.me/inbox#mailto="),"Proton draft");
+Check(Webmail.Compose("mailto:a@b?cc=x@y%0d%0abcc:me@here","Your mail app")=="mailto:a@b","Mail header rejection");
+Check(Webmail.Compose("https://site.invalid","Gmail")==null && Webmail.Compose("mailto:"+new string('a',8000),"Gmail")==null,"Mail scheme and bounds");
+Check(new Session{Tabs=[new Page{Draft=true}]}.Snapshot(null).Tabs.Count==0,"Draft excluded from restore");
+Check(!Transfer.Spaces([new Page{Draft=true,Url="https://example.org/compose?body=Confidential"}]).Contains("Confidential"),"Draft excluded from export");
 string Resolve(string s) => Address.Resolve(s, Address.Engines[0]);
 foreach(var routePath in new[]{"settings/privacy","bookmarks","history","downloads"}) Check(Address.Internal("search://"+routePath)!=null,"Internal page "+routePath);
 foreach(var routePath in new[]{"https://history","search://external","search://other@settings","search://settings:80/"}) Check(Address.Internal(routePath)==null,"Unrecognized page "+routePath);

@@ -139,6 +139,10 @@ partial class Browser
         await extension.RemoveAsync();
         if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(library.History.First().Url!=current.Url)throw new Exception("History");
+        foreach(string kind in new[]{"mousePressed","mouseReleased"})
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",clickCount=1}));
+        await WaitFor(()=>File.Exists("menu-page.png") && openPopups==0);
+        if(await web.ExecuteScriptAsync("1+1")!="2")throw new Exception("Page menu deferral");
         data.BookmarksBar=true;
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
         LayoutFrame();

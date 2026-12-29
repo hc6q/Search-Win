@@ -22,6 +22,7 @@ public class Page
     public int ScrollY { get; set; }
     public double Zoom { get; set; } = 1;
     public bool Private;
+    public bool Draft;
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
@@ -69,7 +70,7 @@ public class Session
     public Session Snapshot(Page? current, IEnumerable<Page>? panes = null, IReadOnlyList<double>? cuts = null)
     {
         var copy = (Session)MemberwiseClone();
-        copy.Tabs = Tabs.Where(t => !t.Private).ToList();
+        copy.Tabs = Tabs.Where(t => !t.Private && !t.Draft).ToList();
         copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
         copy.Dividers = cuts != null && ValidDividers(cuts, copy.SplitTabs.Count) ? [.. cuts] : [];
         int selected = copy.Tabs.IndexOf(current!);
@@ -112,6 +113,7 @@ public class State
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
     public bool Cards { get; set; } = true;
+    public string MailClient { get; set; } = Webmail.Clients[0];
     public bool AskDownload { get; set; }
     public bool BookmarksBar { get; set; }
     public bool GlobalKey { get; set; }

@@ -64,11 +64,36 @@ partial class Browser
                 if (Command(e.KeyData, out var action)) { e.Handled = true; e.SuppressKeyPress = true; BeginInvoke(action); }
             };
             int restoreY = 0;
+            void Mail(string uri, bool gesture)
+            {
+                if (!gesture || p != current || Webmail.Compose(uri, data.MailClient) is not string target) return;
+                BeginInvoke(() =>
+                {
+                    if (p != current) return;
+                    if (target.StartsWith("mailto:"))
+                    {
+                        if (!Confirm("Open this email link in your mail app?")) return;
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true }); }
+                        catch (System.ComponentModel.Win32Exception ex) { MessageBox.Show(this, ex.Message, "Search"); }
+                    }
+                    else
+                    {
+                        var draft = new Page { Url = target, Private = p.Private, Space = p.Space, Profile = p.Profile, Draft = true };
+                        session.Tabs.Add(draft); SelectPage(draft);
+                    }
+                });
+            }
+            c.LaunchingExternalUriScheme += (_, e) =>
+            {
+                if (!e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) return;
+                e.Cancel = true; Mail(e.Uri, e.IsUserInitiated);
+            };
             c.NavigationStarting += (_, e) =>
             {
 #if SMOKE
                 File.AppendAllText("trace.log","Start "+e.Uri[..Math.Min(85,e.Uri.Length)]+"\n");
 #endif
+                if (e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; Mail(e.Uri, e.IsUserInitiated); return; }
                 if (l.Preview && l.StartingPreview && (e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)))
                 {
                     l.StartingPreview = false;
@@ -134,7 +159,7 @@ partial class Browser
                 File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
 #endif
                 l.Loading = false;
-                if (e.IsSuccess && !p.Private && Address.Web(c.Source))
+                if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
                     if (restoreY > 0 && p.Url == c.Source)
                     {
@@ -177,6 +202,7 @@ partial class Browser
             c.NewWindowRequested += (_, e) =>
             {
                 e.Handled = true;
+                if (e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { Mail(e.Uri, e.IsUserInitiated); return; }
                 if (p == current && (e.IsUserInitiated || Rules(p).Popups) && Address.Web(e.Uri))
                 {
                     var url = e.Uri; BeginInvoke(() => { if (p.Private) New(url, true); else OpenLink(url); });

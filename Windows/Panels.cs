@@ -312,6 +312,13 @@ partial class Browser
         {
             if (Confirm("Registrar o Search para HTTP e HTTPS neste usuário e abrir os aplicativos padrão?")) Desktop.Register();
         });
+        Item(1, "Email links open in", () =>
+        {
+            var menu = Popup();
+            foreach (string client in Webmail.Clients)
+                Entry(menu, client, () => { data.MailClient = client; Program.Dirty = true; if (own != null) RenderOwn(); }, check: data.MailClient == client);
+            menu.Show(Cursor.Position);
+        });
         Item(1, "Bring things over", () => Pick("Import", new[] { "Bookmarks from HTML", "Search settings", "Spaces" }, x => x, x => { if (x.StartsWith("Bookmarks")) ImportLinks(); else TransferFile(x == "Spaces", false); }));
         Item(1, "Save to", Folder);
         Toggle(1, "Ask where to save each file", data.AskDownload, () => data.AskDownload = !data.AskDownload);

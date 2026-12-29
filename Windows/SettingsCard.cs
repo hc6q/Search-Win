@@ -6,6 +6,7 @@ partial class Browser
 {
     sealed record Choice(int Section, string Title, Action Run, bool? On = null);
     int settingsSection = 1;
+    bool advancedOpen;
     static readonly string[] Sections = ["What's New", "General", "Appearance", "Themes", "Tabs", "Browsing", "Spaces & Pins", "Passwords", "Privacy", "Extensions", "Keyboard & Mouse", "About"];
     static readonly string[] SectionIcons = ["\ue734", "\ue713", "\ue790", "\ueb9f", "\ue8a7", "\ue774", "\ue8f1", "\ue72e", "\ue72e", "\ue74c", "\ue765", "\ue946"];
     Form Card(string name, int width, int height)
@@ -98,24 +99,35 @@ partial class Browser
                 var label = new Label { Text = group.Key.ToUpperInvariant(), Font = captionFont, AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(18), y) };
                 var symbol = new Label { Text = group.Key == "Downloads" ? "\ue896" : group.Key == "Advanced" ? "\ue76c" : "\ue774", Font = icons, AutoSize = true, ForeColor = muted, Location = new(0, y + Px(1)) };
                 body.Controls.AddRange([symbol, label]); y += Px(24);
+                if (group.Key == "Advanced" && term == "")
+                {
+                    symbol.Text = advancedOpen ? "\ue70d" : "\ue76c";
+                    label.Text += "  " + group.Count();
+                    label.Cursor = symbol.Cursor = Cursors.Hand;
+                    void Reveal(object? sender, EventArgs args) { advancedOpen = !advancedOpen; Build(); }
+                    label.Click += Reveal; symbol.Click += Reveal;
+                    if (!advancedOpen) continue;
+                }
                 var items = group.ToArray();
                 foreach (var item in items)
                 {
                     var (captionText, description, actionText, glyph) = item.Title switch
                     {
                         "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default", "\ue71b"),
+                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "    ⌄", "\ue715"),
                         "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…", "\ue8b5"),
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…", "\ue8b7"),
                         _ => (item.Title, "", "", SectionIcons[item.Section])
                     };
                     var row = Btn("", () =>
                     {
+                        if (item.Title == "Email links open in") { item.Run(); return; }
                         item.Run(); Program.Dirty = true;
                         foreach (var b in Program.Open.ToArray()) { b.Theme(); b.LayoutFrame(); }
                     });
                     row.AccessibleName = captionText;
                     row.TabStop = true;
-                    row.SetBounds(0, y, body.ClientSize.Width, Px(description == "" ? 40 : 52));
+                    row.SetBounds(0, y, body.ClientSize.Width, Px(item.Title == "Ask where to save each file" ? 28 : description == "" ? 40 : 52));
                     row.Paint += (_, e) =>
                     {
                         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -125,9 +137,9 @@ partial class Browser
                         g.DrawPath(pen, path);
                         if (!last) g.DrawLine(pen, 1, row.Height - 1, row.Width - 1, row.Height - 1);
                         int mid = row.Height / 2;
-                        Surface.Fill(g, new Rectangle(Px(14), mid - Px(13), Px(26), Px(26)), Px(6), selected);
+                        if (item.Title != "Ask where to save each file") Surface.Fill(g, new Rectangle(Px(14), mid - Px(13), Px(26), Px(26)), Px(6), selected);
                         var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
-                        TextRenderer.DrawText(g, glyph, icons, new Rectangle(Px(14), 0, Px(26), row.Height), ink, flags | TextFormatFlags.HorizontalCenter);
+                        if (item.Title != "Ask where to save each file") TextRenderer.DrawText(g, glyph, icons, new Rectangle(Px(14), 0, Px(26), row.Height), ink, flags | TextFormatFlags.HorizontalCenter);
                         int width = actionText == "" ? Px(42) : TextRenderer.MeasureText(actionText, detail).Width + Px(14);
                         int remaining = Math.Max(Px(20), row.Width - width - Px(78));
                         TextRenderer.DrawText(g, captionText, Font, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
@@ -144,7 +156,7 @@ partial class Browser
                             var r = new Rectangle(row.Width - width - Px(14), mid - Px(12), width, Px(24));
                             bool primary = actionText == "Make default";
                             using var pill = Surface.Round(r, Px(12));
-                            if (primary) Surface.Fill(g, r, Px(12), ink); else g.DrawPath(pen, pill);
+                            if (primary) Surface.Fill(g, r, Px(12), ink); else if (item.Title == "Email links open in") Surface.Fill(g, r, Px(6), selected); else g.DrawPath(pen, pill);
                             TextRenderer.DrawText(g, actionText, detail, r, primary ? paper : ink, flags | TextFormatFlags.HorizontalCenter);
                         }
                         else TextRenderer.DrawText(g, "›", heading, new Point(row.Width - Px(26), mid - Px(12)), muted);

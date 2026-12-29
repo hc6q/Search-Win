@@ -49,7 +49,7 @@ partial class Browser
     {
         using var d = new SaveFileDialog { FileName = "Search.html", Filter = "HTML|*.html" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
-        var links = session.Visible.Where(t => !t.Private && Address.Web(t.Url)).Select(t => new Link(t.Label, t.Url, t.Group));
+        var links = session.Visible.Where(t => !t.Private && !t.Draft && Address.Web(t.Url)).Select(t => new Link(t.Label, t.Url, t.Group));
         File.WriteAllText(d.FileName, BookmarkFile.Render(links));
     }
     void ImportSpace()

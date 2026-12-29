@@ -273,8 +273,15 @@ partial class Browser
         }
         void Cancel(object? sender, EventArgs e) { menu.Close(); Finish(); }
         view.Disposed += Cancel;
-        menu.Opened += (_, _) => openPopups++;
-        menu.Closed += (_, _) => openPopups--;
+#if SMOKE
+        menu.Opened += (_,_)=>BeginInvoke(()=>{
+            if(!menu.Visible)return;
+            using var shot=new Bitmap(menu.Width,menu.Height);
+            menu.DrawToBitmap(shot,menu.ClientRectangle);
+            shot.Save("menu-page.png",System.Drawing.Imaging.ImageFormat.Png);
+            menu.Close();
+        });
+#endif
         menu.Closed += (_, _) => { if (IsHandleCreated) BeginInvoke(Finish); else Finish(); };
         try { menu.Show(view, request.Location); }
         catch { Finish(); throw; }
