@@ -114,7 +114,8 @@ partial class Browser
         void RefreshList()
         {
             if (host.IsDisposed) return;
-            visible = source.Where(x => x.ToString().Contains(search.Text, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            var term = search.Text;
+            visible = term.Length == 0 ? source.ToList() : source.Where(x => x.Matches(term)).ToList();
             list.BeginUpdate(); list.Items.Clear(); list.Items.AddRange(visible.ToArray()); list.EndUpdate();
             empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "Nothing downloaded yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
             count.Text = downloads ? (source.Count == 0 ? "Files land in " + (library.DownloadFolder == "" ? "Downloads" : Path.GetFileName(library.DownloadFolder)) : "Clearing the list leaves the files where they are") : source.Count + (bookmarks ? " bookmarks" : source.Count == 1 ? " page" : " pages");

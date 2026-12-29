@@ -76,6 +76,8 @@ public static class Transfer
         showsBookmarksBar = data.BookmarksBar,
         sidebar = s.Side,
         sidebarHides = s.Folded,
+        sideIcons = s.SideIcons,
+        sideWidth = s.SideWidth,
         sleepsTabs = data.SleepMinutes > 0,
         blocksAdsAndTrackers = data.Shield
     });
@@ -86,6 +88,8 @@ public static class Transfer
         bool? Flag(string key) => root.TryGetProperty(key, out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False ? flag.GetBoolean() : null;
         data.Theme = Text(root, "look") switch { "dark" => "Escuro", "light" => "Claro", "system" => "Sistema", _ => data.Theme };
         data.BookmarksBar = Flag("showsBookmarksBar") ?? data.BookmarksBar;
+        session.SideIcons = Flag("sideIcons") ?? session.SideIcons;
+        if (root.TryGetProperty("sideWidth", out var width) && width.ValueKind == JsonValueKind.Number && width.TryGetDouble(out double points) && points is >= 120 and <= 440) session.SideWidth = (int)Math.Round(points);
         session.Side = Flag("sidebar") ?? session.Side;
         session.Folded = Flag("sidebarHides") ?? session.Folded;
         data.Shield = Flag("blocksAdsAndTrackers") ?? data.Shield;

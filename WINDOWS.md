@@ -2,7 +2,7 @@
 
 Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
 
-A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. A Alpha 3 traz páginas internas, menus contextuais e a barra lateral redimensionável. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
+A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. A Alpha 3 traz páginas internas, menus contextuais e a barra lateral redimensionável. A Alpha 5 adiciona o modo só com ícones e grava a sessão em segundo plano. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
 
 ## Instalação
 
@@ -24,6 +24,7 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 | Ctrl+W, Ctrl+Shift+T, Ctrl+D | Fechar, reabrir, duplicar |
 | Ctrl+Tab, Ctrl+Shift+Tab | Avançar ou voltar na lista de abas |
 | Ctrl+1…9, Alt+1…9 | Escolher aba ou espaço |
+| Ctrl+Alt+S | Alternar entre a coluna de ícones e a barra lateral com títulos |
 | Ctrl+S, Ctrl+Shift+S | Recolher ou mudar a posição das abas |
 | Ctrl+Alt+N, Ctrl+Alt+← ou → | Dividir ou separar, mudar o foco do painel |
 | Ctrl+Shift+B, Ctrl+B, Ctrl+Y, Ctrl+Shift+J | Adicionar favorito, favoritos, histórico, downloads |
@@ -37,6 +38,10 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 ### Páginas do navegador e menus
 
 Digite `search://settings/privacy`, `search://history`, `search://bookmarks` ou `search://downloads` no campo de endereço. Cada página reutiliza a aba correspondente no espaço e perfil atuais. A página é desenhada pelo aplicativo. Os endereços internos não são enviados para o mecanismo de pesquisa. Use Ctrl+W para fechar a aba.
+
+Use o **botão de barra lateral com uma seta** na parte superior para alternar os títulos. Em barras estreitas ou sem cartões, o botão fica no centro do rodapé. Também há a opção **Icons Only** em **View** e **Settings → Tabs**. No modo compacto, a coluna tem 52 pontos e o botão de expandir fica abaixo dos controles circulares. O aplicativo lembra a largura anterior, o lado da barra e o modo escolhido por janela.
+
+Passe o mouse sobre um ícone para ver o título e o domínio. Se o site não forneceu um ícone, o Search mostra uma inicial. Para fechar a aba ativa não fixada, mantenha o ponteiro sobre o ícone por meio segundo e clique no ×. O clique do meio e o Ctrl+W continuam disponíveis.
 
 Arraste a divisória da coluna para ajustar sua largura de 120 a 440 pontos, conforme o espaço disponível. Clique duas vezes para voltar a 232. Para inverter o lado, use **View → Sidebar on the Right**. Depois de recolher a barra com Ctrl+S, encoste o ponteiro na borda da janela para mostrá-la sobre a página. Ctrl+S mantém a barra aberta. Na horizontal use a borda superior.
 

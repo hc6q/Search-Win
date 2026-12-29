@@ -6,6 +6,12 @@ partial class Browser
     // Isolated build for the Windows runner. No real user profile or external site.
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr WindowFromPoint(Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsChild(IntPtr parent,IntPtr child);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr handle,uint message,IntPtr w,IntPtr l);
     public async Task Smoke()
     {
         async Task WaitFor(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
@@ -63,7 +69,23 @@ partial class Browser
         editing=false;
         address.Hide();
         RefreshTabs();
+        void CheckToggle(){
+            var button=compactButton;
+            var center=button.PointToScreen(new Point(button.Width/2,button.Height/2));
+            if(!button.Visible || button.Parent!.GetChildAtPoint(button.Parent.PointToClient(center))!=button ||
+                chrome.GetChildAtPoint(chrome.PointToClient(center))!=button.Parent)
+                throw new Exception("Sidebar toggle obscured");
+        }
+        CheckToggle();
         CaptureFrame("sidebar");
+        compactButton.PerformClick();
+        if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
+        CheckToggle();
+        CaptureFrame("sidebar-icons");
+        data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
+        data.Theme="Claro";Theme();
+        compactButton.PerformClick();
+        if(Compact || chrome.Width!=Px(232))throw new Exception("Expanded sidebar");
         void CaptureMenu(ContextMenuStrip popup,string name,string select){
             popup.Show(this,new Point(60,55));
             var item=popup.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text==select);
@@ -94,8 +116,19 @@ partial class Browser
         session.RightSide=true;session.SideWidth=288;LayoutFrame();
         if(stage.Left!=0 || stage.Right!=chrome.Left || chrome.Width!=Px(288))throw new Exception("Right column layout");
         CaptureFrame("sidebar-right");
+        compactButton.PerformClick();
+        if(stage.Right!=chrome.Left || chrome.Width!=Px(52))throw new Exception("Compact right");
+        CheckToggle();
+        CaptureFrame("sidebar-icons-right");
+        compactButton.PerformClick();
+        if(chrome.Width!=Px(288) || !session.RightSide)throw new Exception("Restore custom width");
         session.RightSide=false;session.SideWidth=232;LayoutFrame();
-        data.Theme=originalTheme;data.Cards=true;Theme();
+        data.Theme="Claro";data.Cards=true;Theme();LayoutFrame();CheckToggle();
+        CaptureFrame("sidebar-expanded");
+        if(!Command(Keys.Control|Keys.Alt|Keys.S,out var toggle))throw new Exception("Missing icon shortcut");
+        toggle();CheckToggle();CaptureFrame("sidebar-compact");
+        compactButton.PerformClick();CheckToggle();
+        data.Theme=originalTheme;Theme();
         session.Tabs.Clear();session.Tabs.Add(empty);
         SelectPage(empty);LayoutFrame();
         if(!address.Visible || address.Width!=Px(560))throw new Exception("Address metrics");
@@ -139,14 +172,39 @@ partial class Browser
         await extension.RemoveAsync();
         if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(library.History.First().Url!=current.Url)throw new Exception("History");
-        foreach(string kind in new[]{"mousePressed","mouseReleased"})
-            await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",clickCount=1}));
-        await WaitFor(()=>File.Exists("menu-page.png") && openPopups==0);
+        Activate();active!.View.Focus();
+        await Task.Delay(150);
+        await web.ExecuteScriptAsync("document.addEventListener('contextmenu',()=>document.title='Context event',{once:true})");
+        foreach(string kind in new[]{"rawKeyDown","keyUp"})
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,key="F10",code="F10",windowsVirtualKeyCode=121,nativeVirtualKeyCode=121,modifiers=8}));
+        await Task.Delay(450);
+        if(!File.Exists("menu-page.png")){
+            var point=active.View.PointToScreen(new Point(45,45));
+            var handle=WindowFromPoint(point);
+            File.AppendAllText("trace.log",$"Right click in view {IsChild(active.View.Handle,handle)} title={web.DocumentTitle} default={web.Settings.AreDefaultContextMenusEnabled}\n");
+            if(IsChild(active.View.Handle,handle)){
+                PostMessage(handle,0x204,2,(45<<16)|45);
+                PostMessage(handle,0x205,0,(45<<16)|45);
+                PostMessage(handle,0x7b,handle,(point.Y<<16)|(point.X & 65535));
+            }
+        }
+        await Task.Delay(450);
+        if(!File.Exists("menu-page.png")){
+            foreach(string kind in new[]{"mouseMoved","mousePressed","mouseReleased"})
+                await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",buttons=kind=="mousePressed"?2:0,clickCount=1}));
+        }
+        if(!File.Exists("menu-page.png"))await Task.Delay(2000);
+        if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
+        await WaitFor(()=>openPopups==0);
         if(await web.ExecuteScriptAsync("1+1")!="2")throw new Exception("Page menu deferral");
         data.BookmarksBar=true;
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
         LayoutFrame();
         if(favorites.Items.Count!=2)throw new Exception("Bookmarks");
+        var originalView=web;
+        compactButton.PerformClick();
+        if(web!=originalView || Math.Abs(current.ScrollY-480)>2 || !favorites.Visible)throw new Exception("Compact view continuity");
+        compactButton.PerformClick();
         var first=current;
         History();CaptureFrame("panel-populated");
         if(own==null || live.Count!=1)throw new Exception("History renderer");
@@ -189,10 +247,20 @@ partial class Browser
         for(int i=0;i<100;i++){ Cycle(1); tabs.Update(); }
         result+=$"; select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
         result+=$"; regular warm switch {regularMean:F2} ms; regular/private warm switch {switchMean:F2} ms";
+        compactButton.PerformClick();
+        watch.Restart();
+        for(int i=0;i<100;i++){Cycle(-1);tabs.Update();}
+        result+=$"; icons only select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
+        if(current!=first || live.Count!=1)throw new Exception("Compact cycle");
+        if(!Compact || !session.SideIcons)throw new Exception("Compact state lost while cycling");
+        compactButton.PerformClick();
         File.WriteAllText("timings.log",result);
         session.Tabs.RemoveRange(1,1000);
         SelectPage(first);
+        session.SideIcons=true;Program.Dirty=true;Program.AutoSave();
+        session.SideIcons=false;
         Program.Save();
+        if(State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single().SideIcons)throw new Exception("Pending autosave superseded final state");
         if (State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single().Tabs.Single().Url!=url)
             throw new Exception("Restore");
     }

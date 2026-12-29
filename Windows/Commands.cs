@@ -23,7 +23,7 @@ partial class Browser
         matches.Items.Clear();
         matches.Hide();
         if (s.Length == 0 || s == current.Url) return;
-        var results = library.Bookmarks.Concat(library.History).Where(x => x.ToString().Contains(s, StringComparison.CurrentCultureIgnoreCase))
+        var results = library.Bookmarks.Concat(library.History).Where(x => x.Matches(s))
             .DistinctBy(x => x.Url).Take(7).ToArray();
         matches.Items.AddRange(results);
         PlaceSuggestions();
@@ -102,6 +102,7 @@ partial class Browser
         Bind(C | Keys.L, "Endereço", FocusAddress);
         Bind(C | Keys.K, "Localizar aba", () => Pick("Abas", session.Tabs, p => p.Profile + " / " + p.Space + "    " + p.Label + "  " + p.Url, SelectPage));
         Bind(C | Keys.D, "Duplicar aba", () => New(current.Url, current.Private));
+        Bind(A | Keys.S, "Icons Only", ToggleIcons);
         Bind(C | Keys.Tab, "Próxima aba", () => Cycle(1));
         Bind(S | Keys.Tab, "Aba anterior", () => Cycle(-1));
         Bind(S | Keys.S, "Alternar posição das abas", () => { session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed(); });
@@ -172,7 +173,8 @@ partial class Browser
     void Cycle(int delta)
     {
         var pages = session.Visible;
-        SelectPage(pages[(pages.IndexOf(current) + delta + pages.Count) % pages.Count]);
+        if (pages.Count < 2) return;
+        SelectPage(pages[(pages.IndexOf(current) + delta + pages.Count) % pages.Count], pages);
     }
     void MovePane(int d) => SelectPage(panes[(panes.IndexOf(current) + d + panes.Count) % panes.Count]);
     static void Copy(string text) { if (text.Length > 0) Clipboard.SetText(text); }
@@ -233,7 +235,7 @@ partial class Browser
         else Item(panes.Count > 1 ? "Add to Split View" : "Open in Split View", () => Split(p == current ? null : p), panes.Count < 4);
         if (!p.Private && !p.Pinned) Item("Move to New Window", () =>
         {
-            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side });
+            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side, SideIcons = session.SideIcons, RightSide = session.RightSide, SideWidth = session.SideWidth });
             ClosePage(p, false);
         }, page && (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
         Rule(menu);

@@ -18,8 +18,32 @@ static class Program
     public static readonly Lazy<Task<CoreWebView2Environment>> Engine = new(() =>
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Root, "Web"), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true }));
     public static bool Dirty;
+    static Task pendingWrite = Task.CompletedTask;
+    static bool reportedWriteError;
+    public static async void AutoSave()
+    {
+        if (!Dirty || Open.Count == 0 || !pendingWrite.IsCompleted) return;
+        try
+        {
+            Data.Windows = Open.Select(b => b.Snapshot()).ToList();
+            pendingWrite = Data.SaveAsync(FileName);
+            Dirty = false;
+            await pendingWrite;
+            reportedWriteError = false;
+        }
+        catch (Exception e)
+        {
+            Dirty = true;
+            if (reportedWriteError || Open.Count == 0) return;
+            reportedWriteError = true;
+            MessageBox.Show(e.Message, "Falha ao salvar sessão");
+        }
+    }
     public static void Save()
     {
+        // Closing the last window must commit the newest state after any queued write.
+        try { pendingWrite.GetAwaiter().GetResult(); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); } // Retry with the latest snapshot below.
         Data.Windows = Open.Select(b => b.Snapshot()).ToList();
         try { Data.Save(FileName); Dirty = false; }
         catch (Exception e) { Dirty = false; MessageBox.Show(e.Message, "Falha ao salvar sessão"); }
@@ -60,7 +84,7 @@ static class Program
         if (args.FirstOrDefault() is string url && Address.Web(url)) Open[0].BeginInvoke(() => Open[0].OpenLink(url));
         _ = Desktop.Listen();
         using var tick = new System.Windows.Forms.Timer { Interval = 2500 };
-        tick.Tick += (_, _) => { if (Dirty && Open.Count > 0) Save(); };
+        tick.Tick += (_, _) => AutoSave();
         tick.Start();
 #if SMOKE
         Open[0].BeginInvoke(async () => {
@@ -138,6 +162,7 @@ partial class Browser : Form
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
+        InstallCompact();
         EditMenu(input);
         input.Enter += (_, _) => input.SelectAll();
 
@@ -187,7 +212,8 @@ partial class Browser : Form
         sleep.Start();
         FormClosing += (_, e) =>
         {
-            if (live.Values.Any(l => l.Downloads > 0) && !Confirm("Há downloads em andamento. Fechar mesmo assim?")) e.Cancel = true;
+            if (live.Values.Any(l => l.Downloads > 0)) e.Cancel = !Confirm("Downloads are still running. Close this window?");
+            else if (data.ConfirmQuit && Program.Open.Count == 1 && e.CloseReason == CloseReason.UserClosing) e.Cancel = !Confirm("Quit Search?");
         };
         FormClosed += (_, _) => { foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
         BindKeys();
@@ -212,6 +238,7 @@ partial class Browser : Form
         BackColor = data.Cards ? Surface.Gray(dark ? 19 : 244) : paper;
         foreach (Control bar in new Control[] { chrome, grip, head, foot, tabs }) bar.BackColor = BackColor;
         railLine.BackColor = data.Cards ? BackColor : railLine.BackColor;
+        compactButton.BackColor = BackColor;
         head.Inset = data.Cards;
         tabs.Cards = data.Cards;
         stage.BackgroundImage?.Dispose();
@@ -232,7 +259,7 @@ partial class Browser : Form
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
         bool side = session.Side;
-        int column = Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
+        int column = Compact ? Px(52) : Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
@@ -241,15 +268,21 @@ partial class Browser : Form
         int pad = data.Cards ? Px(8) : 0;
         int rail = side ? column : 0;
         int inset = side && session.RightSide ? 1 : 0;
-        grip.Visible = side;
+        LayoutCompact(rail);
+        grip.Visible = side && !Compact;
         if (side) grip.SetBounds(session.RightSide ? 0 : rail - Px(5), 0, Px(5), h);
         int top = side ? 0 : Px(40);
         head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32) + (side && data.Cards ? Px(10) : 0));
         foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            int start = Px(data.Cards ? 52 : 42);
-            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(32)));
+            int start = Px(Compact ? 202 : data.Cards ? 52 : 42);
+            if (Compact)
+            {
+                head.SetBounds(0, 0, rail, start);
+                foot.SetBounds(0, h - Px(66), rail, Px(66));
+            }
+            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(Compact ? 66 : 32)));
             railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
         else
@@ -280,18 +313,22 @@ partial class Browser : Form
         if (current != null) RefreshTabs();
     }
 
-    void RefreshTabs()
+    void RefreshTabs(List<Page>? cycleOrder = null)
     {
         if (IsDisposed || current == null) return;
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
-        head.CanBack = active?.CanBack == true; head.CanForward = active?.CanForward == true;
-        head.Loading = active?.Loading == true; head.Invalidate();
-        var visible = session.Visible;
-        if (!data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
-        tabs.Display(visible, current, session.Side);
+        var view = active;
+        var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
+        if ((head.CanBack, head.CanForward, head.Loading) != state)
+        {
+            (head.CanBack, head.CanForward, head.Loading) = state; head.Invalidate();
+        }
+        var visible = cycleOrder ?? session.Visible;
+        if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
+        tabs.Display(visible, current, session.Side, Compact, cycleOrder != null);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }
@@ -307,7 +344,8 @@ partial class Browser : Form
         if (session.Visible.FirstOrDefault() is Page next) SelectPage(next);
         else New();
     }
-    void SelectPage(Page p)
+    void SelectPage(Page p) => SelectPage(p, null);
+    void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
         session.Profile = p.Profile; session.Space = p.Space;
@@ -315,10 +353,15 @@ partial class Browser : Form
         current = p;
         if (Address.Internal(p.Url) != null || panes.Any(t => Address.Internal(t.Url) != null)) { panes.Clear(); panes.Add(p); }
         ClearOwn();
-        if (p.Url == "") { input.Clear(); FocusAddress(); }
+        if (p.Url == "")
+        {
+            if (input.TextLength > 0) input.Clear();
+            if (!address.Visible || !input.Focused || !editing) FocusAddress();
+        }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");
-        Changed();
+        Program.Dirty = true;
+        RefreshTabs(cycleOrder);
         if (Address.Internal(p.Url) != null) RenderOwn();
         else if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
@@ -384,7 +427,8 @@ partial class Browser : Form
             int right = i < cuts.Count ? (int)(stage.Width * cuts[i]) : stage.Width;
             if (live.TryGetValue(panes[i], out var l))
             {
-                l.View.SetBounds(left, 0, Math.Max(1, right - left), stage.Height);
+                var bounds = new Rectangle(left, 0, Math.Max(1, right - left), stage.Height);
+                if (l.View.Bounds != bounds) l.View.Bounds = bounds;
                 if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
                 if (!l.View.Visible)
                 {

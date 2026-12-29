@@ -130,9 +130,9 @@ partial class Browser
         menu.Items.Add(item);
         return item;
     }
-    ToolStripDropDown Branch(ToolStrip parent, string title)
+    ToolStripDropDown Branch(ToolStrip parent, string title, bool enabled = true)
     {
-        var item = Entry(parent, title);
+        var item = Entry(parent, title, enabled: enabled);
         var child = new ToolStripDropDownMenu { ShowImageMargin = false, ShowCheckMargin = true };
         StyleMenu(child); item.DropDown = child;
         return child;
@@ -170,6 +170,7 @@ partial class Browser
         var view = Branch(menu, "View");
         CommandItem(view, session.Folded ? "Show Sidebar" : "Hide Sidebar", "Ocultar ou mostrar abas");
         CommandItem(view, session.Side ? "Show Tabs Across the Top" : session.RightSide ? "Show Tabs on the Right" : "Show Tabs on the Left", "Alternar posição das abas");
+        if (session.Side) CommandItem(view, Compact ? "Show Tab Titles" : "Icons Only", "Icons Only");
         if (session.Side) Entry(view, "Sidebar on the Right", () => { session.RightSide = !session.RightSide; LayoutFrame(); Program.Dirty = true; }, check: session.RightSide);
         Entry(view, "Show Bookmarks Bar", () => { data.BookmarksBar = !data.BookmarksBar; Program.Dirty = true; foreach (var b in Program.Open) b.LayoutFrame(); }, check: data.BookmarksBar);
         Rule(view);
@@ -233,6 +234,7 @@ partial class Browser
         }
         catch (System.Runtime.InteropServices.ExternalException) { }
         Rule(menu);
+        if (session.Side) CommandItem(menu, Compact ? "Show Tab Titles" : "Icons Only", "Icons Only");
         if (session.Side) CommandItem(menu, session.Folded ? "Show Sidebar" : "Hide Sidebar", "Ocultar ou mostrar abas");
         Entry(menu, session.Side ? "Sidebar Settings…" : "Tab Settings…", () => { settingsSection = 4; Settings(); });
         return menu;
@@ -244,26 +246,47 @@ partial class Browser
     {
         if (SystemInformation.HighContrast) return;
         var menu = Popup();
+        static bool Flag(Func<bool> getter, bool fallback)
+        {
+            try { return getter(); }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException) { return fallback; }
+        }
         void Populate(ToolStrip parent, IList<CoreWebView2ContextMenuItem> source)
         {
-            foreach (var command in source)
+            for (int i = 0; i < source.Count; i++)
             {
+                var command = source[i];
+                if (command == null) continue;
                 if (command.Kind == CoreWebView2ContextMenuItemKind.Separator) { Rule(parent); continue; }
-                string label = command.Label.Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&");
+                string label = (command.Label ?? command.Name ?? "").Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&");
                 if (command.Kind == CoreWebView2ContextMenuItemKind.Submenu)
                 {
-                    var child = Branch(parent, label); child.OwnerItem!.Enabled = command.IsEnabled;
-                    Populate(child, command.Children);
+                    // OwnerItem is assigned when the submenu opens, not at construction.
+                    var children = command.Children;
+                    if (children == null || children.Count == 0) continue;
+                    var child = Branch(parent, label, Flag(() => command.IsEnabled, true));
+                    Populate(child, children);
                 }
                 else
                 {
                     int id = command.CommandId;
-                    Entry(parent, label, () => request.SelectedCommandId = id, command.ShortcutKeyDescription ?? "", command.IsEnabled, command.IsChecked);
+                    bool tick = (command.Kind is CoreWebView2ContextMenuItemKind.CheckBox or CoreWebView2ContextMenuItemKind.Radio) && Flag(() => command.IsChecked, false);
+                    Entry(parent, label, () => request.SelectedCommandId = id, command.ShortcutKeyDescription ?? "", Flag(() => command.IsEnabled, true), tick);
                 }
             }
         }
-        Populate(menu, request.MenuItems);
+        try { Populate(menu, request.MenuItems); }
+        catch (Exception ex)
+        {
+            menu.Dispose();
+#if SMOKE
+            File.AppendAllText("trace.log","Menu construction: "+ex+"\n");
+#endif
+            System.Diagnostics.Debug.WriteLine(ex);
+            return; // Leave Handled false so WebView2 can show its built-in menu.
+        }
         if (menu.Items.Count == 0) { menu.Dispose(); return; }
+        Point location = view.PointToScreen(request.Location);
         var hold = request.GetDeferral(); request.Handled = true;
         bool done = false;
         void Finish()
@@ -274,16 +297,31 @@ partial class Browser
         void Cancel(object? sender, EventArgs e) { menu.Close(); Finish(); }
         view.Disposed += Cancel;
 #if SMOKE
-        menu.Opened += (_,_)=>BeginInvoke(()=>{
-            if(!menu.Visible)return;
+        menu.Opened += (_,_)=>{
             using var shot=new Bitmap(menu.Width,menu.Height);
             menu.DrawToBitmap(shot,menu.ClientRectangle);
             shot.Save("menu-page.png",System.Drawing.Imaging.ImageFormat.Png);
-            menu.Close();
-        });
+            BeginInvoke(()=>menu.Close());
+        };
 #endif
         menu.Closed += (_, _) => { if (IsHandleCreated) BeginInvoke(Finish); else Finish(); };
-        try { menu.Show(view, request.Location); }
-        catch { Finish(); throw; }
+        // Allow the WebView2 event to unwind before WinForms takes mouse capture.
+        BeginInvoke(() =>
+        {
+            if (done || view.IsDisposed || !view.Visible) { menu.Dispose(); Finish(); return; }
+            try
+            {
+                menu.Show(location);
+                if (!menu.Visible) Finish();
+            }
+            catch (Exception error)
+            {
+                menu.Dispose(); Finish();
+#if SMOKE
+                File.AppendAllText("trace.log","Menu display: "+error+"\n");
+#endif
+                System.Diagnostics.Debug.WriteLine(error);
+            }
+        });
     }
 }

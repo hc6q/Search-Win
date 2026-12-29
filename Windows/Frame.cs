@@ -24,6 +24,7 @@ sealed class AddressSurface : Panel
 
 sealed class FrameBar : Panel
 {
+    public bool Compact;
     public bool Inset;
     public bool Footer;
     public bool CanBack, CanForward, Loading;
@@ -31,8 +32,16 @@ sealed class FrameBar : Panel
     int hover = -1;
     public FrameBar() { DoubleBuffered = true; ResizeRedraw = true; }
     int U(int n) => (int)Math.Round(n * DeviceDpi / 96d);
-    int At(int x)
+    int At(int x, int y)
     {
+        if (Compact)
+        {
+            if (x < U(10) || x >= Width - U(10)) return -1;
+            if (Footer) return y < U(33) ? 7 : 6;
+            if (y >= U(6) && y < U(75)) return (y - U(6)) / U(23);
+            if (y >= U(110) && y < U(197)) return 3 + (y - U(110)) / U(29);
+            return -1;
+        }
         if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
         if (Inset && Height > U(32)) x -= U(10);
         if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
@@ -42,21 +51,21 @@ sealed class FrameBar : Panel
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        base.OnMouseMove(e); int hot = At(e.X);
+        base.OnMouseMove(e); int hot = At(e.X, e.Y);
         if (hot != hover) { hover = hot; Invalidate(); }
     }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; Invalidate(); }
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button == MouseButtons.Left && At(e.X) < 0) Press?.Invoke(e.Clicks == 2 ? 2 : -1);
+        if (e.Button == MouseButtons.Left && At(e.X, e.Y) < 0) Press?.Invoke(e.Clicks == 2 ? 2 : -1);
     }
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
-        int i = At(e.X);
+        int i = At(e.X, e.Y);
         if (e.Button == MouseButtons.Right) Press?.Invoke(8);
-        else if (i >= 0) Press?.Invoke(i);
+        else if (e.Button == MouseButtons.Left && i >= 0) Press?.Invoke(i);
     }
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -67,7 +76,12 @@ sealed class FrameBar : Panel
         float w = Width * 96f / DeviceDpi;
         var gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 148 : 140);
         using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-        if ((Footer && hover is 6 or 7) || (!Footer && hover is >= 3 and <= 5))
+        if (Compact && hover >= 3)
+        {
+            int y = Footer ? (hover == 7 ? 16 : 49) : 124 + (hover - 3) * 29;
+            Surface.Fill(g, new Rectangle(12, y - 13, 28, 26), 7, Surface.Gray(BackColor.GetBrightness() < .5 ? 45 : 229));
+        }
+        else if ((Footer && hover is 6 or 7) || (!Footer && hover is >= 3 and <= 5))
         {
             bool insetHover = Inset && Height > U(32) && !Footer;
             int center = Footer ? (hover == 6 ? 17 : (int)w - 17) : insetHover ? 103 + (hover - 3) * 30 : (int)w - 72 + (hover - 3) * 29;
@@ -75,6 +89,11 @@ sealed class FrameBar : Panel
         }
         if (Footer)
         {
+            if (Compact)
+            {
+                for (int dot = -1; dot <= 1; dot++) g.FillEllipse(ink.Brush, 24.5f + dot * 5, 14.5f, 3, 3);
+                g.TranslateTransform(9, 33);
+            }
             for (int i = 0; i < 3; i++)
             {
                 int y = 12 + i * 4, x = i == 1 ? 14 : 20;
@@ -83,15 +102,16 @@ sealed class FrameBar : Panel
                 g.FillEllipse(brush, x - 1.5f, y - 1.5f, 3, 3);
                 g.DrawEllipse(ink, x - 1.5f, y - 1.5f, 3, 3);
             }
-            if (hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
+            if (!Compact && hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
-        bool inset = Inset && Height > U(32);
+        bool inset = !Compact && Inset && Height > U(32);
         if (inset) g.TranslateTransform(10, 10);
         Color[] lights = [Color.FromArgb(236, 103, 101), Color.FromArgb(242, 202, 68), Color.FromArgb(101, 196, 102)];
         for (int i = 0; i < 3; i++)
         {
-            int x = 16 + 23 * i;
+            if (Compact) g.TranslateTransform(0, i == 0 ? 1 : 23);
+            int x = Compact ? 26 : 16 + 23 * i;
             using var fill = new SolidBrush(lights[i]);
             using var edge = new Pen(Color.FromArgb(34, 0, 0, 0), .7f);
             g.FillEllipse(fill, x - 7, 9, 14, 14); g.DrawEllipse(edge, x - 6.7f, 9.3f, 13.4f, 13.4f);
@@ -104,10 +124,12 @@ sealed class FrameBar : Panel
             }
         }
         if (inset) g.TranslateTransform(-10, 0);
-        if ((!Inset && hover < 3) || w < (inset ? 180 : 158)) return;
+        if (Compact) g.TranslateTransform(0, 61);
+        else if ((!Inset && hover < 3) || w < (inset ? 180 : 158)) return;
         for (int i = 0; i < 3; i++)
         {
-            float x = inset ? 103 + i * 30 : w - 72 + i * 29;
+            if (Compact && i > 0) g.TranslateTransform(0, 29);
+            float x = Compact ? 26 : inset ? 103 + i * 30 : w - 72 + i * 29;
             ink.Color = Color.FromArgb(i == 0 && !CanBack || i == 1 && !CanForward ? 85 : 255, gray);
             if (i < 2)
             {

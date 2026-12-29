@@ -5,12 +5,27 @@ namespace Search;
 
 public record Link(string Title, string Url, string Group = "")
 {
+    public bool Matches(string term) =>
+        Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        Url.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        Group.Contains(term, StringComparison.CurrentCultureIgnoreCase);
     public override string ToString() => (Group.Length > 0 ? Group + "   /   " : "") + Title + "    " + Url;
 }
 
 public class Page
 {
-    public string Url { get; set; } = "";
+    string url = "", cachedHost = "";
+    bool hostReady;
+    string? cachedLabel, cachedInitial;
+    public string Url
+    {
+        get => url;
+        set
+        {
+            if (url == value) return;
+            url = value; hostReady = false; cachedInitial = null;
+        }
+    }
     public string Title { get; set; } = "";
     public string Alias { get; set; } = "";
     public string Home { get; set; } = "";
@@ -26,7 +41,27 @@ public class Page
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Host => Address.Host(Url);
+    public string Host
+    {
+        get
+        {
+            if (!hostReady) { cachedHost = Address.Host(Url); hostReady = true; }
+            return cachedHost;
+        }
+    }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Initial
+    {
+        get
+        {
+            if (cachedInitial != null && cachedLabel == Label) return cachedInitial;
+            cachedLabel = Label;
+            string domain = Host;
+            if (domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) domain = domain[4..];
+            string name = domain.Length > 0 ? domain : cachedLabel.TrimStart();
+            return cachedInitial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
+        }
+    }
     public Page Copy() => (Page)MemberwiseClone();
 }
 
@@ -52,6 +87,7 @@ public class Session
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
     public bool RightSide { get; set; }
+    public bool SideIcons { get; set; }
     public int SideWidth { get; set; } = 232;
     [System.Text.Json.Serialization.JsonIgnore]
     public List<Page> Visible
@@ -92,6 +128,7 @@ public class Site
 public class Library
 {
     public Dictionary<string, string> Routes { get; set; } = [];
+    public Dictionary<string, string> LastDownloadFolders { get; set; } = [];
     public string DownloadFolder { get; set; } = "";
     public List<Link> History { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
@@ -114,6 +151,10 @@ public class State
     public bool Shield { get; set; } = true;
     public bool Cards { get; set; } = true;
     public string MailClient { get; set; } = Webmail.Clients[0];
+    public bool PreviewMarkdown { get; set; } = true;
+    public bool KeepScreenshots { get; set; }
+    public bool ConfirmQuit { get; set; }
+    public bool RememberDownloadFolder { get; set; }
     public bool AskDownload { get; set; }
     public bool BookmarksBar { get; set; }
     public bool GlobalKey { get; set; }
@@ -125,9 +166,16 @@ public class State
     public Dictionary<string, string> Shortcuts { get; set; } = [];
     public static State Load(string path) => File.Exists(path)
         ? JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? new() : new();
-    public void Save(string path)
+    public void Save(string path) => Write(path, JsonSerializer.SerializeToUtf8Bytes(this));
+    public Task SaveAsync(string path)
     {
-        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(this));
+        // The live session is UI-owned. Pass immutable bytes to the disk worker.
+        byte[] snapshot = JsonSerializer.SerializeToUtf8Bytes(this);
+        return Task.Run(() => Write(path, snapshot));
+    }
+    static void Write(string path, byte[] snapshot)
+    {
+        File.WriteAllBytes(path + ".tmp", snapshot);
         File.Move(path + ".tmp", path, true);
     }
 }

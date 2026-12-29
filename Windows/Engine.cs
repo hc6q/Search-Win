@@ -148,11 +148,17 @@ partial class Browser
                         using var icon = Image.FromStream(png);
                         l.Favicon = new Bitmap(icon, 32, 32);
                     }
-                    tabs.Invalidate();
+                    tabs.RedrawPage(p);
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException) { }
             };
-            c.DocumentTitleChanged += (_, _) => { p.Title = c.DocumentTitle; Changed(); };
+            c.DocumentTitleChanged += (_, _) =>
+            {
+                p.Title = c.DocumentTitle;
+                Program.Dirty = true;
+                if (current == p) Text = p.Label + " — Search" + (p.Private ? " · Privada" : "");
+                tabs.RedrawPage(p);
+            };
             c.NavigationCompleted += (_, e) =>
             {
 #if SMOKE
@@ -177,6 +183,9 @@ partial class Browser
             };
             c.ContextMenuRequested += (_, e) =>
             {
+#if SMOKE
+                File.AppendAllText("trace.log","Context request "+e.MenuItems.Count+"\n");
+#endif
                 var target = e.ContextMenuTarget;
                 if (!target.HasLinkUri || !Address.Web(target.LinkUri)) { PageMenu(view, e); return; }
                 var url = target.LinkUri;
@@ -212,9 +221,14 @@ partial class Browser
             {
                 if (data.AskDownload)
                 {
-                    using var pick = new SaveFileDialog { FileName = Path.GetFileName(e.ResultFilePath), InitialDirectory = Path.GetDirectoryName(e.ResultFilePath) };
+                    var folders = data.Profiles[p.Profile].LastDownloadFolders;
+                    var directory = Path.GetDirectoryName(e.ResultFilePath);
+                    bool remember = data.RememberDownloadFolder && !p.Private;
+                    if (remember && folders.TryGetValue(p.Space, out var previous) && Directory.Exists(previous)) directory = previous;
+                    using var pick = new SaveFileDialog { FileName = Path.GetFileName(e.ResultFilePath), InitialDirectory = directory, RestoreDirectory = true, AddToRecent = !p.Private };
                     if (pick.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
                     e.ResultFilePath = pick.FileName;
+                    if (remember && Path.GetDirectoryName(pick.FileName) is string destination) { folders[p.Space] = destination; Program.Dirty = true; }
                 }
                 l.Downloads++;
                 bool running = true;
