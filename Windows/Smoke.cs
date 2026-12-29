@@ -93,7 +93,8 @@ partial class Browser
         CaptureFrame("blank");
         if(extensionController!=null)throw new Exception("Eager extension controller");
         var emptyProfile=await ExtensionProfile(session.Profile);
-        if((await emptyProfile.GetBrowserExtensionsAsync()).Count!=0)throw new Exception("Fresh extension profile");
+        if(!SameProfile(emptyProfile.ProfileName)||emptyProfile.IsInPrivateModeEnabled)throw new Exception("Incorrect extension profile");
+        var initialIds=(await emptyProfile.GetBrowserExtensionsAsync()).Select(x=>x.Id).ToHashSet();
         if(address.Top!=Px(335))throw new Exception("Address height "+address.Top);
         using(var homeImage=new Bitmap("blank.png")){
             var left=homeImage.GetPixel(address.Left-1,address.Top);
@@ -270,7 +271,7 @@ partial class Browser
         var fixture=CrxFixture.Make();
         var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions",web.Profile.ProfileName));
         var extension=await web.Profile.AddBrowserExtensionAsync(package.DirectoryPath);
-        if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
+        if(initialIds.Contains(fixture.Id)||extension.Id!=fixture.Id || !extension.IsEnabled || !(await emptyProfile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Store extension identity");
         var pages=PagesFor(web.Profile,extension.Id);
         if(pages.Popup==null||pages.Options==null)throw new Exception("Missing manifest pages");
         library.ExtensionPins[extension.Id]=extension.Name;
