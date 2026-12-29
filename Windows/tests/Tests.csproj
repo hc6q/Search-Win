@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Model.cs" />
+    <Compile Include="../BrowserImport.cs" />
     <Compile Include="../Feed.cs" />
     <Compile Include="../Webmail.cs" />
     <Compile Include="../Transfer.cs" />

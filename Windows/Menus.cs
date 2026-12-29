@@ -256,6 +256,7 @@ partial class Browser
         var file = Branch(menu, "File");
         CommandItem(file, "Open File…", "Abrir arquivo");
         var bring = Branch(file, "Bring Things Over…");
+        Entry(bring, "From another browser…", ImportBrowser, enabled: !current.Private);
         Entry(bring, "Bookmarks…", ImportLinks);
         Entry(bring, "Spaces…", () => TransferFile(true, false));
         Entry(bring, "Settings…", () => TransferFile(false, false));

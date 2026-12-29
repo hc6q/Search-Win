@@ -158,4 +158,5 @@ var shortcuts=new Library();
 shortcuts.SearchKeys["wiki"]="https://example.org/search?q=%s";
 Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=cats%20%26%20dogs","Encoded site shortcut");
 Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
+ImportTests.Run(Check);
 Console.WriteLine($"{count} assertions passed");

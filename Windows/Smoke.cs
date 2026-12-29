@@ -120,6 +120,8 @@ partial class Browser
             Single("settings",Settings);
             if(dark){
                 var options=own!.Controls.OfType<BufferedPanel>().SelectMany(c=>c.Controls.OfType<SettingButton>()).ToList();
+                ImportBrowser();
+                if(!File.Exists("panel-import.png"))throw new Exception("Import preview missing");
                 options.First(b=>b.AccessibleName=="Appearance").PerformClick();
                 var search=ownSearch!;
                 search.Text="toolbar";

@@ -130,7 +130,7 @@ partial class Browser
                     {
                         "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default"),
                         "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient),
-                        "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…"),
+                        "Import from another browser" => ("Import from another browser", "Bookmarks, history, tabs, settings and extensions", "Import…"),
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         _ => (item.Title, "", "")
                     };

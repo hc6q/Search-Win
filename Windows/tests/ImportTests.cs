@@ -1,0 +1,62 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Search;
+
+static class ImportTests
+{
+    [DllImport("winsqlite3")] static extern int sqlite3_open([MarshalAs(UnmanagedType.LPUTF8Str)]string file,out IntPtr db);
+    [DllImport("winsqlite3")] static extern int sqlite3_exec(IntPtr db,string sql,IntPtr callback,IntPtr arg,IntPtr error);
+    [DllImport("winsqlite3")] static extern int sqlite3_close(IntPtr db);
+    static void Database(string path,string sql)
+    {
+        if(sqlite3_open(path,out var db)!=0)throw new IOException();
+        try{if(sqlite3_exec(db,sql,0,0,0)!=0)throw new IOException();}
+        finally{sqlite3_close(db);}
+    }
+    public static void Run(Action<bool,string> check)
+    {
+        if(OperatingSystem.IsLinux())NativeLibrary.SetDllImportResolver(typeof(ImportTests).Assembly,(name,_,_)=>name=="winsqlite3"?NativeLibrary.Load("libsqlite3.so.0"):0);
+        var root=Directory.CreateTempSubdirectory("Search import #").FullName;
+        try{
+            var chrome=Directory.CreateDirectory(Path.Combine(root,"Google/Chrome/User Data/Profile 2")).FullName;
+            var firefox=Directory.CreateDirectory(Path.Combine(root,"Mozilla/Firefox/Profiles/example.default")).FullName;
+            File.WriteAllText(Path.Combine(chrome,"Bookmarks"),"""
+                {"roots":{"bookmark_bar":{"name":"Toolbar","children":[{"name":"Work","children":[{"name":"One","url":"https://example.org/a"},{"url":"file:///skip"},{"url":"javascript:alert(1)"}]},{"name":"Empty","children":[]}]}}}
+                """);
+            File.WriteAllText(Path.Combine(chrome,"Preferences"),"""
+                {"bookmark_bar":{"show_on_all_tabs":true},"download":{"prompt_for_download":true},"session":{"startup_urls":["https://example.org/start","file:///skip"]},"extensions":{"pinned_extensions":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},"default_search_provider_data":{"template_url_data":{"url":"https://www.bing.com/search?q={searchTerms}"}}}
+                """);
+            var version=Directory.CreateDirectory(Path.Combine(chrome,"Extensions",new string('a',32),"1.0")).FullName;
+            File.WriteAllText(Path.Combine(version,"manifest.json"),"""{"name":"Example","update_url":"https://clients2.google.com/service/update2/crx"}""");
+            Database(Path.Combine(chrome,"History"),"CREATE TABLE urls(title,url,last_visit_time,hidden); INSERT INTO urls VALUES('Seen','https://example.org/visit',13360000000000000,0),('Hidden','https://example.org/hidden',13360000000000000,1);");
+            Database(Path.Combine(firefox,"places.sqlite"),"CREATE TABLE moz_places(id,title,url,last_visit_date,hidden); INSERT INTO moz_places VALUES(10,'Firefox','https://mozilla.org/',1700000000000000,0); CREATE TABLE moz_bookmarks(id,parent,type,title,fk,position); INSERT INTO moz_bookmarks VALUES(1,0,2,'Work',NULL,0),(2,1,1,'Mozilla',10,1);");
+            string[] Fingerprints()=>Directory.GetFiles(root,"*",SearchOption.AllDirectories).Order().Select(f=>f+Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)))+File.GetLastWriteTimeUtc(f).Ticks).ToArray();
+            var before=Fingerprints();
+            var profiles=BrowserProfile.Detect(root,root);
+            check(profiles.Count==2,"Browser discovery");
+            var src=profiles.Single(x=>!x.Firefox);
+            var result=BrowserImport.Read(src);
+            check(result.Warnings.Count==0,"Read safe SQLite snapshot");
+            check(result.History.Single().Title=="Seen","Chrome history");
+            check(result.Bookmarks.Single().Group=="Toolbar / Work"&&result.Folders.Contains("Toolbar / Empty"),"Nested and empty bookmark folders");
+            check(result.Extensions.Single().Value=="Example"&&result.Pinned.Contains(result.Extensions.Single().Key),"Store extension and pin");
+            check(result.Startup.Single().Url.EndsWith("start"),"Only web startup pages");
+            var ff=BrowserImport.Read(profiles.Single(x=>x.Firefox));
+            check(ff.Bookmarks.Single().Group=="Work"&&ff.History.Single().Title=="Firefox","Firefox places");
+            var state=new State();
+            var session=new Session();
+            var library=state.Profiles["Default"];
+            library.Bookmarks.Add(new("Keep","https://kept.example/"));
+            result.Merge(state,session,false,false,false,[]);
+            check(library.Bookmarks.Count==1&&library.History.Count==0&&!state.AskDownload,"Opt out");
+            for(int i=0;i<2;i++)result.Merge(state,session,true,true,true,result.Startup);
+            check(library.Bookmarks.Count==2&&library.Bookmarks[0].Title=="Keep"&&library.History.Count==1&&session.Visible.Count==1,"Merge twice without duplicates");
+            check(state.Engine==Address.Engines[2]&&state.AskDownload&&state.BookmarksBar,"Mapped preferences");
+            check(before.SequenceEqual(Fingerprints()),"Source files remain identical");
+            File.WriteAllText(Path.Combine(chrome,"History-wal"),"in use");
+            File.WriteAllText(Path.Combine(chrome,"Preferences"),"{invalid");
+            var partial=BrowserImport.Read(src);
+            check(partial.Warnings.Count==2&&partial.History.Count==0&&partial.Bookmarks.Count==1,"Skip dirty history and broken settings");
+        }finally{Directory.Delete(root,true);}
+    }
+}

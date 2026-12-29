@@ -17,7 +17,7 @@ static class Symbols
         "Save to" => "folder",
         "Email links open in" => "mail",
         "Set Search as default browser" => "link",
-        "Bring things over" => "import",
+        "Import from another browser" => "import",
         "Appearance · Sistema" or "Appearance · Claro" or "Appearance · Escuro" => "half",
         _ => Sections[section]
     };
