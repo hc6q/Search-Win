@@ -350,10 +350,19 @@ partial class Browser
         var root=Popup();
         var sub=Branch(root,"Settings");
         Entry(sub,"Appearance");Entry(sub,"Privacy");Entry(sub,"Extensions");
+        await Task.Delay(160);
         root.Show(this,new Point(Px(60),Px(55)));
+        await Task.Delay(160);
         ((ToolStripMenuItem)root.Items[0]).ShowDropDown();
         sub.Items[1].Select();root.Update();sub.Update();
+        await Task.Delay(420);
         CheckClip(root);CheckClip(sub);
+        foreach(var drop in new ToolStripDropDown[]{root,sub}){
+            if(!drop.Visible || WindowFromPoint(drop.PointToScreen(new Point(drop.Width/2,drop.Height/2)))!=drop.Handle)
+                throw new Exception("Missing menu window");
+            if(WindowFromPoint(drop.PointToScreen(new Point(0,0)))==drop.Handle)
+                throw new Exception("Popup corner intercepted mouse");
+        }
         var area=Rectangle.Inflate(Rectangle.Union(root.Bounds,sub.Bounds),Px(5),Px(5));
         using(var capture=new Bitmap(area.Width,area.Height)){
             using(var g=Graphics.FromImage(capture))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
