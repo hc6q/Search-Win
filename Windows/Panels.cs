@@ -283,12 +283,6 @@ partial class Browser
             if (Ask("Um domínio por linha · reabra o navegador para aplicar", string.Join(Environment.NewLine, data.Blocked), true) is string s)
                 data.Blocked = s.ToLowerInvariant().Split('\n').Select(x => x.Trim()).Where(x => Uri.CheckHostName(x) == UriHostNameType.Dns && x.Contains('.')).Distinct().ToList();
         });
-        Toggle(2, "Liquid Glass", data.LiquidGlass, () => data.LiquidGlass = !data.LiquidGlass);
-        if (data.LiquidGlass)
-        {
-            Item(2, "Transparency · " + data.GlassTransparency + "%", () => Pick("Glass transparency", new[] { 0, 15, 30, 45, 60, 75, 85 }, x => x + "%", x => data.GlassTransparency = x));
-            Toggle(2, "Pages on the glass", data.PagesOnGlass, () => data.PagesOnGlass = !data.PagesOnGlass);
-        }
         Toggle(2, "Show Toolbar", data.Toolbar, () => data.Toolbar = !data.Toolbar);
         Toggle(2, "Show pages as cards", data.Cards, () => data.Cards = !data.Cards);
         Toggle(2, "Bookmarks bar", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });

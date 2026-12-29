@@ -6,7 +6,7 @@ namespace Search;
 
 // Keep the platform's menu tracking, keyboard navigation and accessibility tree.
 // Each popup draws the same inset selection, checks and separators as the parent.
-sealed class MenuSurface(bool dark, bool frost = false, Color? accent = null) : ToolStripRenderer
+sealed class MenuSurface(bool dark) : ToolStripRenderer
 {
     readonly Color ground = Surface.Gray(dark ? 43 : 248);
     readonly Color outline = Surface.Gray(dark ? 80 : 204);
@@ -18,10 +18,7 @@ sealed class MenuSurface(bool dark, bool frost = false, Color? accent = null) : 
     Color Ink(ToolStripItem? item) => Lit(item) ? Color.White : item?.Enabled == false ? Surface.Gray(dark ? 119 : 169) : text;
     protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
     {
-        var r = e.ToolStrip.ClientRectangle;
-        if (!frost || r.Width < 2 || r.Height < 2) { e.Graphics.Clear(e.ToolStrip is MenuStrip ? e.ToolStrip.BackColor : ground); return; }
-        using var shade = new LinearGradientBrush(r, Glass.Mix(ground, accent ?? Color.LightSteelBlue, .14), ground, 72f);
-        e.Graphics.FillRectangle(shade, r);
+        e.Graphics.Clear(e.ToolStrip is MenuStrip ? e.ToolStrip.BackColor : ground);
     }
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
     {
@@ -39,7 +36,7 @@ sealed class MenuSurface(bool dark, bool frost = false, Color? accent = null) : 
         var r = new Rectangle(Point.Empty, e.Item.Size);
         if (e.ToolStrip is ToolStripDropDown drop) r.Width = Math.Min(r.Width, drop.ClientSize.Width - e.Item.Bounds.Left);
         r.Inflate(-U(e.ToolStrip, 4), 0);
-        if (frost) Glass.Lens(g, r, U(e.ToolStrip, 7), focus, true); else if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), focus);
+        if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), focus);
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
@@ -78,7 +75,7 @@ partial class Browser
         menu.DropShadowEnabled = true;
         menu.ShowItemToolTips = false;
         if (SystemInformation.HighContrast) return;
-        menu.Renderer = new MenuSurface(paper.GetBrightness() < .5, Frost, tabs.Field?[0]);
+        menu.Renderer = new MenuSurface(paper.GetBrightness() < .5);
         menu.Padding = new Padding(0, Px(5), 0, Px(5));
         menu.HandleCreated += (_, _) => Corners.Window(menu);
         Corners.Window(menu);
@@ -183,7 +180,6 @@ partial class Browser
             Entry(view, "Darken This Site", () => { rule.Darken = !rule.Darken; UpdateRules(); }, check: rule.Darken);
         }
         Entry(view, "Show Toolbar", () => ChangeLook(() => data.Toolbar = !data.Toolbar), check: data.Toolbar);
-        Entry(view, "Liquid Glass", () => ChangeLook(() => data.LiquidGlass = !data.LiquidGlass), check: Frost, enabled: !SystemInformation.HighContrast);
         Entry(view, "Toggle Dark Mode", () => ChangeLook(() => data.Theme = paper.GetBrightness() < .5 ? "Claro" : "Escuro"));
         Rule(view);
         CommandItem(view, session.Folded ? "Show Sidebar" : "Hide Sidebar", "Ocultar ou mostrar abas");
@@ -419,5 +415,14 @@ partial class Browser
                 System.Diagnostics.Debug.WriteLine(error);
             }
         });
+    }
+}
+
+partial class Browser
+{
+    void ChangeLook(Action change)
+    {
+        change(); Program.Dirty = true;
+        foreach (var window in Program.Open.ToArray()) { window.Theme(); window.LayoutFrame(); }
     }
 }

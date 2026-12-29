@@ -13,11 +13,9 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
 
-## Aparência na Alpha 10
+## Aparência na Alpha 11
 
-Em **Settings → Appearance**, ative **Liquid Glass**. Mova o ponteiro sobre as configurações para ver a refração do fundo interno. O efeito acompanha o papel de parede do Search e respeita as preferências de animação e alto contraste do sistema. **Transparency** ajusta a transparência do material ou a intensidade do fundo interno.
-
-O desfoque atrás da janela usa o Acrylic do Windows 11 22H2 ou posterior e depende dos efeitos de transparência do sistema. O Search usa uma textura interna quando não há suporte. **Pages on the glass** permite mostrar o fundo sob áreas transparentes de sites. Páginas que pintam seu próprio fundo continuam opacas.
+Em **Settings → Appearance**, escolha o tema claro, escuro ou do sistema. A Alpha 11 removeu o Liquid Glass e a amostragem contínua de páginas. Os perfis antigos recebem a interface opaca automaticamente. O papel de parede da nova aba continua disponível.
 
 Arraste a aba pelo título ou ícone para ver a posição de encaixe na barra lateral, compacta ou horizontal. A interface inclui a Inter sob licença OFL na pasta Fonts. Os desenhos vetoriais da barra e dos ajustes seguem os símbolos indicados no código Swift. O pacote não distribui SF Symbols da Apple.
 
@@ -110,11 +108,9 @@ O teste de interface em `.github/workflows/windows.yml` compila uma variante Deb
 
 As medições da lista usam 1.000 abas vazias e uma página local. O teste de troca de abas carregadas alterna 40 vezes entre documentos locais e mede a seleção e a pintura da barra. A apresentação do conteúdo pelo compositor não entra no tempo. O teste de leitura JSON mede apenas o modelo em memória após a leitura do arquivo. Para uma comparação com o original ainda são necessários testes pareados de inicialização fria e quente, navegação nas mesmas páginas, memória com conteúdo real, reprodução de mídia, consumo em repouso e troca de abas carregadas. A equivalência de desempenho não foi demonstrada.
 
-### Vidro e barra de ferramentas
+### Barra de ferramentas
 
-Em **Menu → View → Liquid Glass** você pode desativar o efeito. A implementação independente em GDI+ usa como referência o [material do Lumen](https://github.com/SlayThat/Lumen_Browser/blob/6b8f6c9/src/ui/glass.js). Na Alpha 9, o WebView2 fornece quadros reduzidos quando o conteúdo da aba web ativa muda, mesmo sem rolagem. O Search extrai 32 × 32 cores em memória. Não grava os quadros, não captura a área de trabalho e exclui abas privadas. O fluxo ao vivo pausa em segundo plano. Há limitação de frequência e o vidro não acompanha todos os quadros de um vídeo. Se o motor não aceitar a captura contínua, o aplicativo tenta atualizar a amostra periodicamente. O alto contraste desativa o efeito.
-
-O contorno das abas usa preenchimento com suavização e os cantos do conteúdo usam pequenas camadas transparentes com 64 amostras por pixel. No Windows 11 o compositor controla as curvas externas. No Windows 10 ou sem suporte a essas camadas, algumas bordas podem ficar quadradas. Para conferir o movimento, ative as animações em Acessibilidade no Windows e abra uma página de cores variáveis numa aba comum.
+O contorno das abas usa preenchimento com suavização e os cantos do conteúdo usam pequenas camadas transparentes com 64 amostras por pixel. No Windows 11 o compositor controla as curvas externas. No Windows 10 ou sem suporte a essas camadas, algumas bordas podem ficar quadradas.
 
 **Menu → View → Show Toolbar** exibe a barra sobre a página, inclusive com as abas recolhidas. Clique no domínio para editar o endereço. Em janelas estreitas, use o menu para acessar os comandos que não couberem.
 

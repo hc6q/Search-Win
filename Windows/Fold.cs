@@ -4,7 +4,7 @@ namespace Search;
 partial class Browser
 {
     // Slide one native container over the page. Never resize the web content per frame.
-    readonly MaterialPanel chrome = new();
+    readonly BufferedPanel chrome = new();
     readonly System.Windows.Forms.Timer edgeTimer = new();
     double shownFraction, startFraction;
     long movingSince, atEdge, away;

@@ -48,18 +48,12 @@ sealed partial class TabStrip : Panel
         var cell = Cell(index);
         return new Rectangle(cell.Left, cell.Top, U(14), U(14));
     }
-    float lightX, lightTarget, heat;
-    long lastMotion;
     void HoverAt(int index)
     {
         var next = pages.ElementAtOrDefault(index);
         if (index == hoverIndex && hover == next && plusHover == (index == pages.Count)) return;
         dwell.Stop(); closeVisible = false;
-        if (GlassEnabled && Motion && index >= 0)
-        {
-            lightTarget = lightX = PointToClient(Cursor.Position).X; heat = 0; lastMotion = System.Diagnostics.Stopwatch.GetTimestamp(); pulse.Start();
-        }
-        else heat = 0;
+
         DirtyCell(hoverIndex); hoverIndex = index; DirtyCell(index);
         hover = next; plusHover = index == pages.Count;
         if (icons && hover != null && !hover.Pinned && hover == selected) dwell.Start();
@@ -82,44 +76,10 @@ sealed partial class TabStrip : Panel
     public Func<Page, Image?>? IconFor;
     int U(int value) => (int)Math.Round(value * DeviceDpi / 96d);
     bool Dark => BackColor.GetBrightness() < .5;
-    PointF glint;
-    float glintAlpha;
-    void TrackLight()
-    {
-        var target = PointToClient(Cursor.Position);
-        bool inside = ClientRectangle.Contains(target);
-        if (!inside && glintAlpha <= 0) return;
-        int radius = U(108);
-        void DirtyGlow() => Invalidate(new Rectangle((int)glint.X - radius - 2, (int)glint.Y - radius - 2, 2 * radius + 4, 2 * radius + 4));
-        if (inside && glintAlpha >= .99f && Math.Abs(target.X - glint.X) < .5 && Math.Abs(target.Y - glint.Y) < .5) return;
-        DirtyGlow();
-        if (inside)
-        {
-            if (glintAlpha == 0) glint = target;
-            glint.X += (target.X - glint.X) * .38f; glint.Y += (target.Y - glint.Y) * .38f;
-        }
-        glintAlpha += ((inside ? 1 : 0) - glintAlpha) * .32f;
-        if (glintAlpha < .01f) glintAlpha = 0;
-        DirtyGlow();
-    }
-    void DrawLight(Graphics g)
-    {
-        if (glintAlpha <= 0 || !Motion) return;
-        int radius = U(108);
-        using var path = new GraphicsPath();
-        path.AddEllipse(glint.X - radius, glint.Y - radius, 2 * radius, 2 * radius);
-        using var light = new PathGradientBrush(path) { CenterColor = Color.FromArgb((int)(glintAlpha * (Dark ? 33 : 103)), Color.White), SurroundColors = [Color.Transparent] };
-        g.FillPath(light, path);
-    }
     public TabStrip()
     {
         glide.Tick += (_, _) => StepDrag();
-        sheen.Tick += (_, _) =>
-        {
-            if (!GlassEnabled || !Motion || !Visible || FindForm() is not { } window || (Form.ActiveForm != window && !window.ContainsFocus) || selected == null) return;
-            TrackLight(); DirtyCell(pages.IndexOf(selected));
-        };
-        VisibleChanged += (_, _) => sheen.Enabled = Visible;
+
         pulse.Tick += (_, _) => Animate();
         AutoScroll = false; DoubleBuffered = true; ResizeRedraw = true;
         MouseLeave += (_, _) => HoverAt(-1);
@@ -131,7 +91,6 @@ sealed partial class TabStrip : Panel
         };
         Scroll += (_, _) => Invalidate();
     }
-    readonly System.Windows.Forms.Timer sheen = new() { Interval = 33 };
     int Offset => offset;
     readonly System.Windows.Forms.Timer pulse = new() { Interval = 12 };
     Rectangle origin, destination, highlight;
@@ -174,20 +133,7 @@ sealed partial class TabStrip : Panel
             dirty.Inflate(2, 2);
             Invalidate(dirty);
         }
-        bool shimmer = GlassEnabled && hoverIndex >= 0 && Motion && (heat < .997f || Math.Abs(lightX - lightTarget) > .4f);
-        if (shimmer)
-        {
-            double dt = System.Diagnostics.Stopwatch.GetElapsedTime(lastMotion, now).TotalSeconds; lastMotion = now;
-            float step = (float)(1 - Math.Exp(-dt * 21));
-            heat += (1 - heat) * step; lightX += (lightTarget - lightX) * step;
-            DirtyCell(hoverIndex);
-        }
-        if (priorField != null)
-        {
-            if (Environment.TickCount64 - fadeStart >= 85) { priorField.Dispose(); priorField = null; }
-            Invalidate();
-        }
-        if (wheelStart == 0 && highlight.IsEmpty && !shimmer && priorField == null) pulse.Stop();
+        if (wheelStart == 0 && highlight.IsEmpty) pulse.Stop();
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
@@ -203,11 +149,7 @@ sealed partial class TabStrip : Panel
         else
         {
             offset = goal; HoverAt(IndexAt(e.Location));
-            if (GlassEnabled && hoverIndex >= 0 && Motion && lightTarget != e.X)
-            {
-                lightTarget = e.X;
-                if (!pulse.Enabled) { lastMotion = System.Diagnostics.Stopwatch.GetTimestamp(); pulse.Start(); }
-            }
+
         }
         Invalidate();
         base.OnMouseWheel(e);
@@ -297,16 +239,11 @@ sealed partial class TabStrip : Panel
         if (extent <= 0) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        if (GlassEnabled) { Backdrop(g); DrawLight(g); }
-        void Tile(Rectangle r, Color tone, float h = 0)
-        {
-            if (GlassEnabled) Refract(g, r, tone, h);
-            else Surface.Fill(g, r, U(9), tone);
-        }
+        void Tile(Rectangle r, Color tone) => Surface.Fill(g, r, U(9), tone);
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
-        var muted = Surface.Gray(GlassEnabled ? (Dark ? 194 : 83) : Dark ? 148 : 140);
-        var faint = Surface.Gray(GlassEnabled ? (Dark ? 155 : 105) : Dark ? 82 : 212);
+        var muted = Surface.Gray(Dark ? 148 : 140);
+        var faint = Surface.Gray(Dark ? 102 : 187);
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;
@@ -336,8 +273,7 @@ sealed partial class TabStrip : Panel
             if ((pin && !active || active && highlight.IsEmpty || hot && !active) && !cell.IntersectsWith(highlight))
             {
                 var lens = cell;
-                if (hot && GlassEnabled && Motion && !active && !pin) lens.Inflate(-(int)(U(4) * (1 - heat)), -(int)(U(3) * (1 - heat)));
-                Tile(lens, active || pin && hot ? wash : hoverFill, hot ? heat : 0);
+                Tile(lens, active || pin && hot ? wash : hoverFill);
             }
             int mid = cell.Y + cell.Height / 2;
             int cx = icons || pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);
@@ -378,7 +314,7 @@ sealed partial class TabStrip : Panel
             {
                 if (!pin && !icons) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
                 string initial = p.Initial;
-                TextRenderer.DrawText(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin && !GlassEnabled ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (icons)
             {
@@ -446,11 +382,7 @@ sealed partial class TabStrip : Panel
         base.OnMouseMove(e);
         if (e.Button == MouseButtons.Left && MoveDrag(e.Location)) return;
         HoverAt(IndexAt(e.Location));
-        if (GlassEnabled && hoverIndex >= 0 && Motion && lightTarget != e.X)
-        {
-            lightTarget = e.X;
-            if (!pulse.Enabled) { lastMotion = System.Diagnostics.Stopwatch.GetTimestamp(); pulse.Start(); }
-        }
+
     }
     protected override void OnMouseUp(MouseEventArgs e)
     {
@@ -473,7 +405,7 @@ sealed partial class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { glide.Dispose(); sheen.Dispose(); priorField?.Dispose(); cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
+        if (disposing) { glide.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }

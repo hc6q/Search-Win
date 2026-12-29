@@ -8,16 +8,16 @@ static class Symbols
     public static readonly string[] Sections = ["sparkle", "gearshape", "paintbrush", "photo.artframe", "square.on.square", "globe", "square.stack", "key", "hand.raised", "puzzlepiece.extension", "keyboard", "info.circle"];
     public static string Row(string title, int section) => title switch
     {
-        "Liquid Glass" => "glass",
         "Show Toolbar" => "link",
-        "Pages on the glass" => "square.on.square",
-        _ when title.StartsWith("Transparency") => "drop",
         "Show pages as cards" => "inset",
         "Bookmarks bar" => "bookmark",
         "Icons only" => "grid",
         "Sidebar on the right" => "toolbar",
         "Manage extensions" => "puzzlepiece.extension",
-        "Save to" => "download",
+        "Save to" => "folder",
+        "Email links open in" => "mail",
+        "Set Search as default browser" => "link",
+        "Bring things over" => "import",
         "Appearance · Sistema" or "Appearance · Claro" or "Appearance · Escuro" => "half",
         _ => Sections[section]
     };
@@ -37,8 +37,10 @@ static class Symbols
         void Dot(float x, float y, float r = 1) => g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
         switch (icon)
         {
+            case "mail": Rect(2, 5, 20, 14); Line(3, 6, 12, 13, 21, 6); Line(3, 18, 9, 11); Line(21, 18, 15, 11); break;
+            case "folder": Line(2, 9, 22, 9); Line(2, 18, 2, 5, 9, 5, 11, 7, 21, 7, 22, 8, 22, 18, 21, 19, 3, 19, 2, 18); break;
+            case "import": Line(12, 2, 12, 14); Line(8, 10, 12, 14, 16, 10); Line(6, 8, 4, 8, 2, 14, 2, 20, 22, 20, 22, 14, 20, 8, 18, 8); Line(2, 14, 7, 14, 9, 17, 15, 17, 17, 14, 22, 14); break;
             case "inset": Rect(2, 4, 20, 16); using (var card = Surface.Round(new(5, 7, 14, 10), 1.5f)) g.FillPath(fill, card); break;
-            case "drop": g.DrawBezier(pen, 12, 2, 10, 6, 5, 10, 5, 15); g.DrawArc(pen, 5, 8, 14, 14, 0, 180); g.DrawBezier(pen, 19, 15, 19, 10, 14, 6, 12, 2); break;
             case "link": g.RotateTransform(0); Line(8, 16, 16, 8); g.DrawBezier(pen, 10, 8, 18, -4, 28, 6, 16, 14); g.DrawBezier(pen, 8, 10, -4, 18, 6, 28, 14, 16); break;
             case "sparkle":
                 for (int i = 0; i < 4; i++) { g.DrawBezier(pen, 12, 2, 13.7f, 10, 14, 10.5f, 22, 12); g.TranslateTransform(24, 0); g.RotateTransform(90); }
@@ -53,8 +55,7 @@ static class Symbols
                 g.DrawBezier(pen, 8, 13, 2, 13, 6, 19, 2, 21); g.DrawBezier(pen, 2, 21, 9, 22, 12, 20, 11, 16); break;
             case "photo.artframe": Rect(2, 4, 20, 16); Circle(8, 9, 1.7f); Line(3, 17, 8, 13, 11, 16, 16, 10, 22, 16); break;
             case "square.on.square":
-            case "glass":
-                Rect(8, 3, 13, 13); Line(5, 8, 3, 8, 3, 21, 16, 21, 16, 19); if (icon == "glass") { Line(8, 8, 16, 8, 16, 16); Dot(11, 11); }
+                Rect(8, 3, 13, 13); Line(5, 8, 3, 8, 3, 21, 16, 21, 16, 19);
                 break;
             case "globe": Circle(12, 12, 10); g.DrawEllipse(pen, 7, 2, 10, 20); Line(2, 12, 22, 12); break;
             case "square.stack": Rect(3, 9, 18, 12); Line(5, 6, 19, 6); Line(8, 3, 16, 3); break;

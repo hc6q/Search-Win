@@ -4,14 +4,12 @@ namespace Search;
 
 sealed class AddressSurface : Panel
 {
-    public Color? Light;
     public AddressSurface() { DoubleBuffered = true; ResizeRedraw = true; }
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         if (Width < 2 || Height < 2) return;
         var g = e.Graphics;
-        if (FindForm() is not Browser owner || !owner.PaintMaterial(this, g, Parent is MaterialPanel { Rail: true }))
-            g.Clear(Parent is Browser b ? b.PageGround : Parent?.BackColor ?? BackColor);
+        g.Clear(Parent is Browser b ? b.PageGround : Parent?.BackColor ?? BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         Surface.Fill(g, ClientRectangle, 14 * DeviceDpi / 96f, BackColor);
     }
@@ -20,21 +18,12 @@ sealed class AddressSurface : Panel
         base.OnPaint(e);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), 14 * DeviceDpi / 96f);
-        if (Light is Color light && Height > 4 && Width > 4)
-        {
-            bool dark = BackColor.GetBrightness() < .5;
-            using var lens = new LinearGradientBrush(ClientRectangle, BackColor, light, 90f);
-            lens.InterpolationColors = new ColorBlend { Positions = [0, .22f, .78f, 1], Colors = [Glass.Mix(BackColor, light, .26), BackColor, BackColor, Glass.Mix(BackColor, light, .32)] };
-            e.Graphics.FillPath(lens, path);
-            using var gleam = new Pen(Color.FromArgb(dark ? 75 : 215, Color.White), DeviceDpi / 96f);
-            e.Graphics.DrawArc(gleam, 1, 1, Height * .54f, Height * .54f, 180, 90);
-        }
         using var pen = new Pen(Surface.Gray(BackColor.GetBrightness() < .5 ? 65 : 230), DeviceDpi / 96f);
         e.Graphics.DrawPath(pen, path);
     }
 }
 
-sealed class FrameBar : MaterialPanel
+sealed class FrameBar : BufferedPanel
 {
     public bool Compact;
     public bool Inset;
@@ -121,7 +110,7 @@ sealed class FrameBar : MaterialPanel
         }
         bool inset = !Compact && Inset && Height > U(32);
         if (inset) g.TranslateTransform(10, 10);
-        Color[] lights = [Color.FromArgb(236, 103, 101), Color.FromArgb(242, 202, 68), Color.FromArgb(101, 196, 102)];
+        Color[] lights = [Color.FromArgb(255, 95, 87), Color.FromArgb(255, 189, 46), Color.FromArgb(40, 200, 64)];
         for (int i = 0; i < 3; i++)
         {
             if (Compact) g.TranslateTransform(0, i == 0 ? 1 : 23);
@@ -134,7 +123,7 @@ sealed class FrameBar : MaterialPanel
                 using var glyph = new Pen(Color.FromArgb(155, 30, 30, 30), 1.3f);
                 if (i == 0) { g.DrawLine(glyph, x - 3, 13, x + 3, 19); g.DrawLine(glyph, x + 3, 13, x - 3, 19); }
                 if (i == 1) g.DrawLine(glyph, x - 4, 16, x + 4, 16);
-                if (i == 2) { g.DrawLine(glyph, x - 3, 16, x + 3, 16); g.DrawLine(glyph, x, 13, x, 19); }
+                if (i == 2) { using var arrows = new SolidBrush(glyph.Color); g.FillPolygon(arrows, new Point[] { new(x - 3, 13), new(x + 2, 13), new(x - 3, 18) }); g.FillPolygon(arrows, new Point[] { new(x + 3, 19), new(x - 2, 19), new(x + 3, 14) }); }
             }
         }
         if (inset) g.TranslateTransform(-10, 0);
@@ -225,7 +214,6 @@ partial class Browser
         address.VisibleChanged += (_, _) => stage.Invalidate();
         stage.Paint += (_, e) =>
         {
-            if ((current?.Url == "" || data.PagesOnGlass) && own == null) PaintMaterial(stage, e.Graphics);
             if (!address.Visible || SystemInformation.HighContrast) return;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;

@@ -177,9 +177,6 @@ public class State
     public bool MemoryHint { get; set; }
     public bool HomeGrid { get; set; } = true;
     public bool LiveFolders { get; set; } = true;
-    public int GlassTransparency { get; set; } = 45;
-    public bool PagesOnGlass { get; set; }
-    public bool LiquidGlass { get; set; } = true;
     public bool Toolbar { get; set; }
     public bool Cards { get; set; } = true;
     public string MailClient { get; set; } = Webmail.Clients[0];

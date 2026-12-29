@@ -65,20 +65,14 @@ partial class Browser
             if(dark)Single("blank");
             Single("settings",Settings);
             if(dark){
-                var options=own!.Controls.OfType<MaterialPanel>().SelectMany(c=>c.Controls.OfType<SettingButton>()).ToList();
+                var options=own!.Controls.OfType<BufferedPanel>().SelectMany(c=>c.Controls.OfType<SettingButton>()).ToList();
                 options.First(b=>b.AccessibleName=="Appearance").PerformClick();
                 var passwords=options.First(b=>b.AccessibleName=="Passwords");
                 passwords.Hot=true;
                 CaptureFrame("panel-appearance-hover");passwords.Hot=false;
-                Point probe=new(stage.Left+stage.Width/3,stage.Top+stage.Height*3/4);
-                for(int step=0;step<18;step++) MoveReflection(probe);
-                CaptureFrame("panel-glass-left");
-                if(original.SequenceEqual(warped)) throw new Exception("Missing displacement");
-                for(int step=0;step<18;step++) MoveReflection(new Point(probe.X+stage.Width/2,probe.Y));
-                CaptureFrame("panel-glass-right");
-                using var left=new Bitmap("panel-glass-left.png");
-                using var right=new Bitmap("panel-glass-right.png");
-                if(Math.Abs(left.GetPixel(probe.X,probe.Y).B-right.GetPixel(probe.X,probe.Y).B)<10)throw new Exception("Static material");
+                using var appearance = new Bitmap("panel-appearance-hover.png");
+                var flat = appearance.GetPixel(stage.Right-Px(50),stage.Bottom-Px(55));
+                if(flat.ToArgb()!=paper.ToArgb())throw new Exception("Unexpected settings background "+flat);
                 options.First(b=>b.AccessibleName=="Passwords").PerformClick();
                 CaptureFrame("panel-passwords");
                 options.First(b=>b.AccessibleName=="General").PerformClick();
@@ -145,7 +139,7 @@ partial class Browser
         ToggleGroup(groupA);session.Tabs.Remove(groupA);session.Tabs.Remove(groupB);
         var listedPin=new Page{Title="Design",PinLetter="D",Pinned=true,PinRow=true,Group="Work"};
         session.Tabs.Add(listedPin);RefreshTabs();
-        CaptureFrame("sidebar-glass-toolbar");
+        CaptureFrame("sidebar-toolbar");
         session.Tabs.Remove(listedPin);RefreshTabs();
         data.Toolbar=false;LayoutFrame();
         CaptureMenu(AppMenu(),"app","View");
@@ -207,26 +201,22 @@ partial class Browser
         if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
-        await WaitFor(()=>active?.Palette?.Length==1024);
         await Task.Delay(300);
         foreach(var corner in corners){
             var hit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
             if(hit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
-        CaptureFrame("sidebar-glass-page");
-        Activate();active!.View.Focus();SyncStream();
-        await Task.Delay(350);
-        File.AppendAllText("trace.log",$"Focus={ContainsFocus} streaming={streaming!=null} frames={appliedFrames}\n");
-        async Task GlassColour(string colour,Func<Color,bool> check,string fileName){
-            int before=appliedFrames;
+        CaptureFrame("sidebar-page");
+        Activate();active!.View.Focus();
+        foreach(string colour in new[]{"#e83524","#1566fa"}){
             await web.ExecuteScriptAsync("document.body.style.background='"+colour+"'");
-            await WaitFor(()=>appliedFrames>before && active?.Palette is {} field && check(field[512+16]));
-            await Task.Delay(190);CaptureFrame(fileName);
+            await Task.Delay(190);
+            using var rail=new Bitmap(tabs.Width,tabs.Height);
+            tabs.DrawToBitmap(rail,tabs.ClientRectangle);
+            if(rail.GetPixel(2,tabs.Height-5).ToArgb()!=tabs.BackColor.ToArgb())throw new Exception("Unexpected sidebar tint");
         }
-        await GlassColour("#e83524",c=>c.R>c.B+70,"sidebar-live-warm");
-        await GlassColour("#1566fa",c=>c.B>c.R+70,"sidebar-live-cool");
         await web.ExecuteScriptAsync("document.body.style.background=''");
-        await Task.Delay(370);
+
         using(var png=new MemoryStream(await FullPng(web))){
             using var shot=Image.FromStream(png);
             if(shot.Height<5000)throw new Exception("Full page capture");
@@ -234,10 +224,9 @@ partial class Browser
         data.MemoryHint=true;
         if(!(await HeapSize(current)).Contains("MB"))throw new Exception("Tab memory hint");
         data.MemoryHint=false;
-        var savedField=active!.Palette;
         data.Toolbar=true;LayoutFrame();
         var tile=new Page{Title="Reading",Pinned=true};
-        session.Tabs.Add(tile);RefreshTabs();CaptureFrame("sidebar-glass-lens");
+        session.Tabs.Add(tile);RefreshTabs();CaptureFrame("sidebar-lens");
         session.Tabs.Remove(tile);
         data.Toolbar=false;LayoutFrame();
         var panelTab=current;
@@ -249,9 +238,6 @@ partial class Browser
         SetPanel(null);ClosePage(thirdPage);ClosePage(panelMain);SelectPage(panelTab);
         if(panes.Count!=1||companion!=null)throw new Exception("Panel remained open");
         await Task.Delay(720);
-        data.LiquidGlass=false;RefreshTabs();
-        if(tabs.Field!=null || tabs.GlassEnabled)throw new Exception("Glass opt-out");
-        data.LiquidGlass=true;RefreshTabs();
         if(await web.ExecuteScriptAsync("[...document.querySelectorAll('p')].every(x=>getComputedStyle(x).display==='none') && document.querySelector('main').offsetHeight>0")!="true")throw new Exception("Filter CSS");
         for(int retry=0;await web.ExecuteScriptAsync("document.documentElement.dataset.searchFixture === 'on'")!="true";retry++){
             if(retry==100)throw new Exception("Extension content script");
@@ -259,7 +245,6 @@ partial class Browser
         }
         await web.ExecuteScriptAsync("scrollTo(0,640)");
         await WaitFor(()=>Math.Abs(current.ScrollY-640)<2);
-        await WaitFor(()=>active?.Palette!=savedField);
         if(Snapshot().Tabs.Single().ScrollY<638)throw new Exception("Scroll snapshot");
         await web.ExecuteScriptAsync("scrollTo(0,0)");
         await WaitFor(()=>current.ScrollY==0);
@@ -332,8 +317,6 @@ partial class Browser
         New(url,true);
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
-        SyncStream();
-        if(streaming!=null||tabs.Field!=null||active!.Palette!=null)throw new Exception("Private sample");
         var privateTab=current;
         var switchWatch=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }

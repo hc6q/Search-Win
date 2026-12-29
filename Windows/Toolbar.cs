@@ -3,23 +3,16 @@ namespace Search;
 
 sealed class ToolKey : Button
 {
-    public bool Frost, LocationKey;
+    public bool LocationKey;
     bool hot, down;
-    int pointer;
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        base.OnMouseMove(e);
-        if (Frost && LocationKey && Math.Abs(pointer - e.X) > 2) { pointer = e.X; Invalidate(); }
-    }
     readonly System.Windows.Forms.Timer motion = new() { Interval = 12 };
     float amount, from, goal;
     long since;
-    public Color? Reflection;
     void Ease()
     {
         from = amount; goal = down ? 1 : hot ? .6f : 0;
         since = Environment.TickCount64;
-        if (!Frost || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) { amount = goal; motion.Stop(); Invalidate(); return; }
+        if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) { amount = goal; motion.Stop(); Invalidate(); return; }
         motion.Start();
     }
     void Tick(object? sender, EventArgs e)
@@ -39,32 +32,14 @@ sealed class ToolKey : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-        if (!Frost || FindForm() is not Browser b || !b.PaintMaterial(this, g)) g.Clear(BackColor);
-        bool dark = BackColor.GetBrightness() < .5;
+        g.Clear(BackColor);
         var r = Rectangle.Inflate(ClientRectangle, -1, -1);
-        var tone = Glass.Mix(BackColor, ForeColor, .055 + .105 * amount);
-        if (Frost)
+        if (LocationKey || amount > 0)
+            Surface.Fill(g, r, LocationKey ? r.Height / 2 : 7 * DeviceDpi / 96f, Color.FromArgb((int)((LocationKey ? 14 : 0) + 32 * amount), ForeColor));
+        if (Focused && ShowFocusCues)
         {
-            if (Reflection is Color c) tone = Glass.Mix(tone, c, LocationKey ? .19 : .12);
-            r.Inflate(0, -(int)Math.Round(2 - amount * 2));
-        }
-        if (Frost) Glass.Lens(g, r, r.Height / 2, tone, dark);
-        else if (hot || LocationKey) Surface.Fill(g, r, r.Height / 2, tone);
-        if (Frost && amount > 0 && r.Width > 4)
-        {
-            using var glow = new LinearGradientBrush(r, Color.FromArgb((int)(amount * 165), Color.White), Color.Transparent, 76f);
-            using var border = new Pen(glow, 1.4f);
-            using var shape = Surface.Round(Rectangle.Inflate(r, -1, -1), r.Height / 2);
-            g.DrawPath(border, shape);
-            if (LocationKey)
-            {
-                var save = g.Save(); g.SetClip(shape, CombineMode.Intersect);
-                using var orb = new GraphicsPath();
-                orb.AddEllipse(pointer - r.Height * 2, -r.Height, r.Height * 4, r.Height * 2);
-                using var highlight = new PathGradientBrush(orb) { CenterColor = Color.FromArgb((int)((dark ? 85 : 205) * amount), Color.White), SurroundColors = [Color.Transparent] };
-                g.FillPath(highlight, orb);
-                g.Restore(save);
-            }
+            using var focus = Surface.Round(Rectangle.Inflate(r, -1, -1), LocationKey ? r.Height / 2 : 7 * DeviceDpi / 96f);
+            using var pen = new Pen(SystemColors.Highlight, 1.5f); g.DrawPath(pen, focus);
         }
         if (LocationKey) r.Inflate(-Height / 2, 0);
         if (!LocationKey)
@@ -74,12 +49,11 @@ sealed class ToolKey : Button
             Symbols.Draw(g, glyph, new((Width - size) / 2, (Height - size) / 2, size, size), Enabled ? ForeColor : SystemColors.GrayText); return;
         }
         TextRenderer.DrawText(g, Text, Font, r, Enabled ? ForeColor : SystemColors.GrayText, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, r);
     }
 }
 partial class Browser
 {
-    readonly MaterialPanel toolbar = new() { Visible = false };
+    readonly BufferedPanel toolbar = new() { Visible = false };
     readonly List<ToolKey> keysBar = [];
     void SetupToolbar()
     {
@@ -112,7 +86,7 @@ partial class Browser
         for (int i = 0; i < 8; i++)
         {
             var key = keysBar[i]; key.Visible = i <= 3 || i == 7 || i < 4 + extra;
-            key.BackColor = toolbar.BackColor = BackColor; key.ForeColor = ink; key.Frost = Frost;
+            key.BackColor = toolbar.BackColor = BackColor; key.ForeColor = ink;
             int x = i < 4 ? i * step : i == 7 ? width - step : end + (i - 4) * step;
             key.SetBounds(x, Px(4), i == 3 ? Math.Max(1, end - x) : step, Px(32)); key.Invalidate();
         }

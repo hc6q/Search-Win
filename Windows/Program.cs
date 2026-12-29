@@ -102,9 +102,6 @@ sealed class Live
 {
     public required WebView2 View;
     public Bitmap? Favicon;
-    public Color[]? Palette;
-    public int Navigation;
-    public long LastSample;
     public DateTime Last = DateTime.UtcNow;
     public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
@@ -169,7 +166,6 @@ partial class Browser : Form
         Controls.AddRange(corners);
         SetFrame();
         SetupToolbar(); SetupHome();
-        InstallLiveGlass(); InstallMaterial();
         InstallCompact();
         InstallStoreButton();
         EditMenu(input);
@@ -262,10 +258,9 @@ partial class Browser : Form
             catch { data.Wallpaper = ""; }
         }
         else if (data.Wallpaper.StartsWith('#')) stage.BackColor = ColorTranslator.FromHtml(data.Wallpaper);
-        PrepareMaterial();
         foreach (var (p, l) in live) if (l.Core is { } c)
             {
-                l.View.DefaultBackgroundColor = Frost && data.PagesOnGlass ? Color.Transparent : paper;
+                l.View.DefaultBackgroundColor = paper;
                 Configure(p, c);
             }
         Invalidate(true);
@@ -276,7 +271,6 @@ partial class Browser : Form
     {
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
-        ApplyBackdrop();
         bool side = session.Side;
         int column = Compact ? Px(52) : Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;
@@ -336,7 +330,6 @@ partial class Browser : Form
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;
-        UpdateGlass();
         ToolbarState(); HomeLayout();
         var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
         if ((head.CanBack, head.CanForward, head.Loading) != state)

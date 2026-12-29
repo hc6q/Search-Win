@@ -41,12 +41,12 @@ partial class Browser
     void SettingsPage(Panel dialog)
     {
         bool dark = paper.GetBrightness() < .5;
-        var rail = Surface.Gray(dark ? 34 : 248);
+        var rail = Surface.Gray(dark ? 35 : 248);
         var muted = Surface.Gray(dark ? 148 : 140);
         var line = Surface.Gray(dark ? 51 : 232);
-        var side = new MaterialPanel { Rail = true, BackColor = rail, AutoScroll = true };
+        var side = new BufferedPanel { BackColor = rail, AutoScroll = true };
         var divider = new Panel { BackColor = line };
-        var body = new MaterialPanel { AutoScroll = true, BackColor = paper };
+        var body = new BufferedPanel { AutoScroll = true, BackColor = paper };
         var heading = PageFont(dialog, 17, true);
         var bold = PageFont(dialog, 13, true);
         var detail = PageFont(dialog, 11.5f);
@@ -134,8 +134,8 @@ partial class Browser
                         using var pen = new Pen(line);
                         bool first = item == items[0], last = item == items[^1];
                         using var path = Surface.Round(new RectangleF(.5f, first ? .5f : -Px(12), row.Width - 1, row.Height - 1 + (first ? 0 : Px(12)) + (last ? 0 : Px(12))), Px(11));
-                        using var glassWash = new SolidBrush(Frost ? Color.FromArgb(row.Hot ? 170 : 111, paper) : row.Hot ? selected : paper);
-                        g.FillPath(glassWash, path);
+                        using var background = new SolidBrush(row.Hot ? selected : paper);
+                        g.FillPath(background, path);
                         g.DrawPath(pen, path);
                         if (!last) g.DrawLine(pen, 1, row.Height - 1, row.Width - 1, row.Height - 1);
                         int mid = row.Height / 2;
@@ -144,7 +144,7 @@ partial class Browser
                         if (item.Title != "Ask where to save each file") Symbols.Draw(g, Symbols.Row(item.Title, item.Section), new(Px(19), mid - Px(8), Px(16), Px(16)), ink);
                         int width = actionText == "" ? Px(42) : TextRenderer.MeasureText(actionText, detail).Width + Px(14);
                         int remaining = Math.Max(Px(20), row.Width - width - Px(78));
-                        TextRenderer.DrawText(g, captionText, Font, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
+                        TextRenderer.DrawText(g, captionText, description == "" ? Font : bold, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
                         if (description != "") TextRenderer.DrawText(g, description, detail, new Rectangle(Px(52), Px(9), remaining, row.Height), muted, flags);
                         if (item.On is bool on)
                         {
@@ -192,8 +192,12 @@ partial class Browser
                 if (active || b.Hot)
                 {
                     var rect = Rectangle.Inflate(b.ClientRectangle, -1, -1);
-                    if (Frost && active) Glass.Lens(e.Graphics, rect, Px(9), Glass.Mix(paper, Color.FromArgb(112, 162, 220), dark ? .22 : .1), dark);
-                    else Surface.Fill(e.Graphics, rect, Px(9), active ? paper : Color.FromArgb(48, ink));
+                    if (active)
+                    {
+                        var shadow = rect; shadow.Offset(0, 1);
+                        Surface.Fill(e.Graphics, shadow, Px(9), Color.FromArgb(dark ? 30 : 14, Color.Black));
+                    }
+                    Surface.Fill(e.Graphics, rect, Px(9), active ? paper : Color.FromArgb(dark ? 19 : 12, ink));
                 }
                 var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
                 Symbols.Draw(e.Graphics, Symbols.Sections[section], new(Px(10), Px(7), Px(16), Px(16)), active ? ink : muted);

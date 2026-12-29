@@ -34,7 +34,7 @@ partial class Browser
     {
         ClearOwn();
         if (Address.Internal(current.Url) is not string title) return;
-        var host = own = new MaterialPanel { Dock = DockStyle.Fill, BackColor = paper, ForeColor = ink, AutoScroll = true };
+        var host = own = new BufferedPanel { Dock = DockStyle.Fill, BackColor = paper, ForeColor = ink, AutoScroll = true };
         stage.Controls.Add(host);
         host.BringToFront();
         if (title == "Settings")

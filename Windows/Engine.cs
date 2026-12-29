@@ -36,7 +36,7 @@ partial class Browser
     async Task ShowPage(Page p)
     {
         if (live.TryGetValue(p, out var old)) { old.View.Focus(); return; }
-        var view = new WebView2 { DefaultBackgroundColor = Frost && data.PagesOnGlass ? Color.Transparent : paper, AllowExternalDrop = false };
+        var view = new WebView2 { DefaultBackgroundColor = paper, AllowExternalDrop = false };
         var l = live[p] = new Live { View = view };
         stage.Controls.Add(view);
         Arrange();
@@ -98,7 +98,6 @@ partial class Browser
                 {
                     l.StartingPreview = false;
                     l.Loading = true;
-                    l.Navigation++; l.Palette = null;
                     return;
                 }
                 if (l.Preview && e.Uri != "about:blank")
@@ -111,7 +110,6 @@ partial class Browser
                 restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Loading = true; l.Reading = false;
-                l.Navigation++; l.Palette = null;
                 if (p == current) { head.Loading = true; head.Invalidate(); ToolbarState(); }
             };
             c.HistoryChanged += (_, _) =>
@@ -169,7 +167,6 @@ partial class Browser
                 File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
 #endif
                 l.Loading = false;
-                if (current == p && e.IsSuccess) UpdateGlass();
                 if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
                     if (restoreY > 0 && p.Url == c.Source)
@@ -281,7 +278,6 @@ partial class Browser
                     if (p.ScrollY != y)
                     {
                         p.ScrollY = y; Program.Dirty = true;
-                        if (p == current && l.Palette != null && (streaming != l || frames == null)) SampleGlass(l, true);
                     }
                     return;
                 }
