@@ -166,6 +166,7 @@ partial class Browser : Form
         Controls.AddRange(corners);
         SetFrame();
         SetupToolbar(); SetupHome();
+        FormClosed += (_, _) => extensionController?.Close();
         InstallCompact();
         InstallStoreButton();
         EditMenu(input);

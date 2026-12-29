@@ -79,19 +79,65 @@ partial class Browser
             var view = await LoadExtensionPage(host, name, id, page);
             if (host.IsDisposed) return;
             view.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.BeginInvoke(host.Close); };
+            if (!settings)
+            {
+                // Keep the popup inside its monitor. Measure only layout dimensions
+                // and leave a resizable window for asynchronous content.
+                var raw = await view.CoreWebView2.ExecuteScriptAsync("""
+                    (()=>{const body=document.body;if(!body)return null;
+                    const r=body.getBoundingClientRect();
+                    return [Math.ceil(Math.max(body.scrollWidth,r.width)+2*r.left),
+                            Math.ceil(Math.max(body.scrollHeight,r.height)+2*r.top)]})()
+                    """);
+                if (host.IsDisposed) return;
+                if (System.Text.Json.JsonSerializer.Deserialize<int[]>(raw) is [var w, var h] && w > 0 && h > 0)
+                {
+                    var edge = host.Right;
+                    host.ClientSize = new Size(Math.Min(area.Width - Px(36), Px(Math.Clamp(w, 260, 800))),
+                        Math.Min(area.Height - Px(84), Px(Math.Clamp(h, 150, 600))));
+                    host.Location = new Point(Math.Max(area.Left, edge - host.Width), Math.Max(area.Top, Math.Min(host.Top, area.Bottom - host.Height)));
+                }
+            }
             view.Focus();
             if (!settings) host.Deactivate += (_, _) => { if (!host.IsDisposed) host.BeginInvoke(() => { if (!host.IsDisposed && !host.ContainsFocus) host.Close(); }); };
         }
         catch (Exception) { if (!host.IsDisposed) { host.Close(); throw; } }
     }
     void Extensions() => ExtensionTask(() => OpenExtensions(keysBar[6].Visible ? keysBar[6] : this));
-    async Task OpenExtensions(Control anchor, string? shortcut = null, bool manage = false)
+    // Only initialize a blank controller on explicit request when the profile
+    // has no live tab. Normal startup and empty tabs remain renderer-free.
+    CoreWebView2Controller? extensionController;
+    async Task<CoreWebView2Profile> ExtensionProfile(string name)
     {
-        if (ProfileView is not { } c || current.Private) { MessageBox.Show(this, "Abra uma página em uma aba normal deste perfil.", "Extensions"); return; }
-        var profile = c.Profile;
+        if (ProfileView is { } activeView && activeView.Profile.ProfileName.Equals(name, StringComparison.OrdinalIgnoreCase)) return activeView.Profile;
+        if (extensionController is { } existing && existing.CoreWebView2.Profile.ProfileName.Equals(name, StringComparison.OrdinalIgnoreCase)) return existing.CoreWebView2.Profile;
+        var env = await Program.Engine.Value;
+        if (!SameProfile(name)) throw new OperationCanceledException();
+        var options = env.CreateCoreWebView2ControllerOptions();
+        options.ProfileName = name;
+        var controller = await env.CreateCoreWebView2ControllerAsync(Handle, options);
+        if (!SameProfile(name)) { controller.Close(); throw new OperationCanceledException(); }
+        controller.IsVisible = false;
+        extensionController?.Close();
+        extensionController = controller;
+        return controller.CoreWebView2.Profile;
+    }
+    static void MoveExtensionPin(Library owner, string id, int delta)
+    {
+        var list = owner.ExtensionPins.ToList();
+        int from = list.FindIndex(item => item.Key == id), to = from + delta;
+        if (from < 0 || to < 0 || to >= list.Count) return;
+        (list[from], list[to]) = (list[to], list[from]);
+        owner.ExtensionPins = list.ToDictionary(item => item.Key, item => item.Value);
+        RefreshExtensionBars();
+    }
+    async Task<ContextMenuStrip?> OpenExtensions(Control anchor, string? shortcut = null, bool manage = false)
+    {
+        if (current.Private) { MessageBox.Show(this, "Extensões indisponíveis em abas privadas.", "Extensions"); return null; }
+        var profile = await ExtensionProfile(session.Profile);
         var name = profile.ProfileName;
         var all = await profile.GetBrowserExtensionsAsync();
-        if (!SameProfile(name) || anchor.IsDisposed) return;
+        if (!SameProfile(name) || anchor.IsDisposed) return null;
         var menu = Popup();
         foreach (var ext in all.OrderBy(e => e.Name))
         {
@@ -102,7 +148,7 @@ partial class Browser
             if (shortcut != null && !manage && enabled && (pages.Popup ?? pages.Options) is { } target)
             {
                 menu.Dispose();
-                await ShowExtension(profile, ext, target, pages.Popup == null, anchor); return;
+                await ShowExtension(profile, ext, target, pages.Popup == null, anchor); return null;
             }
             ToolStrip sub = shortcut == null ? Branch(menu, ext.Name + (enabled ? "" : " · Off")) : menu;
             if (shortcut != null) { Entry(sub, ext.Name, enabled: false); Rule(sub); }
@@ -119,7 +165,13 @@ partial class Browser
                 else { owner.ExtensionPins[id] = ext.Name; data.Toolbar = true; }
                 RefreshExtensionBars();
             });
-            Entry(sub, enabled ? "Disable" : "Enable", () => ExtensionTask(async () =>
+            if (pinned && owner.ExtensionPins.Count > 1)
+            {
+                Entry(sub, "Move left", () => MoveExtensionPin(owner, id, -1), enabled: owner.ExtensionPins.Keys.First() != id);
+                Entry(sub, "Move right", () => MoveExtensionPin(owner, id, 1), enabled: owner.ExtensionPins.Keys.Last() != id);
+            }
+            Rule(sub);
+            Entry(sub, enabled ? "Disable in this profile" : "Enable in this profile", () => ExtensionTask(async () =>
             {
                 await ext.EnableAsync(!enabled); ClosePanels(name, id);
             }));
@@ -148,8 +200,9 @@ partial class Browser
             }));
         }
         else if (!all.Any(e => e.Id == shortcut)) Entry(menu, "Unpin", () => { library.ExtensionPins.Remove(shortcut); RefreshExtensionBars(); });
-        if (anchor == this) menu.Show(Cursor.Position);
+        if (anchor == this) menu.Show(this, PointToClient(Cursor.Position));
         else menu.Show(anchor, new Point(anchor.Width, anchor.Height), ToolStripDropDownDirection.BelowLeft);
+        return menu;
     }
     static void ClosePanels(string name, string id)
     {

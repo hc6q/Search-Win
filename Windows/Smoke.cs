@@ -91,6 +91,9 @@ partial class Browser
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
         CaptureFrame("blank");
+        if(extensionController!=null)throw new Exception("Eager extension controller");
+        var emptyProfile=await ExtensionProfile(session.Profile);
+        if((await emptyProfile.GetBrowserExtensionsAsync()).Count!=0)throw new Exception("Fresh extension profile");
         if(address.Top!=Px(335))throw new Exception("Address height "+address.Top);
         using(var homeImage=new Bitmap("blank.png")){
             var left=homeImage.GetPixel(address.Left-1,address.Top);
@@ -274,10 +277,22 @@ partial class Browser
         data.Toolbar=true;LayoutFrame();
         if(pinKeys.Count!=1 || pinKeys[0].Left<keysBar[3].Right)throw new Exception("Extension pin overlap");
         CaptureFrame("sidebar-extension");
+        var actions=await OpenExtensions(pinKeys[0],extension.Id,true)??throw new Exception("No extension menu");
+        if(!actions.Items.OfType<ToolStripMenuItem>().Any(i=>i.Text=="Options…" && i.Enabled))throw new Exception("No options command");
+        actions.Update();
+        using(var capture=new Bitmap(actions.Width,actions.Height)){
+            actions.DrawToBitmap(capture,actions.ClientRectangle);
+            capture.Save("menu-extension.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        actions.Close();
         await OpenExtensions(pinKeys[0],extension.Id);
         var panel=extensionWindows.Values.Single();
         if(panel.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2.DocumentTitle!="Panel")throw new Exception("Pinned panel failed");
         panel.Close();
+        await ShowExtension(web.Profile,extension,pages.Options,true,keysBar[6]);
+        var optionsHost=extensionWindows.Values.Single();
+        if(optionsHost.FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception("Options not resizable");
+        optionsHost.Close();
         library.ExtensionPins.Clear();data.Toolbar=false;LayoutFrame();
         using(var window=new Form()){
             window.Show(this);

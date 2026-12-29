@@ -67,11 +67,17 @@ As capturas do [aplicativo no Mac](https://github.com/hc6q/Search-Win/actions/ru
 
 A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, animações e menus de contexto podem diferir dos equivalentes da Apple. Os diálogos do sistema e as páginas usam os controles do Windows e do WebView2. O artefato Windows-UI da integração contínua registra a lateral, as abas horizontais, a aba vazia e os ajustes usando dados locais de teste.
 
+### Painéis de extensões na Alpha 15
+
+Abra **Extensions…** no menu principal ou clique na peça de quebra-cabeça. Cada extensão instalada tem um submenu. **Open panel** abre o painel declarado no manifesto e **Options…** abre as preferências em uma janela redimensionável. **Pin to Toolbar** mostra a barra e fixa a extensão no perfil atual. O clique esquerdo abre o painel ou, se não houver painel, as opções. Com o botão direito você pode reordenar, desafixar, desativar ou remover. Se faltar espaço, use o menu Extensions.
+
+**Disable in this profile** desativa a extensão no perfil inteiro. Para alterar apenas um site, use o painel da própria extensão quando ela oferecer esse recurso. O WebView2 pode não expor a aba ativa ou todas as APIs do Chrome. Um painel aberto não garante que o bloqueio por domínio seja compatível. Não há simulação de permissões do Chrome. Ações sem página declarada, painéis dinâmicos e extensões em abas privadas não são suportados. Extensões de pasta instaladas antes desta versão podem precisar ser carregadas novamente. Não remova uma instalação sem salvar as preferências da extensão.
+
 ### Extensões da loja
 
 Na página de uma extensão da Chrome Web Store, clique em **Adicionar extensão ao Search** acima do site, mesmo se o botão da loja estiver desativado. Em português, **Usar no Chrome** também abre o instalador do Search. Use uma aba fora do modo privado.
 
-Abra uma página comum e escolha **Menu → Extensões → Loja Chrome**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **Menu → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
+Escolha **Menu → Extensions… → Install by link or ID…**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **Menu → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
 
 O download é feito pelo serviço de atualização do Google somente após a solicitação. O Search verifica o pacote CRX3 e a identidade do editor, lê o manifesto e mantém a pasta extraída em `%LOCALAPPDATA%\SearchWin\Extensions`. Uma assinatura válida identifica a origem do pacote e não garante que a extensão seja confiável. O limite é 64 MiB para download e 256 MiB extraídos. A instalação depende da disponibilidade do pacote e do suporte do WebView2 às APIs usadas. As extensões da loja ainda não são atualizadas automaticamente.
 
@@ -96,7 +102,7 @@ A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara 
 | Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |
 | History, Bookmarks, Downloads, Import | Pesquisa de histórico e favoritos, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |
 | Passwords, Passkeys, MessageCodeTarget, Cards | Opções de senha e formulários do WebView2. Sem cofre próprio, migração de senhas, interface de passkeys equivalente, códigos do Mensagens ou cartões personalizados. |
-| Extensions, Crx, ExtensionShims | Instalar pasta ou pacote CRX3 da loja com verificação da assinatura, ativar, desativar e remover por perfil. Sem APIs suplementares do Search, gerenciamento completo de popups e integração nativa de extensões. |
+| Extensions, Crx, ExtensionShims | Instalar pasta ou pacote CRX3 da loja com verificação da assinatura, ativar, desativar e remover por perfil. Painéis declarados, opções e ícones fixados por perfil. Faltam APIs suplementares do Search e equivalência de contexto com o Chrome. |
 | Player, NativePiP, Screenshots, Inspector | Picture-in-picture do motor, captura da área visível ou de página inteira, impressão, PDF e DevTools do WebView2. Faltam controles avançados de mídia e pacotes especiais de inspeção. |
 | Themes, HomeGrid, Shortcuts, HotKey | Aparência clara, escura e do sistema, cor e imagem próprias, atalhos editáveis e atalho global opcional. Grade Home de favoritos. Faltam galerias, murais e gestos equivalentes. |
 | Windows, AppSites, Proxy, Scripting, Updater | Registro opcional de navegador e encaminhamento de links entre processos. Sem aplicativos independentes por site, controle de proxy por perfil, automação AppleScript/MCP equivalente, instalador assinado ou atualizador do Search. |

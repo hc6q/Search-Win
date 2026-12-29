@@ -43,12 +43,12 @@ partial class Browser
         {
             if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) && ExtensionPages.Owns(uri, id)) return;
             e.Cancel = true;
-            if (e.IsUserInitiated && Address.Web(e.Uri)) New(e.Uri);
+            if (SameProfile(profileName) && e.IsUserInitiated && Address.Web(e.Uri)) New(e.Uri);
         };
         core.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
-            if (!e.IsUserInitiated) return;
+            if (!e.IsUserInitiated || !SameProfile(profileName)) return;
             if (Address.Web(e.Uri)) New(e.Uri);
             else if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) && ExtensionPages.Owns(target, id)) core.Navigate(e.Uri);
         };
