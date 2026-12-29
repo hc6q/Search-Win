@@ -1,4 +1,70 @@
 namespace Search;
+sealed class ImportSelector : ComboBox
+{
+    public ImportSelector()
+    {
+        DropDownStyle=ComboBoxStyle.DropDownList;
+        FlatStyle=FlatStyle.Flat;
+        DrawMode=DrawMode.OwnerDrawFixed;
+        if(!SystemInformation.HighContrast)
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer,true);
+    }
+    protected override void OnSelectedIndexChanged(EventArgs e){base.OnSelectedIndexChanged(e);Invalidate();}
+    protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+    protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+    protected override void OnDrawItem(DrawItemEventArgs e)
+    {
+        if(e.Index<0 || e.Index>=Items.Count)return;
+        e.DrawBackground();
+        var box=Rectangle.Inflate(e.Bounds,-6,0);
+        InterfaceText.Draw(e.Graphics,GetItemText(Items[e.Index]),Font,box,e.ForeColor,
+            TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g=e.Graphics;
+        int u(int n)=>(int)Math.Round(n*DeviceDpi/96d);
+        g.Clear(Parent?.BackColor??BackColor);
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        var rect=Rectangle.Inflate(ClientRectangle,-1,-1);
+        Surface.Fill(g,rect,u(10),BackColor);
+        if(Focused){
+            using var outline=Surface.Round(rect,u(10));
+            using var pen=new Pen(SystemColors.Highlight,u(1));
+            g.DrawPath(pen,outline);
+        }
+        InterfaceText.Draw(g,GetItemText(SelectedItem),Font,new Rectangle(u(12),0,Width-u(44),Height),ForeColor,
+            TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+        Symbols.Draw(g,"down",new Rectangle(Width-u(25),(Height-u(14))/2,u(14),u(14)),ForeColor);
+    }
+}
+
+sealed class ImportOption : CheckBox
+{
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if(SystemInformation.HighContrast){base.OnPaint(e);return;}
+        var g=e.Graphics;
+        g.Clear(BackColor);
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        int size=(int)Math.Round(15*DeviceDpi/96d);
+        var rect=new Rectangle(2,(Height-size)/2,size,size);
+        var muted=Surface.Gray(BackColor.GetBrightness()<.5?155:110);
+        using var border=Surface.Round(rect,size*.27f);
+        using var pen=new Pen(Focused?SystemColors.Highlight:muted,Focused?2:1);
+        if(Checked){
+            Surface.Fill(g,rect,size*.27f,Color.FromArgb(19,111,222));
+            using var tick=new Pen(Color.White,size*.12f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round};
+            PointF PointAt(float x,float y)=>new(rect.X+size*x,rect.Y+size*y);
+            g.DrawLines(tick,new PointF[]{PointAt(.23f,.5f),PointAt(.43f,.71f),PointAt(.78f,.29f)});
+        }else g.DrawPath(pen,border);
+        int left=size*2;
+        InterfaceText.Draw(g,Text,Font,new Rectangle(left,0,Width-left,Height),Enabled?ForeColor:muted,
+            TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+        if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-1,-1),ForeColor,BackColor);
+    }
+}
+
 
 partial class Browser
 {
@@ -18,9 +84,9 @@ partial class Browser
         }
         Label Info(string text,int y,int height=24) => Place(new Label{Text=text,ForeColor=Surface.Gray(paper.GetBrightness()<.5 ? 184:98),
             TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false,AutoEllipsis=true},22,y,556,height);
-        ComboBox List(string name,int y) => Place(new ComboBox{AccessibleName=name,DropDownStyle=ComboBoxStyle.DropDownList,
+        ComboBox List(string name,int y) => Place(new ImportSelector{ItemHeight=Px(26),AccessibleName=name,DropDownStyle=ComboBoxStyle.DropDownList,
             BackColor=selected,ForeColor=ink,FlatStyle=FlatStyle.Flat,DropDownWidth=Px(540)},22,y,414,30);
-        CheckBox Option(int y) => Place(new CheckBox{UseMnemonic=false,AutoEllipsis=true,FlatStyle=FlatStyle.Standard},22,y,556,29);
+        CheckBox Option(int y) => Place(new ImportOption{UseMnemonic=false,AutoEllipsis=true,FlatStyle=FlatStyle.Standard},22,y,556,29);
         Button ActionButton(string title,Action action,int x,int y,int width,bool primary=false)
         {
             var button=Place(Btn(title,action),x,y,width,32);
@@ -28,8 +94,8 @@ partial class Browser
             return button;
         }
         Info("Copy into "+profile+"   ·   The original browser stays unchanged.",47);
-        var profiles=List("Source profile",79);
-        var folders=List("Restore tabs from",287);
+        var profiles=List("Source profile",75);
+        var folders=List("Restore tabs from",283);
         var bookmarks=Option(117);
         var history=Option(149);
         var preferences=Option(181);

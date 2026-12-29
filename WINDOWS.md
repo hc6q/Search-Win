@@ -13,6 +13,15 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
 
+## Importação de outro navegador
+
+Abra **Settings → General → Import from another browser** em uma aba normal. Escolha o perfil detectado, confira os totais, desmarque o que quiser manter fora do Search e clique em **Import**. O botão **Other files…** mantém os importadores de HTML e JSON. Se algum banco estiver ocupado, feche o navegador de origem e clique em **Rescan**. O Search não encerra programas, move arquivos ou grava no perfil de origem.
+
+- **Favoritos e histórico.** O Search procura perfis nos diretórios padrão de Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Chromium, Arc, Yandex, Thorium, Firefox, Zen e LibreWolf. Instalações portáteis ou em diretórios personalizados podem ficar fora da lista. A importação preserva favoritos existentes e usa o caminho da pasta para distinguir links iguais. O histórico do Search comporta até 5.000 endereços por perfil, com prioridade para os que já estavam salvos.
+- **Abas.** Salve as abas da janela antiga numa pasta com Ctrl+Shift+D. No Search, selecione a pasta em **Tabs**. Também é possível escolher páginas de inicialização compatíveis ou abrir uma lista de URLs HTTP(S), uma por linha, ou favoritos em HTML com **Tabs file…**. As abas ficam no espaço atual e carregam quando selecionadas. Não inclui automaticamente as janelas abertas, histórico de voltar e avançar, cookies, senhas ou sessões autenticadas.
+- **Preferências.** Nos perfis Chromium, a barra de favoritos, a confirmação de downloads e o buscador reconhecido podem mudar as configurações globais do Search. No Firefox e derivados, a leitura cobre favoritos e histórico.
+- **Extensões.** Para itens compatíveis da Chrome Web Store, o Search baixa o pacote da loja, verifica a assinatura e pede revisão das permissões. Mantém extensões já instaladas. Tenta fixar as novas quando encontra o atalho de origem. As opções internas exigem um backup criado pela própria extensão. Use **Restore extension…** para abrir as opções de uma extensão instalada e escolher a restauração, quando disponível. No uBlock Origin Lite, exporte as configurações no painel antigo e restaure o arquivo `my-ubol-settings.json` no painel novo. Não há cópia direta do armazenamento local de extensões.
+
 ## Renderização na Alpha 12
 
 As abas, os menus e os painéis internos usam Inter com suavização em tons de cinza, incluindo o peso Medium. Os ícones pequenos são desenhados em resolução quatro vezes maior e reduzidos para a escala do monitor. O cache guarda até 192 variações. Campos de edição, alto contraste e textos que precisam de outras fontes mantêm a renderização nativa. O WebView2 continua a renderizar os sites.
