@@ -51,7 +51,7 @@ partial class Browser
     {
         if (!Frost || current.Private || l.Loading || (!refresh && l.Palette != null) || l.Core is not { } c || !Address.Web(c.Source)) return;
         if (!pendingGlass.Add((l, l.Navigation))) return;
-        var epoch = l.Navigation;
+        var epoch = l.Navigation; var prior = l.LastSample;
         try
         {
             await Task.Delay(refresh ? (int)Math.Clamp(700 - (Environment.TickCount64 - l.LastSample), 130, 700) : 240);
@@ -60,7 +60,7 @@ partial class Browser
             await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, buffer);
             var field = await Task.Run(() => Glass.Reduce(buffer.ToArray()));
             if (IsDisposed || l != active || epoch != l.Navigation || !Frost) return;
-            ApplyPalette(l, field);
+            if (l.LastSample == prior) ApplyPalette(l, field);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException or OutOfMemoryException or NotSupportedException) { }
         finally { pendingGlass.Remove((l, epoch)); }

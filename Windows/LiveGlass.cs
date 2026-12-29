@@ -10,6 +10,7 @@ partial class Browser
     CoreWebView2DevToolsProtocolEventReceiver? frames;
     Live? streaming;
     long generation, lastFrameAt;
+    readonly SemaphoreSlim decodeSlot = new(1, 1);
     int appliedFrames;
     bool switching;
     void InstallLiveGlass()
@@ -21,7 +22,7 @@ partial class Browser
         FormClosed += (_, _) => { glassClock.Dispose(); DetachStream(); };
     }
     bool Eligible(Live l) => !IsDisposed && !Disposing && Visible && !full && WindowState != FormWindowState.Minimized &&
-        (ActiveForm==this || ContainsFocus) && Frost && current != null && !current.Private && !current.Draft && active == l &&
+        (ActiveForm == this || ContainsFocus) && Frost && current != null && !current.Private && !current.Draft && active == l &&
         l.View.Visible && !l.Loading && !l.Suspended && Address.Web(current.Url) &&
         l.Core is { } core && Address.Web(core.Source) && (chrome.Visible || toolbar.Visible || address.Visible);
     void DetachStream()
@@ -68,23 +69,42 @@ partial class Browser
         var l = streaming;
         if (l?.Core is not { } core || !ReferenceEquals(frames, sender)) return;
         long token = generation;
-        int nav = l.Navigation;
+        int nav = l.Navigation; int? ack = null;
         try
         {
             using var message = JsonDocument.Parse(e.ParameterObjectAsJson);
-            var id = message.RootElement.GetProperty("sessionId").GetInt32();
+            ack = message.RootElement.GetProperty("sessionId").GetInt32();
             if (Eligible(l))
             {
                 lastFrameAt = Environment.TickCount64;
                 byte[] jpeg = message.RootElement.GetProperty("data").GetBytesFromBase64();
-                var next = await Task.Run(() => Glass.Reduce(jpeg));
-                if (token == generation && l.Navigation == nav && Eligible(l)) { appliedFrames++; ApplyPalette(l, next); }
+                await decodeSlot.WaitAsync();
+                try
+                {
+                    if (token == generation && l.Navigation == nav && Eligible(l))
+                    {
+                        var next = await Task.Run(() => Glass.Reduce(jpeg));
+                        if (token == generation && l.Navigation == nav && Eligible(l)) { appliedFrames++; ApplyPalette(l, next); }
+                    }
+                }
+                finally { decodeSlot.Release(); }
             }
-            await Task.Delay(85);
-            if (token == generation && l.Core == core)
-                await core.CallDevToolsProtocolMethodAsync("Page.screencastFrameAck", JsonSerializer.Serialize(new { sessionId = id }));
         }
         catch (Exception ex) when (StreamUnavailable(ex)) { }
+        finally
+        {
+            if (ack.HasValue) await Acknowledge();
+        }
+        async Task Acknowledge()
+        {
+            try
+            {
+                await Task.Delay(100);
+                if (token == generation && l.Core == core)
+                    await core.CallDevToolsProtocolMethodAsync("Page.screencastFrameAck", JsonSerializer.Serialize(new { sessionId = ack }));
+            }
+            catch (Exception ex) when (StreamUnavailable(ex)) { }
+        }
     }
     void ApplyPalette(Live l, Color[] next)
     {

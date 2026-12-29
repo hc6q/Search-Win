@@ -37,6 +37,11 @@ partial class Browser
         // without an interactive sizing pass limiting the window to the work area.
         if(!SetWindowPos(Handle,IntPtr.Zero,0,0,Px(1180),Px(780),0x414))throw new Exception("Window placement");
         RoundWindow();
+        if(corners.Any(c=>!c.Visible))throw new Exception("Missing corner layer");
+        foreach(int radius in new[]{10,12,15,20}){
+            var alpha=Enumerable.Range(0,radius).Select(x=>PageCorner.Coverage(radius,x,0)).ToArray();
+            if(alpha[0]!=255||alpha[^1]>=10||!alpha.Any(a=>a>10&&a<245)||!alpha.SequenceEqual(alpha.OrderDescending()))throw new Exception("Corner coverage "+radius);
+        }
         var originalTheme=data.Theme;
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
@@ -173,6 +178,10 @@ partial class Browser
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         await WaitFor(()=>active?.Palette?.Length==1024);
         await Task.Delay(300);
+        foreach(var corner in corners){
+            var hit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
+            if(hit==corner.Handle)throw new Exception("Corner intercepted pointer");
+        }
         CaptureFrame("sidebar-glass-page");
         Activate();active!.View.Focus();SyncStream();
         await Task.Delay(350);

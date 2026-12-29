@@ -82,12 +82,41 @@ sealed partial class TabStrip : Panel
     public Func<Page, Image?>? IconFor;
     int U(int value) => (int)Math.Round(value * DeviceDpi / 96d);
     bool Dark => BackColor.GetBrightness() < .5;
+    PointF glint;
+    float glintAlpha;
+    void TrackLight()
+    {
+        var target = PointToClient(Cursor.Position);
+        bool inside = ClientRectangle.Contains(target);
+        if (!inside && glintAlpha <= 0) return;
+        int radius = U(108);
+        void DirtyGlow() => Invalidate(new Rectangle((int)glint.X - radius - 2, (int)glint.Y - radius - 2, 2 * radius + 4, 2 * radius + 4));
+        if (inside && glintAlpha >= .99f && Math.Abs(target.X - glint.X) < .5 && Math.Abs(target.Y - glint.Y) < .5) return;
+        DirtyGlow();
+        if (inside)
+        {
+            if (glintAlpha == 0) glint = target;
+            glint.X += (target.X - glint.X) * .38f; glint.Y += (target.Y - glint.Y) * .38f;
+        }
+        glintAlpha += ((inside ? 1 : 0) - glintAlpha) * .32f;
+        if (glintAlpha < .01f) glintAlpha = 0;
+        DirtyGlow();
+    }
+    void DrawLight(Graphics g)
+    {
+        if (glintAlpha <= 0 || !Motion) return;
+        int radius = U(108);
+        using var path = new GraphicsPath();
+        path.AddEllipse(glint.X - radius, glint.Y - radius, 2 * radius, 2 * radius);
+        using var light = new PathGradientBrush(path) { CenterColor = Color.FromArgb((int)(glintAlpha * (Dark ? 33 : 103)), Color.White), SurroundColors = [Color.Transparent] };
+        g.FillPath(light, path);
+    }
     public TabStrip()
     {
         sheen.Tick += (_, _) =>
         {
-            if (!GlassEnabled || !Motion || !Visible || FindForm() is not {} window || (Form.ActiveForm!=window && !window.ContainsFocus) || selected == null) return;
-            DirtyCell(pages.IndexOf(selected));
+            if (!GlassEnabled || !Motion || !Visible || FindForm() is not { } window || (Form.ActiveForm != window && !window.ContainsFocus) || selected == null) return;
+            TrackLight(); DirtyCell(pages.IndexOf(selected));
         };
         VisibleChanged += (_, _) => sheen.Enabled = Visible;
         pulse.Tick += (_, _) => Animate();
@@ -107,7 +136,7 @@ sealed partial class TabStrip : Panel
     Rectangle origin, destination, highlight;
     long started, wheelStart;
     int wheelFrom, wheelTarget;
-    bool Motion => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession;
+    bool Motion => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
     void StopMotion()
     {
         pulse.Stop();
@@ -266,7 +295,7 @@ sealed partial class TabStrip : Panel
         if (extent <= 0) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        if (GlassEnabled) Backdrop(g);
+        if (GlassEnabled) { Backdrop(g); DrawLight(g); }
         void Tile(Rectangle r, Color tone, float h = 0)
         {
             if (GlassEnabled) Refract(g, r, tone, h);

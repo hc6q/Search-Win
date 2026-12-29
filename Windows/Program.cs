@@ -165,6 +165,7 @@ partial class Browser : Form
         ClientSize = new Size(1180, 780);
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        Controls.AddRange(corners);
         SetFrame();
         SetupToolbar(); SetupHome();
         InstallLiveGlass();
@@ -275,7 +276,7 @@ partial class Browser : Form
         SetFold(session.Folded && !full);
         if (full) toolbar.Visible = false;
         favorites.Visible = data.BookmarksBar && !full;
-        if (full) { matches.Hide(); address.Hide(); stage.Region = null; stage.Bounds = ClientRectangle; return; }
+        if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; PageEdges(); return; }
         int pad = data.Cards ? Px(8) : 0;
         int rail = side ? column : 0;
         int inset = side && session.RightSide ? 1 : 0;
@@ -314,14 +315,7 @@ partial class Browser : Form
         int right = rail > 0 && session.RightSide ? rail : pad;
         if (top == 0) top = pad;
         stage.SetBounds(left, top, Math.Max(1, w - left - right), Math.Max(1, h - top - pad));
-        var oldRegion = stage.Region;
-        if (data.Cards)
-        {
-            using var path = Surface.Round(stage.ClientRectangle, Px(8));
-            stage.Region = new Region(path);
-        }
-        else stage.Region = null;
-        oldRegion?.Dispose();
+        PageEdges();
         PositionAddress();
         if (current != null) RefreshTabs();
     }

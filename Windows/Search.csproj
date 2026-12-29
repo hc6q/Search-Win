@@ -9,6 +9,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Search.ico</ApplicationIcon>
+    <ApplicationManifest>Search.manifest</ApplicationManifest>
     <SelfContained>true</SelfContained>
     <RuntimeFrameworkVersion Condition="'$(SelfContained)' == 'true'">8.0.34</RuntimeFrameworkVersion>
     <DebugType>none</DebugType>
