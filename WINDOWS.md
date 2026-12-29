@@ -2,14 +2,14 @@
 
 Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
 
-A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
+A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. A Alpha 3 traz páginas internas, menus contextuais e a barra lateral redimensionável. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
 
 ## Instalação
 
 1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.
 2. Escolha o ZIP com .NET incluído ou o pacote leve. O leve exige o [Desktop Runtime .NET 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0).
 3. Extraia a pasta inteira para um local permanente. Abra `Search.exe`. O executável ainda não tem assinatura de distribuição.
-4. Para associar links externos, abra **Configurações → General → Set Search as default browser** e escolha o aplicativo nas configurações do Windows. Essa ação opcional registra HTTP e HTTPS no usuário atual. Mover a pasta depois exige repetir o registro.
+4. Para associar links externos, abra **Settings → General → Make default** e escolha o aplicativo nas configurações do Windows. Essa ação opcional registra HTTP e HTTPS no usuário atual. Mover a pasta depois exige repetir o registro.
 
 Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
 
@@ -34,9 +34,17 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 | Ctrl+O, Ctrl+P, F11, F12 | Arquivo local, imprimir, tela cheia, DevTools |
 | Ctrl+Alt+Espaço | Abrir aba a partir de outro programa, se ativado |
 
+### Páginas do navegador e menus
+
+Digite `search://settings/privacy`, `search://history`, `search://bookmarks` ou `search://downloads` no campo de endereço. Cada página reutiliza a aba correspondente no espaço e perfil atuais. A página é desenhada pelo aplicativo. Os endereços internos não são enviados para o mecanismo de pesquisa. Use Ctrl+W para fechar a aba.
+
+Arraste a divisória da coluna para ajustar sua largura de 120 a 440 pontos, conforme o espaço disponível. Clique duas vezes para voltar a 232. Para inverter o lado, use **View → Sidebar on the Right**. Depois de recolher a barra com Ctrl+S, encoste o ponteiro na borda da janela para mostrá-la sobre a página. Ctrl+S mantém a barra aberta. Na horizontal use a borda superior.
+
+O botão direito na aba, na área vazia da barra ou no conteúdo da página abre comandos específicos. Os menus usam a navegação de teclado do Windows Forms e o aplicativo desenha as linhas, os destaques e os indicadores. Os comandos da página continuam sob controle do WebView2. Os diálogos de arquivos são os do Windows.
+
 ### Referência visual
 
-A janela segue a captura em `.github/screenshot.png` e as medidas de `Design.swift`, `Side.swift`, `Omnibox.swift` e `Settings.swift`. Em escala de 100%, a coluna tem 232 px, com linhas de 28 px e intervalos de 2 px. As abas fixadas ocupam quadrados de 34 px. A caixa de endereço mede até 560 × 50 px e a janela de ajustes mede 720 × 540 px com coluna de 196 px. Os valores acompanham o DPI do monitor.
+As capturas do [aplicativo no Mac](https://github.com/hc6q/Search-Win/actions/runs/52395199308) orientaram o modo padrão em cartões. Para usar a aparência de `.github/screenshot.png`, desative **Show pages as cards** em **Settings → Appearance**. A janela segue as medidas de `Design.swift`, `Side.swift`, `Omnibox.swift` e `Settings.swift`. Em escala de 100%, a coluna tem 232 px, com linhas de 28 px e intervalos de 2 px. As abas fixadas ocupam quadrados de 34 px. A caixa de endereço mede até 560 × 50 px e a aba de ajustes tem coluna de 196 px. Os valores acompanham o DPI do monitor.
 
 A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, animações e menus de contexto podem diferir dos equivalentes da Apple. Os diálogos do sistema e as páginas usam os controles do Windows e do WebView2. O artefato Windows-UI da integração contínua registra a lateral, as abas horizontais, a aba vazia e os ajustes usando dados locais de teste.
 
@@ -65,7 +73,7 @@ A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara 
 | Sleep, Session, KeptScroll | Criação sob demanda e suspensão do WebView2. Preserva abas e proporções dos painéis normais. Restaura a rolagem vertical em páginas HTTP(S) quando a URL coincide e o site ainda está no topo. Páginas com carregamento tardio ou rolagem em contêineres internos podem divergir. Não restaura a pilha de navegação ou rascunhos. Não reproduz a política de pressão de memória do Mac. |
 | Shield, Hidden, SiteStyles, UserScripts | Listas básicas de domínios e seletores extraídas do Swift, exceções, regras CSS e scripts por domínio. Faltam a linguagem avançada de filtros, assinaturas, tratamento específico de serviços de mídia e equivalência de bloqueio em frames. |
 | Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |
-| History, Bookmarks, Downloads, Import | Painéis pesquisáveis, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |
+| History, Bookmarks, Downloads, Import | Pesquisa de histórico e favoritos, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |
 | Passwords, Passkeys, MessageCodeTarget, Cards | Opções de senha e formulários do WebView2. Sem cofre próprio, migração de senhas, interface de passkeys equivalente, códigos do Mensagens ou cartões personalizados. |
 | Extensions, Crx, ExtensionShims | Instalar pasta ou pacote CRX3 da loja com verificação da assinatura, ativar, desativar e remover por perfil. Sem APIs suplementares do Search, gerenciamento completo de popups e integração nativa de extensões. |
 | Player, NativePiP, Screenshots, Inspector | Picture-in-picture do motor, captura da área visível, impressão, PDF e DevTools do WebView2. Faltam controles avançados de mídia, captura longa e pacotes especiais de inspeção. |
@@ -85,4 +93,4 @@ dotnet publish Search.csproj -c Release --no-self-contained -o dist-light
 
 O teste de interface em `.github/workflows/windows.yml` compila uma variante Debug com a constante SMOKE, usa um perfil temporário e arquivos locais e exige WebView2. O pacote de distribuição é Release. Para os testes JavaScript, execute `python tests/scripts.py` com Playwright e Chromium no PATH. Para regenerar o leitor e os filtros, use `python extract.py`. O ícone é compilado por `sh icon.sh` com Inkscape e ImageMagick a partir de `Icon/icon.swift`.
 
-As medições da lista usam 1.000 abas vazias e uma página local. O teste de leitura JSON mede apenas o modelo em memória após a leitura do arquivo. Para uma comparação com o original ainda são necessários testes pareados de inicialização fria e quente, navegação nas mesmas páginas, memória com conteúdo real, reprodução de mídia, consumo em repouso e troca de abas carregadas. A equivalência de desempenho não foi demonstrada.
+As medições da lista usam 1.000 abas vazias e uma página local. O teste de troca de abas carregadas alterna 40 vezes entre documentos locais e mede a seleção e a pintura da barra. A apresentação do conteúdo pelo compositor não entra no tempo. O teste de leitura JSON mede apenas o modelo em memória após a leitura do arquivo. Para uma comparação com o original ainda são necessários testes pareados de inicialização fria e quente, navegação nas mesmas páginas, memória com conteúdo real, reprodução de mídia, consumo em repouso e troca de abas carregadas. A equivalência de desempenho não foi demonstrada.

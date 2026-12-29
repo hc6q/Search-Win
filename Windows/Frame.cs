@@ -34,10 +34,10 @@ sealed class FrameBar : Panel
     int At(int x)
     {
         if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
-        if(Inset && Height>U(32))x-=U(10);
+        if (Inset && Height > U(32)) x -= U(10);
         if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
-        if(Inset && Height>U(32))return Width>=U(180) && x>=U(78) && x<U(168)?3+(x-U(78))/U(30):-1;
-        if (Width>=U(158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
+        if (Inset && Height > U(32)) return Width >= U(180) && x >= U(78) && x < U(168) ? 3 + (x - U(78)) / U(30) : -1;
+        if (Width >= U(158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
         return -1;
     }
     protected override void OnMouseMove(MouseEventArgs e)
@@ -67,11 +67,11 @@ sealed class FrameBar : Panel
         float w = Width * 96f / DeviceDpi;
         var gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 148 : 140);
         using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-        if ((Footer && hover is 6 or 7) || (!Footer && hover is >=3 and <=5))
+        if ((Footer && hover is 6 or 7) || (!Footer && hover is >= 3 and <= 5))
         {
-            bool insetHover=Inset && Height>U(32) && !Footer;
-            int center = Footer ? (hover==6?17:(int)w-17) : insetHover?103+(hover-3)*30:(int)w-72+(hover-3)*29;
-            Surface.Fill(g,new Rectangle(center-12,insetHover?14:4,24,24),7,Surface.Gray(BackColor.GetBrightness()<.5?45:239));
+            bool insetHover = Inset && Height > U(32) && !Footer;
+            int center = Footer ? (hover == 6 ? 17 : (int)w - 17) : insetHover ? 103 + (hover - 3) * 30 : (int)w - 72 + (hover - 3) * 29;
+            Surface.Fill(g, new Rectangle(center - 12, insetHover ? 14 : 4, 24, 24), 7, Surface.Gray(BackColor.GetBrightness() < .5 ? 45 : 239));
         }
         if (Footer)
         {
@@ -86,8 +86,8 @@ sealed class FrameBar : Panel
             if (hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
-        bool inset=Inset && Height>U(32);
-        if(inset)g.TranslateTransform(10,10);
+        bool inset = Inset && Height > U(32);
+        if (inset) g.TranslateTransform(10, 10);
         Color[] lights = [Color.FromArgb(236, 103, 101), Color.FromArgb(242, 202, 68), Color.FromArgb(101, 196, 102)];
         for (int i = 0; i < 3; i++)
         {
@@ -103,11 +103,11 @@ sealed class FrameBar : Panel
                 if (i == 2) { g.DrawLine(glyph, x - 3, 16, x + 3, 16); g.DrawLine(glyph, x, 13, x, 19); }
             }
         }
-        if(inset)g.TranslateTransform(-10,0);
-        if ((!Inset && hover < 3) || w < (inset?180:158)) return;
+        if (inset) g.TranslateTransform(-10, 0);
+        if ((!Inset && hover < 3) || w < (inset ? 180 : 158)) return;
         for (int i = 0; i < 3; i++)
         {
-            float x = inset ? 103+i*30 : w - 72 + i * 29;
+            float x = inset ? 103 + i * 30 : w - 72 + i * 29;
             ink.Color = Color.FromArgb(i == 0 && !CanBack || i == 1 && !CanForward ? 85 : 255, gray);
             if (i < 2)
             {
@@ -152,7 +152,7 @@ partial class Browser
             case 5: if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
             case 6: MenuList(); break;
             case 7: Spaces(); break;
-            case 8: ColumnMenu().Show(Cursor.Position);break;
+            case 8: ColumnMenu().Show(Cursor.Position); break;
         }
     }
     void SetFrame()
@@ -160,9 +160,9 @@ partial class Browser
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
         head.Press += WindowAction; foot.Press += WindowAction;
-        tabs.AddPage += () => { if(IsEmpty(current))FocusAddress(); else New(); };
+        tabs.AddPage += () => { if (IsEmpty(current)) FocusAddress(); else New(); };
         tabs.DragFrame += DragFrame;
-        tabs.EmptyMenu+=()=>ColumnMenu().Show(Cursor.Position);
+        tabs.EmptyMenu += () => ColumnMenu().Show(Cursor.Position);
         tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
         address.Controls.Add(input);
         input.BorderStyle = BorderStyle.None;
@@ -185,6 +185,20 @@ partial class Browser
         head.AccessibleName = "Fechar, minimizar, maximizar, voltar, avançar e recarregar";
         foot.AccessibleName = "Menu e espaços";
         input.AccessibleName = "Endereço";
+        address.VisibleChanged += (_, _) => stage.Invalidate();
+        stage.Paint += (_, e) =>
+        {
+            if (!address.Visible || SystemInformation.HighContrast) return;
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var box = address.Bounds;
+            box.Offset(-stage.Left, -stage.Top + Px(4));
+            for (int i = 24; i > 0; i -= 2)
+            {
+                var shadow = Rectangle.Inflate(box, Px(i), Px(i));
+                Surface.Fill(g, shadow, Px(14 + i), Color.FromArgb(i > 14 ? 1 : 2, 0, 0, 0));
+            }
+        };
         stage.MouseDown += (_, _) => DismissAddress();
         Shown += (_, _) => { RoundWindow(); Application.AddMessageFilter(this); };
         FormClosed += (_, _) => Application.RemoveMessageFilter(this);
@@ -216,7 +230,7 @@ partial class Browser
         }
         int width = Math.Min(Px(560), Math.Max(Px(180), stage.Width - Px(28)));
         int left = stage.Left + (stage.Width - width) / 2;
-        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(data.Cards?50:110)) / 2);
+        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(data.Cards ? 50 : 110)) / 2);
         address.SetBounds(left, top, width, Px(50));
         input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
         matches.ItemHeight = Px(34);
@@ -246,15 +260,15 @@ partial class Browser : IMessageFilter
 // Unlike a native cue banner, the prompt remains visible while the empty field has focus.
 sealed class PromptBox : TextBox
 {
-    public string Prompt {get;set;}="";
+    public string Prompt { get; set; } = "";
     protected override void WndProc(ref Message message)
     {
         base.WndProc(ref message);
-        if (message.Msg is not (0xF or 0x317 or 0x318) || TextLength!=0 || !IsHandleCreated || Prompt.Length==0)return;
-        using var g=message.Msg==0xF || message.WParam==IntPtr.Zero?CreateGraphics():Graphics.FromHdc(message.WParam);
-        var box=ClientRectangle;
-        box.Inflate(-2,0);
-        TextRenderer.DrawText(g,Prompt,Font,box,Surface.Gray(BackColor.GetBrightness()>.5?172:124),
-            TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+        if (message.Msg is not (0xF or 0x317 or 0x318) || TextLength != 0 || !IsHandleCreated || Prompt.Length == 0) return;
+        using var g = message.Msg == 0xF || message.WParam == IntPtr.Zero ? CreateGraphics() : Graphics.FromHdc(message.WParam);
+        var box = ClientRectangle;
+        box.Inflate(-2, 0);
+        TextRenderer.DrawText(g, Prompt, Font, box, Surface.Gray(BackColor.GetBrightness() > .5 ? 172 : 124),
+            TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
 }

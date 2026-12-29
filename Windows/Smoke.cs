@@ -4,6 +4,8 @@ namespace Search;
 partial class Browser
 {
     // Isolated build for the Windows runner. No real user profile or external site.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     public async Task Smoke()
     {
         async Task WaitFor(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
@@ -25,8 +27,10 @@ partial class Browser
             if(address.Visible)address.DrawToBitmap(bitmap,address.Bounds);
             bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
         }
-        MaximumSize=new Size(4096,4096);
-        ClientSize=new Size(Px(1180),Px(780));RoundWindow();
+        // The hosted test desktop can be 1024 wide. Request the reference bounds
+        // without an interactive sizing pass limiting the window to the work area.
+        if(!SetWindowPos(Handle,IntPtr.Zero,0,0,Px(1180),Px(780),0x414))throw new Exception("Window placement");
+        RoundWindow();
         var originalTheme=data.Theme;
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;

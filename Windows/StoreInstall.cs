@@ -70,6 +70,7 @@ partial class Browser
         var install = Btn("Instalar", () => dialog.DialogResult = DialogResult.OK);
         cancel.SetBounds(Px(330), Px(354), Px(130), Px(35));
         install.SetBounds(Px(470), Px(354), Px(130), Px(35));
+        Pill(cancel); Pill(install, true);
         dialog.CancelButton = cancel;
         dialog.Controls.AddRange([summary, cancel, install]);
         return dialog.ShowDialog(this) == DialogResult.OK;

@@ -144,10 +144,14 @@ public static class Address
     public static string? Internal(string url)
     {
         if (!url.StartsWith("search://", StringComparison.OrdinalIgnoreCase) ||
-            !Uri.TryCreate(url,UriKind.Absolute,out var parsed) || parsed.UserInfo!="" || !parsed.IsDefaultPort) return null;
+            !Uri.TryCreate(url, UriKind.Absolute, out var parsed) || parsed.UserInfo != "" || !parsed.IsDefaultPort) return null;
         return parsed.Host switch
         {
-            "settings" => "Settings", "bookmarks" => "Bookmarks", "history" => "History", "downloads" => "Downloads", _ => null
+            "settings" => "Settings",
+            "bookmarks" => "Bookmarks",
+            "history" => "History",
+            "downloads" => "Downloads",
+            _ => null
         };
     }
     public static bool Web(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u)

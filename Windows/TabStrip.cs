@@ -64,7 +64,7 @@ sealed class TabStrip : Panel
         if (wheelStart != 0)
         {
             double t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(wheelStart, now).TotalSeconds / .145);
-            offset = wheelTarget + (int)Math.Round((wheelFrom - wheelTarget) * Math.Pow(1-t,3));
+            offset = wheelTarget + (int)Math.Round((wheelFrom - wheelTarget) * Math.Pow(1 - t, 3));
             if (t >= 1) wheelStart = 0;
             var point = PointToClient(Cursor.Position);
             int index = IndexAt(point);
@@ -78,13 +78,13 @@ sealed class TabStrip : Panel
             const double damping = .82;
             double t = System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalSeconds;
             double omega = 2 * Math.PI / .34, w = omega * Math.Sqrt(1 - damping * damping);
-            double remaining = Math.Exp(-damping * omega * t) * (Math.Cos(w*t) + damping * omega / w * Math.Sin(w*t));
-            int Blend(int a, int b) => b + (int)Math.Round((a-b) * remaining);
+            double remaining = Math.Exp(-damping * omega * t) * (Math.Cos(w * t) + damping * omega / w * Math.Sin(w * t));
+            int Blend(int a, int b) => b + (int)Math.Round((a - b) * remaining);
             var old = highlight;
-            highlight = new(Blend(origin.X,destination.X), Blend(origin.Y,destination.Y), destination.Width, destination.Height);
+            highlight = new(Blend(origin.X, destination.X), Blend(origin.Y, destination.Y), destination.Width, destination.Height);
             var dirty = Rectangle.Union(old, highlight);
-            if (t >= .35) { dirty = Rectangle.Union(dirty,destination); highlight = Rectangle.Empty; }
-            dirty.Inflate(2,2);
+            if (t >= .35) { dirty = Rectangle.Union(dirty, destination); highlight = Rectangle.Empty; }
+            dirty.Inflate(2, 2);
             Invalidate(dirty);
         }
         if (wheelStart == 0 && highlight.IsEmpty) pulse.Stop();
@@ -173,8 +173,8 @@ sealed class TabStrip : Panel
         if (extent <= 0) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var wash = Surface.Gray(Cards?(Dark?39:229):(Dark?45:239));
-        var hoverFill = Surface.Gray(Cards?(Dark?31:235):(Dark?38:246));
+        var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
+        var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
         var muted = Surface.Gray(Dark ? 148 : 140);
         var faint = Surface.Gray(Dark ? 82 : 212);
         using var font = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
@@ -202,10 +202,10 @@ sealed class TabStrip : Panel
             else if (Address.Internal(p!.Url) is string internalTitle)
             {
                 using var symbol = new Font("Segoe MDL2 Assets", U(12), GraphicsUnit.Pixel);
-                string glyph = internalTitle switch { "Settings"=>"\ue713", "Bookmarks"=>"\ue82d", "History"=>"\ue81c", _=>"\ue896" };
-                TextRenderer.DrawText(g,glyph,symbol,icon,color,flags|TextFormatFlags.HorizontalCenter);
+                string glyph = internalTitle switch { "Settings" => "\ue713", "Bookmarks" => "\ue82d", "History" => "\ue81c", _ => "\ue896" };
+                TextRenderer.DrawText(g, glyph, symbol, icon, color, flags | TextFormatFlags.HorizontalCenter);
             }
-            else if (Cards && p.Url=="" && p.Title=="" && !p.Private) { }
+            else if (Cards && p.Url == "" && p.Title == "" && !p.Private) { }
             else if (p.Private)
             {
                 TextRenderer.DrawText(g, "◈", font, icon, color, flags | TextFormatFlags.HorizontalCenter);
@@ -218,15 +218,15 @@ sealed class TabStrip : Panel
             else
             {
                 if (!pin) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
-                string domain=p.Host;
-                if(domain.StartsWith("www.",StringComparison.OrdinalIgnoreCase))domain=domain[4..];
-                string name=domain.Length>0?domain:p.Label.TrimStart();
-                string initial=System.Globalization.StringInfo.GetNextTextElement(name.Length==0?"·":name).ToUpperInvariant();
+                string domain = p.Host;
+                if (domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) domain = domain[4..];
+                string name = domain.Length > 0 ? domain : p.Label.TrimStart();
+                string initial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
                 TextRenderer.DrawText(g, initial, pin ? font : small, pin ? cell : icon, pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (pin || plus && !vertical) return;
-            int indent=Cards && !plus && p!.Url=="" && p.Title=="" && !p.Private?10:33;
-            var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent+(hot && !plus ? 25 :10)), cell.Height);
+            int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
+            var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (hot && !plus ? 25 : 10)), cell.Height);
             string text = plus ? "New tab" : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
             TextRenderer.DrawText(g, text, font, label, color, flags);
             if (hot && !plus)
@@ -270,7 +270,7 @@ sealed class TabStrip : Panel
     {
         base.OnMouseUp(e);
         int index = IndexAt(e.Location);
-        if(e.Button==MouseButtons.Right && pressed==null){EmptyMenu?.Invoke();return;}
+        if (e.Button == MouseButtons.Right && pressed == null) { EmptyMenu?.Invoke(); return; }
         if (plusDown && index == pages.Count && e.Button == MouseButtons.Left) AddPage?.Invoke();
         plusDown = false;
         if (pressed is not Page source) return;

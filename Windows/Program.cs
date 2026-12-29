@@ -153,7 +153,7 @@ partial class Browser : Form
         {
             if (button == MouseButtons.Middle) ClosePage(p);
             else if (button == MouseButtons.Right) TabMenu(p);
-            else if(p==current)FocusAddress();
+            else if (p == current) FocusAddress();
             else SelectPage(p);
         };
         tabs.Divide += p => Split(p);
@@ -179,7 +179,7 @@ partial class Browser : Form
                 {
                     cuts.Clear(); cuts.AddRange(session.Dividers); Arrange();
                 }
-                foreach (var t in panes.Where(t => t != page && t.Url != "" && Address.Internal(t.Url)==null).ToArray()) _ = ShowPage(t);
+                foreach (var t in panes.Where(t => t != page && t.Url != "" && Address.Internal(t.Url) == null).ToArray()) _ = ShowPage(t);
             }
             else Switch(session.Space, session.Profile);
         };
@@ -209,11 +209,11 @@ partial class Browser : Form
         if (favorites.Visible) BuildFavorites();
         railLine.BackColor = Surface.Gray(dark ? 51 : 232);
         input.BackColor = paper; input.ForeColor = ink;
-        BackColor = data.Cards ? Surface.Gray(dark?19:244) : paper;
-        foreach(Control bar in new Control[]{chrome,grip,head,foot,tabs}) bar.BackColor=BackColor;
-        railLine.BackColor=data.Cards?BackColor:railLine.BackColor;
-        head.Inset=data.Cards;
-        tabs.Cards=data.Cards;
+        BackColor = data.Cards ? Surface.Gray(dark ? 19 : 244) : paper;
+        foreach (Control bar in new Control[] { chrome, grip, head, foot, tabs }) bar.BackColor = BackColor;
+        railLine.BackColor = data.Cards ? BackColor : railLine.BackColor;
+        head.Inset = data.Cards;
+        tabs.Cards = data.Cards;
         stage.BackgroundImage?.Dispose();
         stage.BackgroundImage = null;
         stage.BackgroundImageLayout = ImageLayout.Zoom;
@@ -224,7 +224,7 @@ partial class Browser : Form
         }
         else if (data.Wallpaper.StartsWith('#')) stage.BackColor = ColorTranslator.FromHtml(data.Wallpaper);
         foreach (var (p, l) in live) if (l.Core is { } c) Configure(p, c);
-        if (current != null) { RefreshTabs(); if(own!=null)RenderOwn(); }
+        if (current != null) { RefreshTabs(); if (own != null) RenderOwn(); }
     }
 
     void LayoutFrame()
@@ -232,24 +232,24 @@ partial class Browser : Form
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
         bool side = session.Side;
-        int column = Math.Min(Px(Math.Clamp(session.SideWidth,120,440)),Math.Max(Px(120),w-Px(240)));
+        int column = Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;
-        chrome.Size = side ? new Size(column,h) : new Size(w,Px(40));
+        chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
         favorites.Visible = data.BookmarksBar && !full;
-        if (full) { matches.Hide(); address.Hide(); stage.Region=null; stage.Bounds = ClientRectangle; return; }
-        int pad=data.Cards?Px(8):0;
+        if (full) { matches.Hide(); address.Hide(); stage.Region = null; stage.Bounds = ClientRectangle; return; }
+        int pad = data.Cards ? Px(8) : 0;
         int rail = side ? column : 0;
         int inset = side && session.RightSide ? 1 : 0;
-        grip.Visible=side;
-        if(side) grip.SetBounds(session.RightSide?0:rail-Px(5),0,Px(5),h);
+        grip.Visible = side;
+        if (side) grip.SetBounds(session.RightSide ? 0 : rail - Px(5), 0, Px(5), h);
         int top = side ? 0 : Px(40);
-        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32)+(side && data.Cards?Px(10):0));
+        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32) + (side && data.Cards ? Px(10) : 0));
         foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            int start=Px(data.Cards?52:42);
-            tabs.SetBounds(inset, start, rail - (data.Cards?0:1), Math.Max(1, h-start-Px(32)));
+            int start = Px(data.Cards ? 52 : 42);
+            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(32)));
             railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
         else
@@ -257,24 +257,24 @@ partial class Browser : Form
             tabs.SetBounds(Px(174), Px(3), Math.Max(1, w - Px(242)), Px(36));
             railLine.SetBounds(0, top - 1, w, 1);
         }
-        if(session.Folded) { rail=0; top=0; }
+        if (session.Folded) { rail = 0; top = 0; }
         if (data.BookmarksBar)
         {
             favorites.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), Px(29));
             top += Px(29);
             BuildFavorites();
         }
-        int left=rail>0 && !session.RightSide ? rail : pad;
-        int right=rail>0 && session.RightSide ? rail : pad;
-        if(top==0) top=pad;
-        stage.SetBounds(left,top,Math.Max(1,w-left-right),Math.Max(1,h-top-pad));
-        var oldRegion=stage.Region;
-        if(data.Cards)
+        int left = rail > 0 && !session.RightSide ? rail : pad;
+        int right = rail > 0 && session.RightSide ? rail : pad;
+        if (top == 0) top = pad;
+        stage.SetBounds(left, top, Math.Max(1, w - left - right), Math.Max(1, h - top - pad));
+        var oldRegion = stage.Region;
+        if (data.Cards)
         {
-            using var path=Surface.Round(stage.ClientRectangle,Px(8));
-            stage.Region=new Region(path);
+            using var path = Surface.Round(stage.ClientRectangle, Px(8));
+            stage.Region = new Region(path);
         }
-        else stage.Region=null;
+        else stage.Region = null;
         oldRegion?.Dispose();
         PositionAddress();
         if (current != null) RefreshTabs();
@@ -289,13 +289,13 @@ partial class Browser : Form
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         head.CanBack = active?.CanBack == true; head.CanForward = active?.CanForward == true;
         head.Loading = active?.Loading == true; head.Invalidate();
-        var visible=session.Visible;
-        if(!data.Cards && visible.Count==1 && IsEmpty(current))visible.Clear();
+        var visible = session.Visible;
+        if (!data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
         tabs.Display(visible, current, session.Side);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }
-    static bool IsEmpty(Page p)=>!p.Private && !p.Pinned && p.Url=="" && p.Title=="" && p.Alias=="" && p.Group=="";
+    static bool IsEmpty(Page p) => !p.Private && !p.Pinned && p.Url == "" && p.Title == "" && p.Alias == "" && p.Group == "";
     public void New(string url = "", bool secret = false)
     {
         var p = new Page { Url = url, Private = secret, Profile = session.Profile, Space = session.Space };
@@ -313,17 +313,17 @@ partial class Browser : Form
         session.Profile = p.Profile; session.Space = p.Space;
         if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;
-        if(Address.Internal(p.Url)!=null || panes.Any(t=>Address.Internal(t.Url)!=null)) { panes.Clear(); panes.Add(p); }
+        if (Address.Internal(p.Url) != null || panes.Any(t => Address.Internal(t.Url) != null)) { panes.Clear(); panes.Add(p); }
         ClearOwn();
         if (p.Url == "") { input.Clear(); FocusAddress(); }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");
         Changed();
-        if(Address.Internal(p.Url)!=null)RenderOwn();
+        if (Address.Internal(p.Url) != null) RenderOwn();
         else if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
-    void ClosePage(Page p,bool remember=true)
+    void ClosePage(Page p, bool remember = true)
     {
         if (remember && !p.Private && p.Url != "") closed.Push(p);
         int index = session.Visible.IndexOf(p);
@@ -344,8 +344,8 @@ partial class Browser : Form
     }
     void Split(Page? other = null)
     {
-        if (panes.Count >= 4 || Address.Internal(current.Url)!=null || other!=null && Address.Internal(other.Url)!=null) return;
-        other ??= session.Visible.FirstOrDefault(t => !panes.Contains(t) && Address.Internal(t.Url)==null);
+        if (panes.Count >= 4 || Address.Internal(current.Url) != null || other != null && Address.Internal(other.Url) != null) return;
+        other ??= session.Visible.FirstOrDefault(t => !panes.Contains(t) && Address.Internal(t.Url) == null);
         if (other == null)
         {
             other = new Page { Space = session.Space, Profile = session.Profile, Private = current.Private };

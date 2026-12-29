@@ -153,7 +153,7 @@ partial class Browser
             c.ContextMenuRequested += (_, e) =>
             {
                 var target = e.ContextMenuTarget;
-                if (!target.HasLinkUri || !Address.Web(target.LinkUri)){PageMenu(view,e);return;}
+                if (!target.HasLinkUri || !Address.Web(target.LinkUri)) { PageMenu(view, e); return; }
                 var url = target.LinkUri;
                 void Add(string title, Action action)
                 {
@@ -172,7 +172,7 @@ partial class Browser
                 {
                     session.Tabs.Add(new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private }); Changed();
                 });
-                PageMenu(view,e);
+                PageMenu(view, e);
             };
             c.NewWindowRequested += (_, e) =>
             {
@@ -184,11 +184,11 @@ partial class Browser
             };
             c.DownloadStarting += (_, e) =>
             {
-                if(data.AskDownload)
+                if (data.AskDownload)
                 {
-                    using var pick = new SaveFileDialog { FileName=Path.GetFileName(e.ResultFilePath), InitialDirectory=Path.GetDirectoryName(e.ResultFilePath) };
-                    if(pick.ShowDialog(this)!=DialogResult.OK){e.Cancel=true;return;}
-                    e.ResultFilePath=pick.FileName;
+                    using var pick = new SaveFileDialog { FileName = Path.GetFileName(e.ResultFilePath), InitialDirectory = Path.GetDirectoryName(e.ResultFilePath) };
+                    if (pick.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
+                    e.ResultFilePath = pick.FileName;
                 }
                 l.Downloads++;
                 bool running = true;
@@ -257,14 +257,14 @@ partial class Browser
         Uri.TryCreate(s, UriKind.Absolute, out var url) && url.IsFile && !url.IsUnc;
     void Go(string raw)
     {
-        if(Address.Internal(raw.Trim())!=null){OpenOwn(raw.Trim());return;}
+        if (Address.Internal(raw.Trim()) != null) { OpenOwn(raw.Trim()); return; }
         var url = Address.Resolve(raw, data.Engine);
         if (url == "" || !Address.Web(url)) { System.Media.SystemSounds.Beep.Play(); return; }
         Navigate(url);
     }
     void Navigate(string url)
     {
-        if(Address.Internal(current.Url)!=null) { ClearOwn(); current.Title=""; }
+        if (Address.Internal(current.Url) != null) { ClearOwn(); current.Title = ""; }
         matches.Hide(); input.Text = url;
         if (current.Url != url) current.ScrollY = 0;
         current.Url = url; DismissAddress();
