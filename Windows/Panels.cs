@@ -239,20 +239,6 @@ partial class Browser
         });
         m.Show(Cursor.Position);
     }
-    async void Extensions()
-    {
-        if (ProfileView is not { } c || current.Private) { MessageBox.Show("Abra uma página em uma aba normal."); return; }
-        var profile = c.Profile;
-        var all = await profile.GetBrowserExtensionsAsync();
-        Pick("Extensões · selecione para ativar/desativar", all, x => (x.IsEnabled ? "✓  " : "    ") + x.Name, async x => await x.EnableAsync(!x.IsEnabled),
-            null, ("Loja Chrome", () => _ = InstallFromStore(profile)), ("Pasta local", async () =>
-            {
-                using var d = new FolderBrowserDialog();
-                if (d.ShowDialog(this) == DialogResult.OK && Confirm("A extensão poderá acessar seus sites. Confiar nesta pasta?"))
-                    await profile.AddBrowserExtensionAsync(d.SelectedPath);
-            }
-        ), ("Remover", () => Pick("Remover", all, x => x.Name, async x => await RemoveExtension(profile, x))));
-    }
     List<Choice> Choices()
     {
         List<Choice> items = [];

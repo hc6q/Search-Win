@@ -97,12 +97,13 @@ partial class Browser
         catch (UnauthorizedAccessException) { }
     }
 
-    async Task RemoveExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension)
+    async Task<bool> RemoveExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension)
     {
-        if (!Confirm("Remover " + extension.Name + "?")) return;
+        if (!Confirm("Remover " + extension.Name + "?")) return false;
         string id = extension.Id, name = profile.ProfileName;
         await extension.RemoveAsync();
         if (StorePackage.ParseId(id) == id && !Installing.Contains(name + "/" + id))
             DeleteStoreFolder(Path.Combine(Program.Root, "Extensions", name, id));
+        return true;
     }
 }

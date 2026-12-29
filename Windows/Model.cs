@@ -148,6 +148,8 @@ public class Library
         string target = template.Replace("%s", Uri.EscapeDataString(parts[1]));
         return Address.Web(target) ? target : null;
     }
+    public Dictionary<string, string> ExtensionFolders { get; set; } = [];
+    public Dictionary<string, string> ExtensionPins { get; set; } = [];
     public List<Link> PanelSites { get; set; } = [];
     public void TrimArchive(DateTime now)
     {

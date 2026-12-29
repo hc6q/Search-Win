@@ -55,6 +55,53 @@ partial class Browser
 {
     readonly BufferedPanel toolbar = new() { Visible = false };
     readonly List<ToolKey> keysBar = [];
+    readonly List<SettingButton> pinKeys = [];
+    string? displayedPins;
+    string PinSignature() => current == null || current.Private ? "" : session.Profile + ":" + string.Join(",", library.ExtensionPins.Keys);
+    void PositionPins(int step, int end)
+    {
+        displayedPins = PinSignature();
+        var pins = current == null || current.Private ? [] : library.ExtensionPins.Take(Math.Max(0, (end - 3 * step - Px(150)) / step)).ToArray();
+        while (pinKeys.Count > pins.Length)
+        {
+            var last = pinKeys[^1]; pinKeys.RemoveAt(pinKeys.Count - 1);
+            tip.SetToolTip(last, null); last.Dispose();
+        }
+        for (int i = 0; i < pins.Length; i++)
+        {
+            if (i == pinKeys.Count)
+            {
+                var b = new SettingButton { Cursor = Cursors.Hand };
+                b.Click += (_, _) => ExtensionTask(() => OpenExtensions(b, (string)b.Tag!));
+                b.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) ExtensionTask(() => OpenExtensions(b, (string)b.Tag!, true)); };
+                b.Render += (_, e) =>
+                {
+                    if (b.Hot) Surface.Fill(e.Graphics, Rectangle.Inflate(b.ClientRectangle, -1, -1), Px(7), selected);
+                    if (b.Image != null)
+                    {
+                        int size = Px(18);
+                        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        e.Graphics.DrawImage(b.Image, new Rectangle((b.Width - size) / 2, (b.Height - size) / 2, size, size));
+                    }
+                    else InterfaceText.Draw(e.Graphics, b.Text, Font, b.ClientRectangle, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                };
+                b.Disposed += (_, _) => b.Image?.Dispose();
+                pinKeys.Add(b); toolbar.Controls.Add(b);
+            }
+            var button = pinKeys[i];
+            var (id, title) = pins[i];
+            if (!Equals(button.Tag, id))
+            {
+                button.Image?.Dispose(); button.Image = ReadExtensionIcon(id);
+                button.Tag = id; button.AccessibleName = title;
+                button.Text = title.Length > 0 ? System.Globalization.StringInfo.GetNextTextElement(title) : "•";
+                tip.SetToolTip(button, title);
+            }
+            button.BackColor = BackColor;
+            button.SetBounds(end + (i - pins.Length) * step, Px(4), step, Px(32));
+        }
+        keysBar[3].Width = Math.Max(1, end - pins.Length * step - keysBar[3].Left);
+    }
     void SetupToolbar()
     {
         Controls.Add(toolbar);
@@ -90,10 +137,12 @@ partial class Browser
             int x = i < 4 ? i * step : i == 7 ? width - step : end + (i - 4) * step;
             key.SetBounds(x, Px(4), i == 3 ? Math.Max(1, end - x) : step, Px(32)); key.Invalidate();
         }
+        PositionPins(step, end);
     }
     void ToolbarState()
     {
         if (!data.Toolbar || current == null) return;
+        if (displayedPins != PinSignature()) ToolbarLayout(toolbar.Left, toolbar.Top, toolbar.Width);
         keysBar[0].Enabled = active?.CanBack == true; keysBar[1].Enabled = active?.CanForward == true;
         bool busy = active?.Loading == true;
         keysBar[2].Text = busy ? "\uE711" : "\uE72C";

@@ -1,0 +1,163 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+namespace Search;
+
+partial class Browser
+{
+    readonly Dictionary<(string profile, string id), Form> extensionWindows = [];
+    async void ExtensionTask(Func<Task> run)
+    {
+        try { await run(); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { if (!IsDisposed) MessageBox.Show(this, ex.Message, "Extensions"); }
+    }
+    string ExtensionDirectory(string profileName, string id)
+    {
+        if (StorePackage.ParseId(id) != id) throw new InvalidDataException("Invalid extension ID");
+        if (library.ExtensionFolders.TryGetValue(id, out var folder)) return folder;
+        return Directory.EnumerateDirectories(Path.Combine(Program.Root, "Extensions", profileName, id)).OrderByDescending(Directory.GetLastWriteTimeUtc).First();
+    }
+    Bitmap? ReadExtensionIcon(string id)
+    {
+        try
+        {
+            var dir = ExtensionDirectory(session.Profile, id);
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir, "manifest.json")));
+            var root = doc.RootElement;
+            if (!(root.TryGetProperty("action", out var action) && action.TryGetProperty("default_icon", out var icons)) && !root.TryGetProperty("icons", out icons)) return null;
+            var file = icons.ValueKind == System.Text.Json.JsonValueKind.String ? icons.GetString() : icons.EnumerateObject().OrderBy(x => int.TryParse(x.Name, out var size) ? Math.Abs(size - 32) : int.MaxValue).First().Value.GetString();
+            if (string.IsNullOrWhiteSpace(file) || !file.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
+            string path = dir;
+            foreach (var part in file.TrimStart('/').Split('/'))
+            {
+                if (part is "" or "." or ".." || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+                path = Path.Combine(path, part);
+                if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return null;
+            }
+            if (new FileInfo(path).Length > 1048576) return null;
+            using var image = Image.FromFile(path);
+            return new Bitmap(image, new Size(48, 48));
+        }
+        catch (Exception) { return null; }
+    }
+    ExtensionPages PagesFor(CoreWebView2Profile profile, string id)
+    {
+        try
+        {
+            return ExtensionPages.Read(id, ExtensionDirectory(profile.ProfileName, id));
+        }
+        catch (Exception) { return new(null, null); }
+    }
+    bool SameProfile(string profile) => !IsDisposed && !current.Private && session.Profile.Equals(profile, StringComparison.OrdinalIgnoreCase);
+    async Task ShowExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension, Uri page, bool settings, Control anchor)
+    {
+        string name = profile.ProfileName, id = extension.Id;
+        if (!SameProfile(name) || !extension.IsEnabled) return;
+        var key = (name, id);
+        if (extensionWindows.TryGetValue(key, out var old)) old.Close();
+        var area = Screen.FromControl(anchor).WorkingArea;
+        var size = new Size(Math.Min(Px(settings ? 950 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : 535), area.Height - Px(84)));
+        var host = new Form
+        {
+            Text = extension.Name,
+            ShowInTaskbar = false,
+            BackColor = paper,
+            StartPosition = FormStartPosition.Manual,
+            FormBorderStyle = settings ? FormBorderStyle.Sizable : FormBorderStyle.SizableToolWindow,
+            ClientSize = size,
+            KeyPreview = true
+        };
+        var point = anchor == this ? Cursor.Position : anchor.PointToScreen(new Point(anchor.Width, anchor.Height));
+        host.Location = settings ? new Point(area.Left + (area.Width - host.Width) / 2, area.Top + (area.Height - host.Height) / 2) :
+            new Point(Math.Clamp(point.X - host.Width, area.Left, Math.Max(area.Left, area.Right - host.Width)), Math.Clamp(point.Y + Px(4), area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+        extensionWindows[key] = host;
+        host.FormClosed += (_, _) => extensionWindows.Remove(key);
+        host.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.Close(); };
+        host.Show(this);
+        try
+        {
+            var view = await LoadExtensionPage(host, name, id, page);
+            if (host.IsDisposed) return;
+            view.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.BeginInvoke(host.Close); };
+            view.Focus();
+            if (!settings) host.Deactivate += (_, _) => { if (!host.IsDisposed) host.BeginInvoke(() => { if (!host.IsDisposed && !host.ContainsFocus) host.Close(); }); };
+        }
+        catch (Exception) { if (!host.IsDisposed) { host.Close(); throw; } }
+    }
+    void Extensions() => ExtensionTask(() => OpenExtensions(keysBar[6].Visible ? keysBar[6] : this));
+    async Task OpenExtensions(Control anchor, string? shortcut = null, bool manage = false)
+    {
+        if (ProfileView is not { } c || current.Private) { MessageBox.Show(this, "Abra uma página em uma aba normal deste perfil.", "Extensions"); return; }
+        var profile = c.Profile;
+        var name = profile.ProfileName;
+        var all = await profile.GetBrowserExtensionsAsync();
+        if (!SameProfile(name) || anchor.IsDisposed) return;
+        var menu = Popup();
+        foreach (var ext in all.OrderBy(e => e.Name))
+        {
+            var id = ext.Id;
+            if (shortcut != null && shortcut != id) continue;
+            var pages = PagesFor(profile, id);
+            var enabled = ext.IsEnabled;
+            if (shortcut != null && !manage && enabled && (pages.Popup ?? pages.Options) is { } target)
+            {
+                menu.Dispose();
+                await ShowExtension(profile, ext, target, pages.Popup == null, anchor); return;
+            }
+            ToolStrip sub = shortcut == null ? Branch(menu, ext.Name + (enabled ? "" : " · Off")) : menu;
+            if (shortcut != null) { Entry(sub, ext.Name, enabled: false); Rule(sub); }
+            void Open(Uri? uri, bool options) { if (uri != null) ExtensionTask(() => ShowExtension(profile, ext, uri, options, anchor)); }
+            Entry(sub, "Open panel", () => Open(pages.Popup, false), enabled: enabled && pages.Popup != null).Tag = "window";
+            Entry(sub, "Options…", () => Open(pages.Options, true), enabled: enabled && pages.Options != null).Tag = "gearshape";
+            if (pages.Popup == null && pages.Options == null) Entry(sub, "No declared panel or options", enabled: false);
+            Rule(sub);
+            var owner = library;
+            bool pinned = owner.ExtensionPins.ContainsKey(id);
+            Entry(sub, pinned ? "Unpin from Toolbar" : "Pin to Toolbar", () =>
+            {
+                if (pinned) owner.ExtensionPins.Remove(id);
+                else { owner.ExtensionPins[id] = ext.Name; data.Toolbar = true; }
+                RefreshExtensionBars();
+            });
+            Entry(sub, enabled ? "Disable" : "Enable", () => ExtensionTask(async () =>
+            {
+                await ext.EnableAsync(!enabled); ClosePanels(name, id);
+            }));
+            Entry(sub, "Remove…", () => ExtensionTask(async () =>
+            {
+                if (await RemoveExtension(profile, ext))
+                {
+                    owner.ExtensionFolders.Remove(id); owner.ExtensionPins.Remove(id);
+                    ClosePanels(name, id); RefreshExtensionBars();
+                }
+            }));
+        }
+        if (menu.Items.Count == 0) Entry(menu, "No extensions installed", enabled: false);
+        if (shortcut == null)
+        {
+            Rule(menu);
+            Entry(menu, "Chrome Web Store", () => New("https://chromewebstore.google.com/"));
+            Entry(menu, "Install by link or ID…", () => _ = InstallFromStore(profile));
+            Entry(menu, "Load unpacked…", () => ExtensionTask(async () =>
+            {
+                using var dialog = new FolderBrowserDialog();
+                if (dialog.ShowDialog(this) != DialogResult.OK || !Confirm("A extensão poderá acessar seus sites. Confiar nesta pasta?")) return;
+                var owner = library;
+                var installed = await profile.AddBrowserExtensionAsync(dialog.SelectedPath);
+                owner.ExtensionFolders[installed.Id] = dialog.SelectedPath; Program.Dirty = true;
+            }));
+        }
+        else if (!all.Any(e => e.Id == shortcut)) Entry(menu, "Unpin", () => { library.ExtensionPins.Remove(shortcut); RefreshExtensionBars(); });
+        if (anchor == this) menu.Show(Cursor.Position);
+        else menu.Show(anchor, new Point(anchor.Width, anchor.Height), ToolStripDropDownDirection.BelowLeft);
+    }
+    static void ClosePanels(string name, string id)
+    {
+        foreach (var browser in Program.Open.ToArray()) if (browser.extensionWindows.TryGetValue((name, id), out var panel)) panel.Close();
+    }
+    static void RefreshExtensionBars()
+    {
+        Program.Dirty = true;
+        foreach (var window in Program.Open.ToArray()) window.LayoutFrame();
+    }
+}

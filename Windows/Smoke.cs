@@ -265,10 +265,20 @@ partial class Browser
         library.For("fixture.test").Hidden.Add("#banner");
         await InstallStyles(current,web);
         var fixture=CrxFixture.Make();
-        var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions"));
+        var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions",web.Profile.ProfileName));
         var extension=await web.Profile.AddBrowserExtensionAsync(package.DirectoryPath);
         if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
-        var pages=ExtensionPages.Read(extension.Id,package.DirectoryPath);
+        var pages=PagesFor(web.Profile,extension.Id);
+        if(pages.Popup==null||pages.Options==null)throw new Exception("Missing manifest pages");
+        library.ExtensionPins[extension.Id]=extension.Name;
+        data.Toolbar=true;LayoutFrame();
+        if(pinKeys.Count!=1 || pinKeys[0].Left<keysBar[3].Right)throw new Exception("Extension pin overlap");
+        CaptureFrame("sidebar-extension");
+        await OpenExtensions(pinKeys[0],extension.Id);
+        var panel=extensionWindows.Values.Single();
+        if(panel.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2.DocumentTitle!="Panel")throw new Exception("Pinned panel failed");
+        panel.Close();
+        library.ExtensionPins.Clear();data.Toolbar=false;LayoutFrame();
         using(var window=new Form()){
             window.Show(this);
             var popup=await LoadExtensionPage(window,web.Profile.ProfileName,extension.Id,pages.Popup!);
