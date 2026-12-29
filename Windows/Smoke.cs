@@ -42,6 +42,7 @@ partial class Browser
             var alpha=Enumerable.Range(0,radius).Select(x=>PageCorner.Coverage(radius,x,0)).ToArray();
             if(alpha[0]!=255||alpha[^1]>=10||!alpha.Any(a=>a>10&&a<245)||!alpha.SequenceEqual(alpha.OrderDescending()))throw new Exception("Corner coverage "+radius);
         }
+        if(!Font.Name.StartsWith("Inter") || !input.Font.Name.StartsWith("Inter"))throw new Exception("Bundled Inter not active: "+Font.Name);
         var originalTheme=data.Theme;
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
@@ -63,6 +64,16 @@ partial class Browser
             }
             if(dark)Single("blank");
             Single("settings",Settings);
+            if(dark){
+                var options=own!.Controls.OfType<MaterialPanel>().SelectMany(c=>c.Controls.OfType<SettingButton>()).ToList();
+                options.First(b=>b.AccessibleName=="Appearance").PerformClick();
+                var passwords=options.First(b=>b.AccessibleName=="Passwords");
+                passwords.Hot=true;
+                CaptureFrame("panel-appearance-hover");passwords.Hot=false;
+                options.First(b=>b.AccessibleName=="Passwords").PerformClick();
+                CaptureFrame("panel-passwords");
+                options.First(b=>b.AccessibleName=="General").PerformClick();
+            }
             Single("History",History);
             Single("Bookmarks",Bookmarks);
             Single("Downloads",Downloads);
@@ -87,11 +98,22 @@ partial class Browser
                 throw new Exception("Sidebar toggle obscured");
         }
         CheckToggle();
+        async Task CheckDrag(string fileName){
+            var before=session.Tabs[4];
+            tabs.TestDrag(4,6,false);
+            await Task.Delay(135);
+            CaptureFrame(fileName);
+            tabs.TestDrag(4,6,true);
+            if(session.Tabs[6]!=before)throw new Exception("Drop order "+fileName);
+            tabs.TestDrag(6,4,false);tabs.TestDrag(6,4,true);
+            if(session.Tabs[4]!=before)throw new Exception("Reverse order "+fileName);
+        }
         CaptureFrame("sidebar");
+        await CheckDrag("sidebar-drag");
         compactButton.PerformClick();
         if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
         CheckToggle();
-        EndMorph();CaptureFrame("sidebar-icons");
+        EndMorph();CaptureFrame("sidebar-icons");await CheckDrag("sidebar-drag-icons");
         data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
         data.Theme="Claro";Theme();
         compactButton.PerformClick();
@@ -127,7 +149,7 @@ partial class Browser
         data.Theme=oldLook;Theme();
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");
         session.Side=false;LayoutFrame();
-        CaptureFrame("horizontal");
+        CaptureFrame("horizontal");await CheckDrag("sidebar-drag-top");
         session.Folded=true;LayoutFrame();
         if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded strip");
         session.Side=true;LayoutFrame();

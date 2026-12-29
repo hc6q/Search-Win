@@ -73,6 +73,7 @@ static class Program
     static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        Typography.Load();
         Directory.CreateDirectory(Root);
         using var mutex = new Mutex(true, @"Local\hc6q.SearchWin", out var acquired);
         if (!acquired) { Desktop.Send(args.FirstOrDefault()); return; }
@@ -160,7 +161,7 @@ partial class Browser : Form
     public Browser(Session s)
     {
         session = s;
-        Font = new Font("Segoe UI", 10);
+        Font = Typography.UI(9.75f);
         MinimumSize = new Size(660, 420);
         ClientSize = new Size(1180, 780);
         Text = "Search";
@@ -168,7 +169,7 @@ partial class Browser : Form
         Controls.AddRange(corners);
         SetFrame();
         SetupToolbar(); SetupHome();
-        InstallLiveGlass();
+        InstallLiveGlass(); InstallMaterial();
         InstallCompact();
         InstallStoreButton();
         EditMenu(input);
@@ -261,6 +262,7 @@ partial class Browser : Form
             catch { data.Wallpaper = ""; }
         }
         else if (data.Wallpaper.StartsWith('#')) stage.BackColor = ColorTranslator.FromHtml(data.Wallpaper);
+        PrepareMaterial();
         foreach (var (p, l) in live) if (l.Core is { } c) Configure(p, c);
         if (current != null) { RefreshTabs(); if (own != null) RenderOwn(); }
     }
@@ -269,6 +271,7 @@ partial class Browser : Form
     {
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
+        ApplyBackdrop();
         bool side = session.Side;
         int column = Compact ? Px(52) : Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;

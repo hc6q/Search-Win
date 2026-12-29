@@ -67,6 +67,12 @@ sealed class ToolKey : Button
             }
         }
         if (LocationKey) r.Inflate(-Height / 2, 0);
+        if (!LocationKey)
+        {
+            string glyph = Text switch { "\uE76B" => "back", "\uE76C" => "next", "\uE72C" => "reload", "\uE711" => "stop", "\uE734" => "bookmark", "\uE896" => "download", "\uEA86" => "puzzlepiece.extension", _ => "more" };
+            int size = Height / 2;
+            Symbols.Draw(g, glyph, new((Width - size) / 2, (Height - size) / 2, size, size), Enabled ? ForeColor : SystemColors.GrayText); return;
+        }
         TextRenderer.DrawText(g, Text, Font, r, Enabled ? ForeColor : SystemColors.GrayText, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, r);
     }
@@ -81,7 +87,7 @@ partial class Browser
         void Add(string glyph, string name, Action run)
         {
             var key = new ToolKey { Text = glyph, AccessibleName = name, LocationKey = glyph == "" };
-            if (!key.LocationKey) key.Font = new Font("Segoe MDL2 Assets", 11);
+
             key.Click += (_, _) => run(); tip.SetToolTip(key, name);
             keysBar.Add(key); toolbar.Controls.Add(key);
         }

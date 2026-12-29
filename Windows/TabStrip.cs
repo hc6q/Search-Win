@@ -113,6 +113,7 @@ sealed partial class TabStrip : Panel
     }
     public TabStrip()
     {
+        glide.Tick += (_, _) => StepDrag();
         sheen.Tick += (_, _) =>
         {
             if (!GlassEnabled || !Motion || !Visible || FindForm() is not { } window || (Form.ActiveForm != window && !window.ContainsFocus) || selected == null) return;
@@ -242,6 +243,7 @@ sealed partial class TabStrip : Panel
     public void RedrawPage(Page page) => DirtyCell(pages.IndexOf(page));
     public void Display(List<Page> items, Page current, bool side, bool compact, bool cycling = false)
     {
+        if (dragging && (sourceIndex >= items.Count || items[sourceIndex] != pressed || compact != icons || vertical != side)) CancelDrag();
         bool layoutChanged = icons != compact || vertical != side || lastSize != ClientSize;
         lastSize = ClientSize;
         bool reveal = selected != current || layoutChanged;
@@ -308,21 +310,29 @@ sealed partial class TabStrip : Panel
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;
-            normalFont = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
-            smallFont = new Font("Segoe UI", U(8), FontStyle.Bold, GraphicsUnit.Pixel);
+            normalFont = Typography.UI(U(13), true, GraphicsUnit.Pixel);
+            smallFont = Typography.UI(U(9), true, GraphicsUnit.Pixel);
             symbolFont = new Font("Segoe MDL2 Assets", U(14), GraphicsUnit.Pixel);
         }
         var font = normalFont!; var small = smallFont!;
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
         if (!highlight.IsEmpty) Tile(highlight, wash);
-        void Draw(int i)
+        void Draw(int i, bool lifted = false)
         {
-            var cell = Cell(i);
+            if (dragging && !lifted && i == sourceIndex) return;
+            var cell = lifted ? carried : Cell(i);
+            if (dragging && !lifted && shifts.TryGetValue(i, out var shift)) cell.Offset(Point.Round(shift));
+            if (lifted)
+            {
+                var shadow = cell; shadow.Offset(0, U(3));
+                for (int d = 3; d >= 0; d--) Surface.Fill(g, Rectangle.Inflate(shadow, d, d), U(12), Color.FromArgb(19, Color.Black));
+                Surface.Fill(g, cell, U(12), BackColor);
+            }
             if (!cell.IntersectsWith(e.ClipRectangle)) return;
             bool plus = i == pages.Count, pin = i < pins;
             var p = plus ? null : pages[i];
             if (icons && p?.Pinned == true) pin = true;
-            bool active = p != null && p == selected, hot = plus ? plusHover : hover == p;
+            bool active = lifted || p != null && p == selected, hot = !dragging && (plus ? plusHover : hover == p);
             if ((pin && !active || active && highlight.IsEmpty || hot && !active) && !cell.IntersectsWith(highlight))
             {
                 var lens = cell;
@@ -342,9 +352,7 @@ sealed partial class TabStrip : Panel
             }
             else if (Address.Internal(p!.Url) is string internalTitle)
             {
-                var symbol = symbolFont!;
-                string glyph = internalTitle switch { "Settings" => "\ue713", "Bookmarks" => "\ue82d", "History" => "\ue81c", _ => "\ue896" };
-                TextRenderer.DrawText(g, glyph, symbol, icon, color, flags | TextFormatFlags.HorizontalCenter);
+                Symbols.Draw(g, internalTitle switch { "Settings" => "gearshape", "Bookmarks" => "bookmark", "History" => "history", _ => "download" }, icon, color);
             }
             else if (icons && p.Url == "" && p.Title == "" && !p.Private)
             {
@@ -420,6 +428,7 @@ sealed partial class TabStrip : Panel
         for (int i = firstPin; i < lastPin; i++) Draw(i);
         int first = pins + Math.Max(0, (Offset - rowsTop) / extent);
         for (int i = first; i <= pages.Count && (i - pins) * extent + rowsTop < Offset + Length; i++) Draw(i);
+        if (dragging) Draw(sourceIndex, true);
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -429,11 +438,13 @@ sealed partial class TabStrip : Panel
         closeDown = icons ? i >= 0 && closeVisible && pressed == selected && CloseBox(i).Contains(e.Location)
             : i >= pins && i < pages.Count && e.X > Cell(i).Right - U(24);
         if (wheelStart != 0) { StopMotion(); HoverAt(i); }
+        if (e.Button == MouseButtons.Left) StartDrag(i, e.Location);
         if (i < 0 && e.Button == MouseButtons.Left) DragFrame?.Invoke();
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (e.Button == MouseButtons.Left && MoveDrag(e.Location)) return;
         HoverAt(IndexAt(e.Location));
         if (GlassEnabled && hoverIndex >= 0 && Motion && lightTarget != e.X)
         {
@@ -444,6 +455,7 @@ sealed partial class TabStrip : Panel
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (EndDrag(e.Location)) return;
         int index = IndexAt(e.Location);
         if (e.Button == MouseButtons.Right && pressed == null) { EmptyMenu?.Invoke(); return; }
         if (plusDown && index == pages.Count && e.Button == MouseButtons.Left) AddPage?.Invoke();
@@ -461,7 +473,7 @@ sealed partial class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { sheen.Dispose(); priorField?.Dispose(); cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
+        if (disposing) { glide.Dispose(); sheen.Dispose(); priorField?.Dispose(); cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }

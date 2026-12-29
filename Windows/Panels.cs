@@ -11,7 +11,7 @@ partial class Browser
     Form Dialog(string title, int height)
     {
         var dialog = Card(title, 600, height + 54);
-        var headerFont = new Font("Segoe UI Semibold", 12.75f);
+        var headerFont = Typography.UI(12.75f, true);
         dialog.Disposed += (_, _) => headerFont.Dispose();
         var header = new Label
         {
@@ -69,7 +69,7 @@ partial class Browser
         const TextFormatFlags flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
         int height = TextRenderer.MeasureText(text, Font, new Size(Px(396), int.MaxValue), flags).Height;
         using var f = Card("Search", 440, Math.Max(156, 116 + (int)Math.Ceiling(height * 96d / DeviceDpi)));
-        using var captionFont = new Font("Segoe UI Semibold", 12.75f);
+        using var captionFont = Typography.UI(12.75f, true);
         var title = new Label { Text = "Search", AutoSize = true, Font = captionFont, Location = new(Px(19), Px(14)) };
         var body = new Label { Text = text, UseMnemonic = false };
         body.SetBounds(Px(19), Px(48), Px(402), height + Px(6));

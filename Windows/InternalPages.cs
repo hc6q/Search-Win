@@ -34,7 +34,7 @@ partial class Browser
     {
         ClearOwn();
         if (Address.Internal(current.Url) is not string title) return;
-        var host = own = new Panel { Dock = DockStyle.Fill, BackColor = paper, ForeColor = ink, AutoScroll = true };
+        var host = own = new MaterialPanel { Dock = DockStyle.Fill, BackColor = paper, ForeColor = ink, AutoScroll = true };
         stage.Controls.Add(host);
         host.BringToFront();
         if (title == "Settings")
@@ -47,7 +47,7 @@ partial class Browser
     }
     static Font PageFont(Control owner, float size, bool strong = false, string? face = null)
     {
-        var font = new Font(face ?? (strong ? "Segoe UI Semibold" : "Segoe UI"), size * .75f);
+        var font = face == null ? Typography.UI(size * .75f, strong) : new Font(face, size * .75f);
         owner.Disposed += (_, _) => font.Dispose();
         return font;
     }

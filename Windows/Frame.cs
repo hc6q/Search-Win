@@ -202,7 +202,7 @@ partial class Browser
         tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
         address.Controls.Add(input);
         input.BorderStyle = BorderStyle.None;
-        input.Font = new Font("Segoe UI", 11.625f);
+        input.Font = Typography.UI(11.625f);
         input.Prompt = "Enter a web address";
         matches.BorderStyle = BorderStyle.None;
         matches.DrawMode = DrawMode.OwnerDrawFixed;
@@ -224,6 +224,7 @@ partial class Browser
         address.VisibleChanged += (_, _) => stage.Invalidate();
         stage.Paint += (_, e) =>
         {
+            if (current?.Url == "" && stage.BackgroundImage == null && own == null) PaintMaterial(stage, e.Graphics);
             if (!address.Visible || SystemInformation.HighContrast) return;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
