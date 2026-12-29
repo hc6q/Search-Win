@@ -220,6 +220,9 @@ partial class Browser
         tabs.AddPage += () => { if (IsEmpty(current)) FocusAddress(); else New(); };
         tabs.DragFrame += DragFrame;
         tabs.EmptyMenu += () => ColumnMenu().Show(Cursor.Position);
+        tabs.IsPlaying = p => live.GetValueOrDefault(p)?.Audible == true;
+        tabs.IsLoading = p => live.GetValueOrDefault(p)?.Loading == true;
+        tabs.ToggleAudio += ToggleTabAudio;
         tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
         address.Controls.Add(input);
         input.BorderStyle = BorderStyle.None;

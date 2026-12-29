@@ -103,7 +103,8 @@ sealed class Live
     public required WebView2 View;
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
-    public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
+    public ulong Navigation;
+    public bool Audible, CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
     public int Downloads;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;

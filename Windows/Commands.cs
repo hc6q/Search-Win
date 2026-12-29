@@ -280,7 +280,7 @@ partial class Browser
         Item("Copy Address", () => Copy(p.Url), page);
         Item("Copy as Markdown Link", () => Copy("[" + p.Label.Replace("]", "\\]") + "](" + p.Url.Replace(")", "%29") + ")"), page);
         Item("Copy Clean Link", () => Copy(Address.Clean(p.Url)), page);
-        Item(p.Muted ? "Unmute Tab" : "Mute Tab", () => { p.Muted = !p.Muted; if (live.GetValueOrDefault(p)?.Core is { } core) core.IsMuted = p.Muted; });
+        Item(p.Muted ? "Unmute Tab" : "Mute Tab", () => ToggleTabAudio(p));
         if (live.TryGetValue(p, out var l) && l.Core is { } c)
         {
             Item("Put to Sleep", async () =>

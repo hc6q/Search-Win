@@ -19,11 +19,12 @@ static class InterfaceText
         }
         finally { g.TextRenderingHint = old; }
     }
-    public static void Draw(Graphics g, string? value, Font font, Rectangle box, Color ink, TextFormatFlags flags)
+    public static void Draw(Graphics g, string? value, Font font, Rectangle box, Color ink, TextFormatFlags flags, int fade = 0)
     {
         if (string.IsNullOrEmpty(value) || box.Width <= 0 || box.Height <= 0) return;
         if (SystemInformation.HighContrast || (flags & TextFormatFlags.RightToLeft) != 0 || NeedsFallback(value))
         {
+            if (fade > 0) box.Width = Math.Max(0,box.Width-fade);
             TextRenderer.DrawText(g, value, font, box, ink, flags);
             return;
         }
@@ -32,7 +33,18 @@ static class InterfaceText
         format.Trimming = StringTrimming.EllipsisCharacter;
         format.Alignment = (flags & TextFormatFlags.HorizontalCenter) != 0 ? StringAlignment.Center : (flags & TextFormatFlags.Right) != 0 ? StringAlignment.Far : StringAlignment.Near;
         format.LineAlignment = StringAlignment.Center;
-        using var brush = new SolidBrush(ink);
+        // Hold the title layout still as the close button appears (SideRow.withCross).
+        using Brush brush = fade > 0 && box.Width > 2 * fade
+            ? new System.Drawing.Drawing2D.LinearGradientBrush(box, ink, Color.Transparent, 0f)
+              {
+                  InterpolationColors = new System.Drawing.Drawing2D.ColorBlend
+                  {
+                      Colors = [ink, ink, Color.FromArgb(0,ink), Color.FromArgb(0,ink)],
+                      Positions = [0, 1f-2f*fade/box.Width, 1f-(float)fade/box.Width, 1]
+                  }
+              }
+            : new SolidBrush(ink);
+        if (fade > 0 && box.Width <= 2*fade) box.Width = Math.Max(0, box.Width-fade);
         var old = g.TextRenderingHint;
         try
         {

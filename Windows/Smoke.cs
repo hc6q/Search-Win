@@ -186,12 +186,35 @@ partial class Browser
         tabs.TestCancelClose(4);
         if(!session.Tabs.SequenceEqual(beforeCancel)) throw new Exception("Cancelled close changed tabs");
         CaptureFrame("sidebar");
+        void CheckTabStatus(string file){
+            var before=current;
+            var play=tabs.IsPlaying;var busy=tabs.IsLoading;
+            var target=session.Tabs[5];
+            var original=target.Title;
+            target.Title="Mac Studio — Apple • Technical specifications and features";
+            tabs.IsPlaying=p=>p==target || p==session.Tabs[0];
+            tabs.IsLoading=p=>p==session.Tabs[6];
+            tabs.TestSpeaker(5);
+            if(!target.Muted||before!=current)throw new Exception("Background audio action selected tab");
+            tabs.TestSpeaker(0);
+            if(!session.Tabs[0].Muted||before!=current)throw new Exception("Pinned audio target");
+            tabs.TestSpeaker(0);
+            if(!Compact)tabs.TestCloseHover(5);
+            CaptureFrame(file);
+            tabs.TestSpeaker(5);
+            if(target.Muted||before!=current)throw new Exception("Unmute changed selection");
+            tabs.TestCloseHover(-1);
+            target.Title=original;tabs.IsPlaying=play;tabs.IsLoading=busy;
+            tabs.Invalidate();
+        }
+        CheckTabStatus("sidebar-status");
         tabs.TestCloseHover(5);CaptureFrame("sidebar-hover");tabs.TestCloseHover(-1);
         await CheckDrag("sidebar-drag");
         compactButton.PerformClick();
         if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
         CheckToggle();
         EndMorph();CaptureFrame("sidebar-icons");await CheckDrag("sidebar-drag-icons");
+        CheckTabStatus("sidebar-status-icons");
         data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
         data.Theme="Claro";Theme();
         compactButton.PerformClick();
@@ -224,10 +247,12 @@ partial class Browser
         var oldLook=data.Theme;
         data.Theme="Escuro";Theme();
         CaptureFrame("sidebar-dark"); CaptureMenu(AppMenu(),"dark","Tabs");
+        CheckTabStatus("sidebar-status-dark");
         data.Theme=oldLook;Theme();
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");
         session.Side=false;LayoutFrame();
         CaptureFrame("horizontal");tabs.TestCloseHover(5);CaptureFrame("sidebar-hover-top");tabs.TestCloseHover(-1);await CheckDrag("sidebar-drag-top");
+        CheckTabStatus("sidebar-status-top");
         session.Folded=true;LayoutFrame();
         if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded strip");
         session.Side=true;LayoutFrame();
@@ -316,6 +341,10 @@ partial class Browser
             if(hit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
         CaptureFrame("sidebar-page");
+        ToggleTabAudio(current);
+        if(!web.IsMuted || active!.Loading)throw new Exception("WebView mute or navigation state");
+        ToggleTabAudio(current);
+        if(web.IsMuted)throw new Exception("WebView unmute");
         await ProbeBlocker(web.Profile);
         var oldTheme=data.Theme;
         data.Theme="Escuro"; Theme();

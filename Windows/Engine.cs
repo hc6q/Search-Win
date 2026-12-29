@@ -53,6 +53,12 @@ partial class Browser
             Configure(p, c);
             view.ZoomFactor = p.Zoom;
             c.IsMuted = p.Muted;
+            c.IsDocumentPlayingAudioChanged += (_, _) =>
+            {
+                if (view.IsDisposed) return;
+                l.Audible = c.IsDocumentPlayingAudio;
+                tabs.RedrawPage(p);
+            };
             c.Settings.AreHostObjectsAllowed = false;
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
@@ -97,7 +103,7 @@ partial class Browser
                 if (l.Preview && l.StartingPreview && (e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)))
                 {
                     l.StartingPreview = false;
-                    l.Loading = true;
+                    l.Navigation = e.NavigationId; l.Loading = true; tabs.RedrawPage(p);
                     return;
                 }
                 if (l.Preview && e.Uri != "about:blank")
@@ -109,7 +115,7 @@ partial class Browser
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
                 restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
-                l.Loading = true; l.Reading = false;
+                l.Navigation = e.NavigationId; l.Loading = true; l.Reading = false; tabs.RedrawPage(p);
                 if (p == current) { head.Loading = true; head.Invalidate(); ToolbarState(); }
             };
             c.HistoryChanged += (_, _) =>
@@ -166,7 +172,7 @@ partial class Browser
 #if SMOKE
                 File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
 #endif
-                l.Loading = false;
+                if (l.Navigation == e.NavigationId) { l.Loading = false; tabs.RedrawPage(p); }
                 if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
                     if (restoreY > 0 && p.Url == c.Source)

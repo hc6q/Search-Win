@@ -34,9 +34,9 @@ sealed partial class TabStrip : Panel
     Size lastSize;
     int hoverIndex = -1;
     readonly System.Windows.Forms.Timer dwell = new() { Interval = 500 };
-    Font? normalFont, smallFont, symbolFont;
+    Font? normalFont, smallFont;
     int fontDpi;
-    void DropFonts() { normalFont?.Dispose(); smallFont?.Dispose(); symbolFont?.Dispose(); }
+    void DropFonts() { normalFont?.Dispose(); smallFont?.Dispose(); }
     void DirtyCell(int index)
     {
         if (index < 0 || index > pages.Count || extent == 0) return;
@@ -62,6 +62,7 @@ sealed partial class TabStrip : Panel
     {
         var next = pages.ElementAtOrDefault(index);
         if (index == hoverIndex && hover == next && plusHover == (index == pages.Count)) return;
+        speakerHot = false;
         dwell.Stop(); closeVisible = false; closeHot = false;
 
         DirtyCell(hoverIndex); hoverIndex = index; DirtyCell(index);
@@ -88,6 +89,7 @@ sealed partial class TabStrip : Panel
     bool Dark => BackColor.GetBrightness() < .5;
     public TabStrip()
     {
+        rotation.Tick += (_, _) => Turn();
         glide.Tick += (_, _) => StepDrag();
 
         pulse.Tick += (_, _) => Animate();
@@ -259,7 +261,6 @@ sealed partial class TabStrip : Panel
             DropFonts(); fontDpi = DeviceDpi;
             normalFont = Typography.Medium(13f * DeviceDpi / 96, GraphicsUnit.Pixel);
             smallFont = Typography.UI(9f * DeviceDpi / 96, true, GraphicsUnit.Pixel);
-            symbolFont = new Font("Segoe MDL2 Assets", U(14), GraphicsUnit.Pixel);
         }
         var font = normalFont!; var small = smallFont!;
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
@@ -290,7 +291,11 @@ sealed partial class TabStrip : Panel
             var color = active ? ForeColor : plus && !hot ? faint : muted;
             var icon = new Rectangle(cx - U(7), mid - U(7), U(15), U(15));
             if (icons) icon = new Rectangle(cx - U(9), mid - U(9), U(18), U(18));
-            if (plus)
+            bool loading = p != null && IsLoading?.Invoke(p)==true;
+            bool tile = icons || pin;
+            if (tile && loading)
+                Ring(g,i,new Rectangle(cx-U(6),mid-U(6),U(12),U(12)),muted);
+            else if (plus)
             {
                 using var pen = new Pen(color, Math.Max(1, U(1)));
                 g.DrawLine(pen, cx - U(4), mid, cx + U(4), mid);
@@ -326,6 +331,8 @@ sealed partial class TabStrip : Panel
                 string initial = p.Initial;
                 InterfaceText.Draw(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 163 : 132) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
+            if (p != null && !loading && Audible(p))
+                Speaker(g,SpeakerBox(cell,tile),p,hot && speakerHot,muted);
             if (icons)
             {
                 if (p is { Private: true, Url.Length: > 0 })
@@ -333,12 +340,6 @@ sealed partial class TabStrip : Panel
                     var privacy = new Rectangle(cell.Right - U(11), cell.Top, U(11), U(11));
                     Surface.Fill(g, privacy, U(6), ForeColor);
                     InterfaceText.Draw(g, "P", small, privacy, BackColor, flags | TextFormatFlags.HorizontalCenter);
-                }
-                if (p?.Muted == true)
-                {
-                    var badge = new Rectangle(cell.Right - U(13), cell.Bottom - U(13), U(14), U(14));
-                    Surface.Fill(g, badge, U(7), BackColor);
-                    TextRenderer.DrawText(g, "\ue74f", symbolFont!, badge, muted, flags | TextFormatFlags.HorizontalCenter);
                 }
                 if (active && hot && closeVisible && !pin)
                 {
@@ -353,9 +354,10 @@ sealed partial class TabStrip : Panel
             }
             if (pin || plus && !vertical) return;
             int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
-            var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (hot && !plus ? 25 : 10)), cell.Height);
-            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
-            InterfaceText.Draw(g, text, font, label, color, flags);
+            var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (loading ? 28 : 10)), cell.Height);
+            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Group == "" ? "" : p.Group + "  /  ") + p.Label;
+            InterfaceText.Draw(g, text, font, label, color, flags, hot && !plus && !loading ? U(16) : 0);
+            if (loading && !hot) Ring(g,i,new Rectangle(cell.Right-U(20),mid-U(5),U(10),U(10)),muted);
             if (hot && !plus)
             {
                 var target = CloseTarget(cell);
@@ -381,6 +383,12 @@ sealed partial class TabStrip : Panel
     {
         base.OnMouseDown(e);
         int i = IndexAt(e.Location);
+        speakerPress = null;
+        if (e.Button == MouseButtons.Left && OnSpeaker(i,e.Location))
+        {
+            speakerPress = pages[i]; pressed = null; plusDown = closeDown = false;
+            DirtyCell(i); return;
+        }
         pressed = pages.ElementAtOrDefault(i); plusDown = i == pages.Count;
         closeDown = e.Button == MouseButtons.Left && OnClose(i, e.Location);
         if (closeDown) DirtyCell(i);
@@ -394,12 +402,27 @@ sealed partial class TabStrip : Panel
         if (e.Button == MouseButtons.Left && MoveDrag(e.Location)) return;
         int index = IndexAt(e.Location);
         HoverAt(index);
+        bool audio = OnSpeaker(index,e.Location);
+        if (audio != speakerHot)
+        {
+            speakerHot = audio;
+            tooltip.SetToolTip(this,audio ? (pages[index].Muted ? "Unmute Tab" : "Mute Tab") : hover?.Label ?? "");
+            DirtyCell(index);
+        }
         bool next = OnClose(index, e.Location);
         if (next != closeHot) { closeHot = next; DirtyCell(index); }
     }
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (speakerPress is {} audio && e.Button == MouseButtons.Left)
+        {
+            speakerPress = null;
+            int i = IndexAt(e.Location);
+            RedrawPage(audio);
+            if (pages.ElementAtOrDefault(i)==audio && OnSpeaker(i,e.Location)) ToggleAudio?.Invoke(audio);
+            return;
+        }
         if (EndDrag(e.Location)) return;
         int index = IndexAt(e.Location);
         if (closeDown && e.Button == MouseButtons.Left)
@@ -441,7 +464,7 @@ sealed partial class TabStrip : Panel
 #endif
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { glide.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
+        if (disposing) { rotation.Dispose(); glide.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }
