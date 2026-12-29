@@ -86,8 +86,8 @@ partial class Browser
         if (SystemInformation.HighContrast) return;
         menu.Renderer = new MenuSurface(paper.GetBrightness() < .5);
         menu.Padding = new Padding(0, Px(5), 0, Px(5));
-        menu.HandleCreated += (_, _) => Corners.Window(menu);
-        Corners.Window(menu);
+        menu.BackColor = Surface.Gray(paper.GetBrightness() < .5 ? 43 : 248);
+        Corners.Popup(menu, 11);
     }
     void EditMenu(TextBox box)
     {

@@ -315,6 +315,53 @@ partial class Browser
         }
         CaptureFrame("sidebar-page");
         await ProbeBlocker(web.Profile);
+        var oldTheme=data.Theme;
+        data.Theme="Escuro"; Theme();
+        var siteTab=current;
+        var siteView=active!.View;
+        int handoffs=0;
+        void CheckHandoff(object? sender,EventArgs args){
+            if(siteView.Visible)return;
+            if(own is not {Visible:true} || own.Bounds!=stage.ClientRectangle || own.BackColor!=paper ||
+                own.Controls.Count==0 || stage.Controls.GetChildIndex(own)!=0)
+                throw new Exception("Web page hidden before the internal page was ready");
+            handoffs++;
+        }
+        siteView.VisibleChanged+=CheckHandoff;
+        Settings();
+        var settingsTab=current;
+        for(int pass=0;pass<5;pass++){
+            SelectPage(siteTab);
+            if(own!=null || !siteView.Visible)throw new Exception("Web page not restored");
+            SelectPage(settingsTab);
+            if(ownSearch?.Focused!=true)throw new Exception("Missing settings focus");
+        }
+        siteView.VisibleChanged-=CheckHandoff;
+        if(handoffs!=6)throw new Exception("Missing page handoff");
+        CaptureFrame("panel-settings-return");
+        void CheckClip(Control popup){
+            int x=popup.Width-1,y=popup.Height-1;
+            if(popup.Region is not {} clip || clip.IsVisible(0,0)||clip.IsVisible(x,0)||clip.IsVisible(x,y)||
+                clip.IsVisible(0,y)||!clip.IsVisible(x/2,y/2))throw new Exception("Incorrect popup corners");
+        }
+        using(var dialog=Card("Test",360,210)){
+            dialog.Show(this);CheckClip(dialog);dialog.Width+=Px(36);CheckClip(dialog);dialog.Close();
+        }
+        var root=Popup();
+        var sub=Branch(root,"Settings");
+        Entry(sub,"Appearance");Entry(sub,"Privacy");Entry(sub,"Extensions");
+        root.Show(this,new Point(Px(60),Px(55)));
+        ((ToolStripMenuItem)root.Items[0]).ShowDropDown();
+        sub.Items[1].Select();root.Update();sub.Update();
+        CheckClip(root);CheckClip(sub);
+        var area=Rectangle.Inflate(Rectangle.Union(root.Bounds,sub.Bounds),Px(5),Px(5));
+        using(var capture=new Bitmap(area.Width,area.Height)){
+            using(var g=Graphics.FromImage(capture))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+            capture.Save("menu-nested-dark.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        root.Close();
+        SelectPage(siteTab);ClosePage(settingsTab,false);
+        data.Theme=oldTheme;Theme();
         Activate();active!.View.Focus();
         foreach(string colour in new[]{"#e83524","#1566fa"}){
             await web.ExecuteScriptAsync("document.body.style.background='"+colour+"'");

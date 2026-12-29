@@ -32,11 +32,16 @@ partial class Browser
     }
     void RenderOwn()
     {
-        ClearOwn();
-        if (Address.Internal(current.Url) is not string title) return;
-        var host = own = new BufferedPanel { Dock = DockStyle.Fill, BackColor = paper, ForeColor = ink, AutoScroll = true };
+        if (Address.Internal(current.Url) is not string title) { ClearOwn(); return; }
+        // Keep the previous surface intact while building the new control tree.
+        var previous = own;
+        ownSearch = null;
+        var host = new BufferedPanel
+        {
+            Visible = false, Size = stage.ClientSize, Dock = DockStyle.Fill,
+            BackColor = paper, ForeColor = ink, AutoScroll = true
+        };
         stage.Controls.Add(host);
-        host.BringToFront();
         if (title == "Settings")
         {
             int section = Array.IndexOf(SectionIds, new Uri(current.Url).AbsolutePath.Trim('/'));
@@ -44,6 +49,12 @@ partial class Browser
             SettingsPage(host);
         }
         else LibraryPage(host, title);
+        own = host;
+        host.BringToFront();
+        host.Show();
+        if (ownSearch?.CanFocus == true) ownSearch.Focus();
+        host.Refresh();
+        previous?.Dispose();
     }
     static Font PageFont(Control owner, float size, bool strong = false, string? face = null)
     {
@@ -147,7 +158,7 @@ partial class Browser
             list.BeginUpdate(); list.Items.Clear(); list.Items.AddRange(visible.ToArray()); list.EndUpdate();
             empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "Nothing downloaded yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
             count.Text = downloads ? (source.Count == 0 ? "Files land in " + (library.DownloadFolder == "" ? "Downloads" : Path.GetFileName(library.DownloadFolder)) : "Clearing the list leaves the files where they are") : source.Count + (bookmarks ? " bookmarks" : source.Count == 1 ? " page" : " pages");
-            list.Visible = visible.Count > 0; empty.Visible = !list.Visible; Fit();
+            list.Visible = visible.Count > 0; empty.Visible = visible.Count == 0; Fit();
         }
         bool EmptyFolder(Link link) => bookmarks && link.Url == "" && link.Group != "";
         void NewBookmark(string? folder = null)
@@ -251,6 +262,6 @@ partial class Browser
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; PickLink(visible[0]); }
         };
         card.Controls.AddRange([list, empty]); host.Controls.AddRange([heading, field, card, rule, count]);
-        host.Resize += (_, _) => Fit(); RefreshList(); if (!downloads) search.Focus();
+        host.Resize += (_, _) => Fit(); RefreshList();
     }
 }

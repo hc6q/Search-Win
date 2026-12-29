@@ -22,7 +22,7 @@ partial class Browser
             BackColor = paper,
             ClientSize = new(Px(width), Px(height))
         };
-        f.HandleCreated += (_, _) => Corners.Window(f);
+        Corners.Popup(f, 16);
         f.Paint += (_, e) =>
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -240,6 +240,6 @@ partial class Browser
             side.Controls.Add(b); top += 32;
         }
         dialog.Resize += (_, _) => Fit();
-        filter.TextChanged += (_, _) => Build(); Fit(); Build(); filter.Focus();
+        filter.TextChanged += (_, _) => Build(); Fit(); Build();
     }
 }

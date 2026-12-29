@@ -14,6 +14,22 @@ static class Corners
         int preference = round ? 2 : 1;
         DwmSetWindowAttribute(window.Handle, 33, ref preference, sizeof(int));
     }
+    // A drawn outline alone leaves a rectangular HWND on older Windows
+    // versions and on popup classes that DWM does not round.
+    public static void Popup(Control control, int radius)
+    {
+        void Clip(object? sender, EventArgs e)
+        {
+            if (!control.IsHandleCreated || control.IsDisposed || control.Width < 2 || control.Height < 2) return;
+            using var contour = Surface.Round(control.ClientRectangle, radius * control.DeviceDpi / 96f);
+            control.Region = new Region(contour);
+        }
+        control.HandleCreated += Clip;
+        control.ClientSizeChanged += Clip;
+        control.DpiChangedAfterParent += Clip;
+        if (control is Form form) form.DpiChanged += (_, e) => Clip(form, e);
+        Clip(control, EventArgs.Empty);
+    }
     public static void Finish(Control control, int radius)
     {
         control.Paint += (_, e) =>

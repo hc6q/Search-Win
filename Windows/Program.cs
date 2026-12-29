@@ -116,7 +116,7 @@ partial class Browser : Form
     readonly Stack<Page> closed = [];
     readonly List<Page> panes = [];
     readonly TabStrip tabs = new();
-    readonly Panel stage = new();
+    readonly BufferedPanel stage = new();
     readonly PromptBox input = new();
     readonly ListBox matches = new() { IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle };
 
@@ -390,7 +390,9 @@ partial class Browser : Form
         if (companion != null && CanPair(p, companion) && !panes.Contains(p)) Pair(p, companion);
         if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         if (Address.Internal(p.Url) != null || panes.Any(t => Address.Internal(t.Url) != null)) { panes.Clear(); panes.Add(p); }
-        ClearOwn();
+        // Cover the outgoing view before hiding it, including split panes.
+        bool internalPage = Address.Internal(p.Url) != null;
+        if (internalPage) RenderOwn();
         if (p.Url == "")
         {
             if (input.TextLength > 0) input.Clear();
@@ -400,8 +402,8 @@ partial class Browser : Form
         Arrange(focusPage: p.Url != "");
         Program.Dirty = true;
         RefreshTabs(cycleOrder);
-        if (Address.Internal(p.Url) != null) RenderOwn();
-        else if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
+        if (!internalPage) ClearOwn();
+        if (!internalPage && p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
     void ClosePage(Page p, bool remember = true)
