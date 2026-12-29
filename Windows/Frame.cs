@@ -6,12 +6,13 @@ sealed class AddressSurface : Panel
 {
     public Color? Light;
     public AddressSurface() { DoubleBuffered = true; ResizeRedraw = true; }
-    protected override void OnSizeChanged(EventArgs e)
+    protected override void OnPaintBackground(PaintEventArgs e)
     {
-        base.OnSizeChanged(e);
-        if (Width < 1 || Height < 1) return;
-        using var path = Surface.Round(ClientRectangle, 14 * DeviceDpi / 96f);
-        var old = Region; Region = new Region(path); old?.Dispose();
+        if (Width < 2 || Height < 2) return;
+        var g = e.Graphics;
+        g.Clear(Parent is Browser b ? b.PageGround : Parent?.BackColor ?? BackColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        Surface.Fill(g, ClientRectangle, 14 * DeviceDpi / 96f, BackColor);
     }
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -238,18 +239,8 @@ partial class Browser
         Shown += (_, _) => { RoundWindow(); Application.AddMessageFilter(this); };
         FormClosed += (_, _) => Application.RemoveMessageFilter(this);
     }
-    void RoundWindow()
-    {
-        if (Width < 1 || Height < 1) return;
-        var old = Region;
-        if (full || WindowState != FormWindowState.Normal) Region = null;
-        else
-        {
-            using var path = Surface.Round(ClientRectangle, Px(16));
-            Region = new Region(path);
-        }
-        old?.Dispose();
-    }
+    public Color PageGround => stage.BackColor;
+    void RoundWindow() => Corners.Window(this, !full && WindowState == FormWindowState.Normal);
     void DismissAddress()
     {
         editing = false; matches.Hide();

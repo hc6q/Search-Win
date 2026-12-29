@@ -62,8 +62,7 @@ partial class Browser
         button.ForeColor = primary ? paper : ink;
         button.FlatAppearance.MouseOverBackColor = primary ? Surface.Gray(paper.GetBrightness() < .5 ? 210 : 55) : Surface.Gray(paper.GetBrightness() < .5 ? 62 : 224);
         button.FlatAppearance.MouseDownBackColor = Surface.Gray(paper.GetBrightness() < .5 ? 100 : 160);
-        using var path = Surface.Round(button.ClientRectangle, button.Height / 2f);
-        button.Region = new Region(path);
+        Corners.Finish(button, 20);
     }
     bool Confirm(string text)
     {
@@ -138,7 +137,7 @@ partial class Browser
         {
             var b = Btn(name, a); b.BackColor = selected; b.Size = new Size(Px(Math.Min(108, 530 / (extras.Length + (delete == null ? 1 : 2)))), Px(30));
             b.TabStop = true; b.Margin = new Padding(0, 0, Px(5), 0);
-            using var path = Surface.Round(b.ClientRectangle, Px(12)); b.Region = new Region(path);
+            Corners.Finish(b, 12);
             buttons.Controls.Add(b); if (needsItem) actions.Add(b);
         }
         Button("Select", SelectItem, true);

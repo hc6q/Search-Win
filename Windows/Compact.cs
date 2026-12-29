@@ -70,6 +70,7 @@ partial class Browser
     }
     void InstallCompact()
     {
+        Corners.Finish(compactButton, 7);
         Controls.Add(railMask); Controls.Add(railGhost);
         morph.Tick += (_, _) => DrawMorph();
         Resize += (_, _) => EndMorph();
@@ -114,9 +115,6 @@ partial class Browser
         int left = Compact || !top ? (rail - size) / 2 : rail - Px(38);
         int y = Compact ? Px(80) : top ? Px(12) : Px(2);
         compactButton.SetBounds(left, y, size, size);
-        using var path = Surface.Round(compactButton.ClientRectangle, Px(7));
-        var old = compactButton.Region;
-        compactButton.Region = new Region(path); old?.Dispose();
         compactButton.Invalidate();
     }
 }

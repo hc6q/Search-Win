@@ -167,6 +167,7 @@ partial class Browser : Form
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
         SetupToolbar(); SetupHome();
+        InstallLiveGlass();
         InstallCompact();
         InstallStoreButton();
         EditMenu(input);

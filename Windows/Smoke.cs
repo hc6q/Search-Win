@@ -174,6 +174,19 @@ partial class Browser
         await WaitFor(()=>active?.Palette?.Length==1024);
         await Task.Delay(300);
         CaptureFrame("sidebar-glass-page");
+        Activate();active!.View.Focus();SyncStream();
+        await Task.Delay(350);
+        File.AppendAllText("trace.log",$"Focus={ContainsFocus} streaming={streaming!=null} frames={appliedFrames}\n");
+        async Task GlassColour(string colour,Func<Color,bool> check,string fileName){
+            int before=appliedFrames;
+            await web.ExecuteScriptAsync("document.body.style.background='"+colour+"'");
+            await WaitFor(()=>appliedFrames>before && active?.Palette is {} field && check(field[512+16]));
+            await Task.Delay(190);CaptureFrame(fileName);
+        }
+        await GlassColour("#e83524",c=>c.R>c.B+70,"sidebar-live-warm");
+        await GlassColour("#1566fa",c=>c.B>c.R+70,"sidebar-live-cool");
+        await web.ExecuteScriptAsync("document.body.style.background=''");
+        await Task.Delay(370);
         using(var png=new MemoryStream(await FullPng(web))){
             using var shot=Image.FromStream(png);
             if(shot.Height<5000)throw new Exception("Full page capture");
@@ -279,7 +292,8 @@ partial class Browser
         New(url,true);
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
-        if(tabs.Field!=null||active!.Palette!=null)throw new Exception("Private sample");
+        SyncStream();
+        if(streaming!=null||tabs.Field!=null||active!.Palette!=null)throw new Exception("Private sample");
         var privateTab=current;
         var switchWatch=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }

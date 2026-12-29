@@ -84,6 +84,12 @@ sealed partial class TabStrip : Panel
     bool Dark => BackColor.GetBrightness() < .5;
     public TabStrip()
     {
+        sheen.Tick += (_, _) =>
+        {
+            if (!GlassEnabled || !Motion || !Visible || FindForm() is not {} window || (Form.ActiveForm!=window && !window.ContainsFocus) || selected == null) return;
+            DirtyCell(pages.IndexOf(selected));
+        };
+        VisibleChanged += (_, _) => sheen.Enabled = Visible;
         pulse.Tick += (_, _) => Animate();
         AutoScroll = false; DoubleBuffered = true; ResizeRedraw = true;
         MouseLeave += (_, _) => HoverAt(-1);
@@ -95,6 +101,7 @@ sealed partial class TabStrip : Panel
         };
         Scroll += (_, _) => Invalidate();
     }
+    readonly System.Windows.Forms.Timer sheen = new() { Interval = 33 };
     int Offset => offset;
     readonly System.Windows.Forms.Timer pulse = new() { Interval = 12 };
     Rectangle origin, destination, highlight;
@@ -147,7 +154,7 @@ sealed partial class TabStrip : Panel
         }
         if (priorField != null)
         {
-            if (Environment.TickCount64 - fadeStart >= 240) { priorField.Dispose(); priorField = null; }
+            if (Environment.TickCount64 - fadeStart >= 85) { priorField.Dispose(); priorField = null; }
             Invalidate();
         }
         if (wheelStart == 0 && highlight.IsEmpty && !shimmer && priorField == null) pulse.Stop();
@@ -425,7 +432,7 @@ sealed partial class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { priorField?.Dispose(); cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
+        if (disposing) { sheen.Dispose(); priorField?.Dispose(); cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }

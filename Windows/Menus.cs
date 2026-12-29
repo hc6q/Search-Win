@@ -80,13 +80,8 @@ partial class Browser
         if (SystemInformation.HighContrast) return;
         menu.Renderer = new MenuSurface(paper.GetBrightness() < .5, Frost, tabs.Field?[0]);
         menu.Padding = new Padding(0, Px(5), 0, Px(5));
-        menu.SizeChanged += (_, _) =>
-        {
-            if (menu.Width <= 2 || menu.Height <= 2) return;
-            using var shape = Surface.Round(menu.ClientRectangle, Px(11));
-            var old = menu.Region;
-            menu.Region = new Region(shape); old?.Dispose();
-        };
+        menu.HandleCreated += (_, _) => Corners.Window(menu);
+        Corners.Window(menu);
     }
     void EditMenu(TextBox box)
     {

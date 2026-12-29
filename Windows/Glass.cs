@@ -60,8 +60,7 @@ partial class Browser
             await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, buffer);
             var field = await Task.Run(() => Glass.Reduce(buffer.ToArray()));
             if (IsDisposed || l != active || epoch != l.Navigation || !Frost) return;
-            l.Palette = field; l.LastSample = Environment.TickCount64;
-            UpdateGlass();
+            ApplyPalette(l, field);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException or OutOfMemoryException or NotSupportedException) { }
         finally { pendingGlass.Remove((l, epoch)); }
@@ -116,7 +115,7 @@ partial class TabStrip
         g.DrawImageUnscaled(cachedField, 0, 0);
         if (priorField != null)
         {
-            var t = Math.Clamp((Environment.TickCount64 - fadeStart) / 240f, 0, 1);
+            var t = Math.Clamp((Environment.TickCount64 - fadeStart) / 85f, 0, 1);
             using var fade = new System.Drawing.Imaging.ImageAttributes();
             fade.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = 1 - t * t * (3 - 2 * t) });
             g.DrawImage(priorField, ClientRectangle, 0, 0, Width, Height, GraphicsUnit.Pixel, fade);
@@ -164,8 +163,13 @@ partial class TabStrip
         float radius = Math.Min(U(14), r.Height / 2f);
         var rect = new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
         using var shape = Surface.Round(rect, radius);
-        var state = g.Save();
-        g.SetClip(shape, CombineMode.Intersect);
+        // Paint the bent texture into an unmasked surface. FillPath provides
+        // subpixel coverage where a Win32 clip region would give a binary edge.
+        var output = g;
+        using var buffer = new Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using var layer = Graphics.FromImage(buffer);
+        g = layer;
+        g.TranslateTransform(-r.X, -r.Y);
         int bend = Math.Min(U(6), r.Height / 4);
         g.InterpolationMode = InterpolationMode.Bilinear;
         var src = Rectangle.Inflate(r, U(9), U(7));
@@ -191,6 +195,15 @@ partial class TabStrip
         };
         body.WrapMode = WrapMode.TileFlipXY;
         g.FillRectangle(body, r);
+        if (Motion && (heat > 0 || r == highlight || selected != null && pages.IndexOf(selected) is int n && n >= 0 && r == Cell(n)))
+        {
+            float phase = Environment.TickCount64 % 5200 / 5200f * (2 * MathF.PI);
+            float focus = r.Left + r.Width * (.5f + .44f * MathF.Sin(phase));
+            using var flare = new GraphicsPath();
+            flare.AddEllipse(focus - r.Height * 1.7f, r.Top - r.Height, r.Height * 3.4f, r.Height * 1.65f);
+            using var specular = new PathGradientBrush(flare) { CenterColor = Color.FromArgb(Dark ? 72 : 176, Color.White), SurroundColors = [Color.Transparent] };
+            g.FillPath(specular, flare);
+        }
         if (heat > 0)
         {
             using var halo = new GraphicsPath();
@@ -198,7 +211,10 @@ partial class TabStrip
             using var glow = new PathGradientBrush(halo) { CenterColor = Color.FromArgb((int)(heat * (Dark ? 70 : 165)), Color.White), SurroundColors = [Color.Transparent] };
             g.FillPath(glow, halo);
         }
-        g.Restore(state);
+        g.Flush(); g = output;
+        using var texture = new TextureBrush(buffer, WrapMode.TileFlipXY);
+        texture.TranslateTransform(r.X, r.Y);
+        g.FillPath(texture, shape);
         using var rim = new LinearGradientBrush(rect, Color.FromArgb(Dark ? 126 : 245, Color.White), Color.FromArgb(Dark ? 48 : 36, Dark ? Color.White : Color.Black), 65f);
         rim.WrapMode = WrapMode.TileFlipXY;
         using var edge = new Pen(rim, Math.Max(1, DeviceDpi / 96f));

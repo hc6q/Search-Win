@@ -23,8 +23,7 @@ partial class Browser
             BackColor = paper,
             ClientSize = new(Px(width), Px(height))
         };
-        using var path = Surface.Round(f.ClientRectangle, Px(16));
-        f.Region = new Region(path);
+        f.HandleCreated += (_, _) => Corners.Window(f);
         f.Paint += (_, e) =>
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;

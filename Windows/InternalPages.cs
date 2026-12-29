@@ -69,6 +69,7 @@ partial class Browser
             e.Graphics.DrawEllipse(pen, Px(13), Px(11), Px(8), Px(8));
             e.Graphics.DrawLine(pen, Px(20), Px(18), Px(23), Px(21));
         };
+        Corners.Finish(field, 10);
         var card = new AddressSurface { BackColor = paper };
         var empty = new Label { ForeColor = muted, TextAlign = ContentAlignment.MiddleLeft };
         var list = new ListBox { BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
@@ -98,8 +99,6 @@ partial class Browser
             int left = Math.Max(Px(12), (host.ClientSize.Width - width) / 2);
             heading.Location = new Point(left - Px(5), Px(40));
             field.SetBounds(left, Px(90), width, Px(32));
-            using var round = Surface.Round(field.ClientRectangle, Px(10));
-            var old = field.Region; field.Region = new Region(round); old?.Dispose();
             search.SetBounds(Px(32), (field.Height - search.PreferredHeight) / 2, width - Px(44), search.PreferredHeight);
             int y = Px(downloads ? 90 : 136);
             int height = visible.Count == 0 ? Px(52) : Math.Min(Px(12) + list.ItemHeight * visible.Count, Math.Max(Px(64), host.ClientSize.Height - y - Px(100)));
