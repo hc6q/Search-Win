@@ -100,6 +100,8 @@ sealed class Live
 {
     public required WebView2 View;
     public Bitmap? Favicon;
+    public Color[]? Palette;
+    public int Navigation;
     public DateTime Last = DateTime.UtcNow;
     public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
@@ -162,6 +164,7 @@ partial class Browser : Form
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
+        SetupToolbar();
         InstallCompact();
         InstallStoreButton();
         EditMenu(input);
@@ -264,6 +267,7 @@ partial class Browser : Form
         tabs.RightColumn = side && session.RightSide;
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
+        if (full) toolbar.Visible = false;
         favorites.Visible = data.BookmarksBar && !full;
         if (full) { matches.Hide(); address.Hide(); stage.Region = null; stage.Bounds = ClientRectangle; return; }
         int pad = data.Cards ? Px(8) : 0;
@@ -292,6 +296,8 @@ partial class Browser : Form
             railLine.SetBounds(0, top - 1, w, 1);
         }
         if (session.Folded) { rail = 0; top = 0; }
+        ToolbarLayout(side && !session.RightSide ? rail : pad, top, w - rail - (rail == 0 ? 2 : 1) * pad);
+        if (data.Toolbar) top += Px(40);
         if (data.BookmarksBar)
         {
             favorites.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), Px(29));
@@ -322,6 +328,8 @@ partial class Browser : Form
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;
+        UpdateGlass();
+        ToolbarState();
         var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
         if ((head.CanBack, head.CanForward, head.Loading) != state)
         {

@@ -98,6 +98,7 @@ partial class Browser
                 {
                     l.StartingPreview = false;
                     l.Loading = true;
+                    l.Navigation++; l.Palette = null;
                     return;
                 }
                 if (l.Preview && e.Uri != "about:blank")
@@ -110,14 +111,15 @@ partial class Browser
                 restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Loading = true; l.Reading = false;
-                if (p == current) { head.Loading = true; head.Invalidate(); }
+                l.Navigation++; l.Palette = null;
+                if (p == current) { head.Loading = true; head.Invalidate(); ToolbarState(); }
             };
             c.HistoryChanged += (_, _) =>
             {
                 l.CanBack = c.CanGoBack;
                 l.CanForward = c.CanGoForward;
                 if (p != current) return;
-                head.CanBack = l.CanBack; head.CanForward = l.CanForward; head.Invalidate();
+                head.CanBack = l.CanBack; head.CanForward = l.CanForward; head.Invalidate(); ToolbarState();
             };
             c.SourceChanged += (_, _) =>
             {
@@ -126,6 +128,7 @@ partial class Browser
                 p.Url = c.Source;
                 if (current == p && (storeButton.Visible || StorePackage.ParseId(p.Url) != null)) Arrange();
                 if (current == p && !input.Focused) input.Text = p.Url;
+                if (current == p) ToolbarState();
                 Program.Dirty = true;
             };
             c.DOMContentLoaded += (_, _) =>
@@ -166,6 +169,7 @@ partial class Browser
                 File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
 #endif
                 l.Loading = false;
+                if (current == p && e.IsSuccess) UpdateGlass();
                 if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
                     if (restoreY > 0 && p.Url == c.Source)

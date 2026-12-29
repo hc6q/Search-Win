@@ -149,6 +149,8 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool LiquidGlass { get; set; } = true;
+    public bool Toolbar { get; set; }
     public bool Cards { get; set; } = true;
     public string MailClient { get; set; } = Webmail.Clients[0];
     public bool PreviewMarkdown { get; set; } = true;

@@ -23,7 +23,7 @@ static class Surface
 }
 
 // Design.swift, Side.swift: draw only visible tiles and rows in one native window.
-sealed class TabStrip : Panel
+sealed partial class TabStrip : Panel
 {
     List<Page> pages = [];
     Page? selected, hover, pressed;
@@ -227,6 +227,8 @@ sealed class TabStrip : Panel
         if (extent <= 0) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        if (GlassEnabled) Backdrop(g);
+        void Tile(Rectangle r, Color tone) { if (GlassEnabled) Glass.Lens(g, r, U(10), tone, Dark); else Surface.Fill(g, r, U(9), tone); }
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
         var muted = Surface.Gray(Dark ? 148 : 140);
@@ -240,7 +242,7 @@ sealed class TabStrip : Panel
         }
         var font = normalFont!; var small = smallFont!;
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
-        if (!highlight.IsEmpty) Surface.Fill(g, highlight, U(9), wash);
+        if (!highlight.IsEmpty) Tile(highlight, wash);
         void Draw(int i)
         {
             var cell = Cell(i);
@@ -249,7 +251,7 @@ sealed class TabStrip : Panel
             var p = plus ? null : pages[i];
             if (icons && p?.Pinned == true) pin = true;
             bool active = p != null && p == selected, hot = plus ? plusHover : hover == p;
-            if (pin || active && highlight.IsEmpty || hot && !active && !cell.IntersectsWith(highlight)) Surface.Fill(g, cell, U(9), active ? wash : pin && hot ? wash : hoverFill);
+            if (pin || active && highlight.IsEmpty || hot && !active && !cell.IntersectsWith(highlight)) Tile(cell, active ? wash : pin && hot ? wash : hoverFill);
             int mid = cell.Y + cell.Height / 2;
             int cx = icons || pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);
             var color = active ? ForeColor : plus && !hot ? faint : muted;
@@ -373,7 +375,7 @@ sealed class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
+        if (disposing) { cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }

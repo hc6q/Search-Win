@@ -27,6 +27,7 @@ sealed class FrameBar : Panel
     public bool Compact;
     public bool Inset;
     public bool Footer;
+    public bool NavigationElsewhere;
     public bool CanBack, CanForward, Loading;
     public event Action<int>? Press;
     int hover = -1;
@@ -45,6 +46,7 @@ sealed class FrameBar : Panel
         if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
         if (Inset && Height > U(32)) x -= U(10);
         if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
+        if (NavigationElsewhere) return -1;
         if (Inset && Height > U(32)) return Width >= U(180) && x >= U(78) && x < U(168) ? 3 + (x - U(78)) / U(30) : -1;
         if (Width >= U(158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
         return -1;
@@ -124,6 +126,7 @@ sealed class FrameBar : Panel
             }
         }
         if (inset) g.TranslateTransform(-10, 0);
+        if (NavigationElsewhere) return;
         if (Compact) g.TranslateTransform(0, 61);
         else if ((!Inset && hover < 3) || w < (inset ? 180 : 158)) return;
         for (int i = 0; i < 3; i++)
