@@ -137,6 +137,11 @@ partial class Browser
         var url = new Uri(file).AbsoluteUri;
         Navigate(url);
         await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
+        var previousListingUrl=current.Url;
+        current.Url="https://chromewebstore.google.com/detail/test/"+new string('a',32); Arrange();
+        if(!storeButton.Visible || active!.View.Top!=Px(38))throw new Exception("Missing store action");
+        current.Url=previousListingUrl; Arrange();
+        if(storeButton.Visible || active!.View.Top!=0)throw new Exception("Store action remained visible");
         if (await web!.ExecuteScriptAsync(Resource("reader.js"))!="\"read\"") throw new Exception("Reader");
         string site=Directory.CreateDirectory(Path.Combine(Program.Root,"fixture")).FullName;
         File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><p class='ad-slot'>ad</p><p id='banner'>banner</p><main style='height:5000px'>article</main>");

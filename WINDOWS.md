@@ -55,6 +55,8 @@ A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, anim
 
 ### Extensões da loja
 
+Na página de uma extensão da Chrome Web Store, clique em **Adicionar extensão ao Search** acima do site, mesmo se o botão da loja estiver desativado. Em português, **Usar no Chrome** também abre o instalador do Search. Use uma aba fora do modo privado.
+
 Abra uma página comum e escolha **Menu → Extensões → Loja Chrome**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **Menu → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
 
 O download é feito pelo serviço de atualização do Google somente após a solicitação. O Search verifica o pacote CRX3 e a identidade do editor, lê o manifesto e mantém a pasta extraída em `%LOCALAPPDATA%\SearchWin\Extensions`. Uma assinatura válida identifica a origem do pacote e não garante que a extensão seja confiável. O limite é 64 MiB para download e 256 MiB extraídos. A instalação depende da disponibilidade do pacote e do suporte do WebView2 às APIs usadas. As extensões da loja ainda não são atualizadas automaticamente.

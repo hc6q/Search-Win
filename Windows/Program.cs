@@ -163,6 +163,7 @@ partial class Browser : Form
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
         InstallCompact();
+        InstallStoreButton();
         EditMenu(input);
         input.Enter += (_, _) => input.SelectAll();
 
@@ -421,6 +422,7 @@ partial class Browser : Form
             }
         }
 
+        storeButton.Hide();
         int left = 0;
         for (int i = 0; i < panes.Count; i++)
         {
@@ -428,6 +430,13 @@ partial class Browser : Form
             if (live.TryGetValue(panes[i], out var l))
             {
                 var bounds = new Rectangle(left, 0, Math.Max(1, right - left), stage.Height);
+                if (panes[i] == current && !current.Private && !full && StorePackage.ParseId(current.Url) != null && l.Core != null)
+                {
+                    int height = Px(38);
+                    storeButton.SetBounds(left, 0, bounds.Width, height);
+                    storeButton.Show();
+                    bounds.Y = height; bounds.Height = Math.Max(1, bounds.Height - height);
+                }
                 if (l.View.Bounds != bounds) l.View.Bounds = bounds;
                 if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
                 if (!l.View.Visible)

@@ -57,7 +57,7 @@ partial class Browser
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
-                if (panes.Contains(p) && p != current) { current = p; input.Text = p.Url; Changed(); }
+                if (panes.Contains(p) && p != current) { current = p; input.Text = p.Url; Arrange(); Changed(); }
             };
             view.KeyDown += (_, e) =>
             {
@@ -124,6 +124,7 @@ partial class Browser
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
                 if (p.Url != c.Source) p.ScrollY = 0;
                 p.Url = c.Source;
+                if (current == p && (storeButton.Visible || StorePackage.ParseId(p.Url) != null)) Arrange();
                 if (current == p && !input.Focused) input.Text = p.Url;
                 Program.Dirty = true;
             };
@@ -263,6 +264,12 @@ partial class Browser
             {
                 const string prefix = "\"search-scroll:";
                 var payload = e.WebMessageAsJson;
+                if (payload == "\"search-store-install\"" && !p.Private && p == current && e.Source == c.Source && StorePackage.ParseId(e.Source) != null)
+                {
+                    string listing = e.Source;
+                    BeginInvoke(() => RequestStoreInstall(p, c, listing, true));
+                    return;
+                }
                 if (!p.Private && !l.Loading && !l.Reading && e.Source == p.Url && e.Source == c.Source && payload.Length < 48
                    && payload.StartsWith(prefix, StringComparison.Ordinal) && payload.EndsWith('"')
                    && int.TryParse(payload.AsSpan(prefix.Length..^1), out int y) && y is >= 0 and <= 40000000)
@@ -279,7 +286,7 @@ partial class Browser
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
             InstallShield(p, c, env);
-            if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("scroll.js"));
+            if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
             if (view.IsDisposed) return;
             LoadDocument(c, l, p.Url);
@@ -308,6 +315,7 @@ partial class Browser
         matches.Hide(); input.Text = url;
         if (current.Url != url) current.ScrollY = 0;
         current.Url = url; DismissAddress();
+        if (storeButton.Visible) Arrange();
         if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);
         Changed();

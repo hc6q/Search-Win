@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 import shutil
 root = Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=shutil.which('chromium'))
+    browser = p.chromium.launch(args=['--apps-gallery-url=https://fixture.invalid/'], executable_path=shutil.which('chromium'))
     page = browser.new_page()
     page.set_content('<title>Example</title><nav>Menu</nav><article><h1>Example</h1>'+('<p>'+'Reading text. '*100+'</p>')*5+'</article>')
     assert page.evaluate((root/'reader.js').read_text()) == 'read'
@@ -20,5 +20,19 @@ with sync_playwright() as p:
     page.evaluate(js)
     page.locator('aside').click()
     assert page.evaluate('document.querySelector(window.selector).textContent') == 'ad'
+    page = browser.new_page()
+    page.route('**/*', lambda route: route.fulfill(content_type='text/html', body='<button><span>Usar no Chrome</span></button>'))
+    page.add_init_script(script="window.calls=[];window.chrome.webview={postMessage:s=>calls.push(s)};" + (root/'store.js').read_text() + "\n;window.addEventListener('click',()=>calls.push('site'));")
+    for host in ['example.org', 'chromewebstore.google.com']:
+        page.goto('https://' + host + '/detail/test/' + 'a'*32)
+        page.locator('span').click()
+        expected = 'site' if host == 'example.org' else 'search-store-install'
+        assert page.evaluate('calls') == [expected]
+    page.evaluate("document.querySelector('button').click();history.pushState(null,'','/detail/test/invalid')")
+    page.locator('span').click()
+    assert page.evaluate('calls') == [expected,'site','site']
+    page.evaluate("history.pushState(null,'','/detail/test/'+'b'.repeat(32));document.querySelector('span').innerText='Add to Chrome'")
+    page.locator('span').click()
+    assert page.evaluate('calls') == [expected,'site','site',expected]
     browser.close()
-print('reader, cancel and picker passed')
+print('reader, cancel, picker and store passed')
