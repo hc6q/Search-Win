@@ -186,6 +186,19 @@ partial class Browser
         tabs.TestCancelClose(4);
         if(!session.Tabs.SequenceEqual(beforeCancel)) throw new Exception("Cancelled close changed tabs");
         CaptureFrame("sidebar");
+        void CheckRightLights(string shot){
+            data.WindowButtonsRight=true; LayoutFrame();
+            var bar=rightLights;
+            if(!bar.Visible || !head.HideLights || bar.Right!=ClientSize.Width ||
+                bar.At(bar.Width-Px(67),Px(16))!=1 || bar.At(bar.Width-Px(44),Px(16))!=2 ||
+                bar.At(bar.Width-Px(21),Px(16))!=0 || bar.At(0,Px(16))!=-1 ||
+                (session.Side ? stage.Top<bar.Bottom || chrome.Top<bar.Bottom : foot.Right>bar.Left || tabs.Right>foot.Left))
+                throw new Exception("Window controls overlap "+shot);
+            CaptureFrame("sidebar-buttons-"+shot);
+            data.WindowButtonsRight=false; LayoutFrame();
+            if(bar.Visible||head.HideLights)throw new Exception("Window control reset");
+        }
+        CheckRightLights("side");
         void CheckTabStatus(string file){
             var before=current;
             var play=tabs.IsPlaying;var busy=tabs.IsLoading;
@@ -215,6 +228,7 @@ partial class Browser
         CheckToggle();
         EndMorph();CaptureFrame("sidebar-icons");await CheckDrag("sidebar-drag-icons");
         CheckTabStatus("sidebar-status-icons");
+        CheckRightLights("compact");
         data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
         data.Theme="Claro";Theme();
         compactButton.PerformClick();
@@ -253,6 +267,7 @@ partial class Browser
         session.Side=false;LayoutFrame();
         CaptureFrame("horizontal");tabs.TestCloseHover(5);CaptureFrame("sidebar-hover-top");tabs.TestCloseHover(-1);await CheckDrag("sidebar-drag-top");
         CheckTabStatus("sidebar-status-top");
+        CheckRightLights("top");
         session.Folded=true;LayoutFrame();
         if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded strip");
         session.Side=true;LayoutFrame();
@@ -263,6 +278,7 @@ partial class Browser
         session.RightSide=true;session.SideWidth=288;LayoutFrame();
         if(stage.Left!=0 || stage.Right!=chrome.Left || chrome.Width!=Px(288))throw new Exception("Right column layout");
         CaptureFrame("sidebar-right");
+        CheckRightLights("right");
         compactButton.PerformClick();
         if(stage.Right!=chrome.Left || chrome.Width!=Px(52))throw new Exception("Compact right");
         CheckToggle();

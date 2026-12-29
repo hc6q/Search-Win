@@ -8,6 +8,7 @@ static class Symbols
     public static readonly string[] Sections = ["sparkle", "gearshape", "paintbrush", "photo.artframe", "square.on.square", "globe", "square.stack", "key", "hand.raised", "puzzlepiece.extension", "keyboard", "info.circle"];
     public static string Row(string title, int section) => title switch
     {
+        "Window buttons on the right" => "window",
         "Show Toolbar" => "link",
         "Show pages as cards" => "inset",
         "Bookmarks bar" => "bookmark",

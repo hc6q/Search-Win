@@ -4,6 +4,8 @@ Versão experimental do fork de hc6q. O projeto original, de Office Commun, perm
 
 A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. A Alpha 3 traz páginas internas, menus contextuais e a barra lateral redimensionável. A Alpha 5 adiciona o modo só com ícones e grava a sessão em segundo plano. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
 
+Em **Settings → Appearance → Window buttons on the right**, mova os botões de minimizar, maximizar e fechar para o canto superior direito. Desative a opção para voltar à posição original.
+
 ## Instalação
 
 1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.

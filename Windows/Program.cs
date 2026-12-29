@@ -276,6 +276,16 @@ partial class Browser : Form
         bool side = session.Side;
         int column = Compact ? Px(52) : Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;
+        bool rightButtons = data.WindowButtonsRight;
+        int title = side && rightButtons && !full ? Px(32) : 0;
+        h -= title;
+        head.HideLights = rightButtons;
+        var owner = side ? (Control)this : chrome;
+        if (rightLights.Parent != owner) owner.Controls.Add(rightLights);
+        rightLights.BackColor = BackColor;
+        rightLights.Visible = rightButtons && !full;
+        rightLights.SetBounds(side ? 0 : w-Px(84),side ? 0 : Px(3),side ? w : Px(84),Px(32));
+        rightLights.BringToFront();
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
         if (full) toolbar.Visible = false;
@@ -287,12 +297,12 @@ partial class Browser : Form
         LayoutCompact(rail);
         grip.Visible = side && !Compact;
         if (side) grip.SetBounds(session.RightSide ? 0 : rail - Px(5), 0, Px(5), h);
-        int top = side ? 0 : Px(40);
-        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32) + (side && data.Cards ? Px(10) : 0));
-        foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
+        int top = side ? title : Px(40);
+        head.SetBounds(inset, 0, side ? rail - 1 : Px(rightButtons ? 90 : 174), Px(32) + (side && data.Cards ? Px(10) : 0));
+        foot.SetBounds(side ? inset : w - Px(rightButtons ? 152 : 68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            int start = Px(Compact ? 202 : data.Cards ? 52 : 42);
+            int start = Px(Compact ? rightButtons ? 128 : 202 : data.Cards ? 52 : 42);
             if (Compact)
             {
                 head.SetBounds(0, 0, rail, start);
@@ -303,10 +313,10 @@ partial class Browser : Form
         }
         else
         {
-            tabs.SetBounds(Px(174), Px(3), Math.Max(1, w - Px(242)), Px(36));
+            tabs.SetBounds(head.Right, Px(3), Math.Max(1, w - Px(242)), Px(36));
             railLine.SetBounds(0, top - 1, w, 1);
         }
-        if (session.Folded) { rail = 0; top = 0; }
+        if (session.Folded) { rail = 0; top = title; }
         ToolbarLayout(side && !session.RightSide ? rail : pad, top, w - rail - (rail == 0 ? 2 : 1) * pad);
         if (data.Toolbar) top += Px(40);
         if (data.BookmarksBar)
@@ -318,7 +328,7 @@ partial class Browser : Form
         int left = rail > 0 && !session.RightSide ? rail : pad;
         int right = rail > 0 && session.RightSide ? rail : pad;
         if (top == 0) top = pad;
-        stage.SetBounds(left, top, Math.Max(1, w - left - right), Math.Max(1, h - top - pad));
+        stage.SetBounds(left, top, Math.Max(1, w - left - right), Math.Max(1, ClientSize.Height - top - pad));
         PageEdges();
         PositionAddress();
         if (current != null) RefreshTabs();

@@ -51,6 +51,7 @@ partial class Browser
         shownFraction = 0;
         if (trackingFold) PositionFold();
     }
+    int RailTop => session.Side && data.WindowButtonsRight && !full ? Px(32) : 0;
     void SetFold(bool enabled)
     {
         if (trackingFold != enabled)
@@ -62,12 +63,12 @@ partial class Browser
         }
         if (full) { chrome.Hide(); return; }
         if (enabled) PositionFold();
-        else { chrome.Location = session.Side ? new Point(SideX, 0) : Point.Empty; chrome.Show(); }
+        else { chrome.Location = session.Side ? new Point(SideX, RailTop) : Point.Empty; chrome.Show(); }
     }
     void PositionFold()
     {
         int distance = (int)Math.Round((1 - shownFraction) * (session.Side ? chrome.Width : chrome.Height));
-        chrome.Location = session.Side ? new Point(SideX + (session.RightSide ? distance : -distance), 0) : new Point(0, -distance);
+        chrome.Location = session.Side ? new Point(SideX + (session.RightSide ? distance : -distance), RailTop) : new Point(0, -distance);
         chrome.Visible = shownFraction > 0;
         if (chrome.Visible && Controls.GetChildIndex(chrome) != 0) chrome.BringToFront();
     }

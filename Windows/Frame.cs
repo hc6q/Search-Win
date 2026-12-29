@@ -44,6 +44,7 @@ sealed class AddressSurface : Panel
 
 sealed class FrameBar : BufferedPanel
 {
+    public bool HideLights, RightLights;
     public bool Compact;
     public bool Inset;
     public bool Footer;
@@ -53,13 +54,19 @@ sealed class FrameBar : BufferedPanel
     int hover = -1;
     public FrameBar() { DoubleBuffered = true; ResizeRedraw = true; }
     int U(int n) => (int)Math.Round(n * DeviceDpi / 96d);
-    int At(int x, int y)
+    internal int At(int x, int y)
     {
+        if (RightLights)
+        {
+            int slot = x - Width + U(78);
+            return slot < 0 || slot >= U(69) ? -1 : slot < U(23) ? 1 : slot < U(46) ? 2 : 0;
+        }
+        if (HideLights && Compact) y += U(74);
         if (Compact)
         {
             if (x < U(10) || x >= Width - U(10)) return -1;
             if (Footer) return y < U(33) ? 7 : 6;
-            if (y >= U(6) && y < U(75)) return (y - U(6)) / U(23);
+            if (!HideLights && y >= U(6) && y < U(75)) return (y - U(6)) / U(23);
             if (y >= U(110) && y < U(197)) return 3 + (y - U(110)) / U(29);
             return -1;
         }
@@ -69,10 +76,10 @@ sealed class FrameBar : BufferedPanel
             return x < U(Width >= U(180) ? 72 : 34) ? 6 : x >= Width - U(34) ? 7 : -1;
         }
         if (Inset && Height > U(32)) x -= U(10);
-        if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
+        if (!HideLights && x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
         if (NavigationElsewhere) return -1;
         if (Inset && Height > U(32)) return Width >= U(180) && x >= U(78) && x < U(168) ? 3 + (x - U(78)) / U(30) : -1;
-        if (Width >= U(158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
+        if (Width >= U(HideLights ? 90 : 158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
         return -1;
     }
     protected override void OnMouseMove(MouseEventArgs e)
@@ -102,6 +109,7 @@ sealed class FrameBar : BufferedPanel
         float w = Width * 96f / DeviceDpi;
         var gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 148 : 140);
         using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        if (HideLights && Compact) g.TranslateTransform(0,-74);
         if (Compact && hover >= 3)
         {
             int y = Footer ? (hover == 7 ? 16 : 49) : 124 + (hover - 3) * 29;
@@ -144,7 +152,8 @@ sealed class FrameBar : BufferedPanel
         for (int i = 0; i < 3; i++)
         {
             if (Compact) g.TranslateTransform(0, i == 0 ? 1 : 23);
-            int x = Compact ? 26 : 16 + 23 * i;
+            if (HideLights) continue;
+            float x = RightLights ? w - 21 - (i == 0 ? 0 : i == 1 ? 46 : 23) : Compact ? 26 : 16 + 23 * i;
             using var fill = new SolidBrush(lights[i]);
             using var edge = new Pen(Color.FromArgb(34, 0, 0, 0), .7f);
             g.FillEllipse(fill, x - 7, 9, 14, 14); g.DrawEllipse(edge, x - 6.7f, 9.3f, 13.4f, 13.4f);
@@ -153,13 +162,13 @@ sealed class FrameBar : BufferedPanel
                 using var glyph = new Pen(Color.FromArgb(155, 30, 30, 30), 1.3f);
                 if (i == 0) { g.DrawLine(glyph, x - 3, 13, x + 3, 19); g.DrawLine(glyph, x + 3, 13, x - 3, 19); }
                 if (i == 1) g.DrawLine(glyph, x - 4, 16, x + 4, 16);
-                if (i == 2) { using var arrows = new SolidBrush(glyph.Color); g.FillPolygon(arrows, new Point[] { new(x - 3, 13), new(x + 2, 13), new(x - 3, 18) }); g.FillPolygon(arrows, new Point[] { new(x + 3, 19), new(x - 2, 19), new(x + 3, 14) }); }
+                if (i == 2) { using var arrows = new SolidBrush(glyph.Color); g.FillPolygon(arrows, new PointF[] { new(x - 3, 13), new(x + 2, 13), new(x - 3, 18) }); g.FillPolygon(arrows, new PointF[] { new(x + 3, 19), new(x - 2, 19), new(x + 3, 14) }); }
             }
         }
         if (inset) g.TranslateTransform(-10, 0);
         if (NavigationElsewhere) return;
         if (Compact) g.TranslateTransform(0, 61);
-        else if ((!Inset && hover < 3) || w < (inset ? 180 : 158)) return;
+        else if ((!Inset && hover < 3) || w < (inset ? 180 : HideLights ? 90 : 158)) return;
         for (int i = 0; i < 3; i++)
         {
             if (Compact && i > 0) g.TranslateTransform(0, 29);
@@ -212,10 +221,12 @@ partial class Browser
             case 8: ColumnMenu().Show(Cursor.Position); break;
         }
     }
+    readonly FrameBar rightLights = new() { RightLights = true, NavigationElsewhere = true, Visible = false };
     void SetFrame()
     {
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
+        rightLights.Press += WindowAction;
         head.Press += WindowAction; foot.Press += WindowAction;
         tabs.AddPage += () => { if (IsEmpty(current)) FocusAddress(); else New(); };
         tabs.DragFrame += DragFrame;

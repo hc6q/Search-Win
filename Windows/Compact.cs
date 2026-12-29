@@ -31,12 +31,12 @@ partial class Browser
         var image = railGhost.Image;
         if (image == null) return;
         double t = Math.Min(1, (Environment.TickCount64 - morphStart) / 235d);
-        if (t >= 1 || full || !session.Side || morphRight != session.RightSide || ClientSize.Height != image.Height) { EndMorph(); return; }
+        if (t >= 1 || full || !session.Side || morphRight != session.RightSide || chrome.Height != image.Height) { EndMorph(); return; }
         var width = chrome.Width + (int)Math.Round((oldWidth - chrome.Width) * Math.Pow(1 - t, 3));
 
         int x = morphRight ? ClientSize.Width - width : width - image.Width;
 
-        railGhost.SetBounds(x, 0, image.Width, image.Height);
+        railGhost.SetBounds(x, RailTop, image.Width, image.Height);
     }
     void ToggleIcons()
     {
@@ -114,7 +114,7 @@ partial class Browser
         var parent = Compact || top ? head : foot;
         if (compactButton.Parent != parent) parent.Controls.Add(compactButton);
         int left = Compact || !top ? (rail - size) / 2 : rail - Px(38);
-        int y = Compact ? Px(80) : top ? Px(12) : Px(2);
+        int y = Compact ? Px(data.WindowButtonsRight ? 6 : 80) : top ? Px(12) : Px(2);
         compactButton.SetBounds(left, y, size, size);
         compactButton.Invalidate();
     }
