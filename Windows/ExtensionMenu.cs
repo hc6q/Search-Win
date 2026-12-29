@@ -53,6 +53,7 @@ partial class Browser
     {
         string name = profile.ProfileName, id = extension.Id;
         if (!SameProfile(name) || !extension.IsEnabled) return;
+        var source = web;
         var key = (name, id);
         if (extensionWindows.TryGetValue(key, out var old)) old.Close();
         var area = Screen.FromControl(anchor).WorkingArea;
@@ -81,10 +82,20 @@ partial class Browser
             view.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.BeginInvoke(host.Close); };
             if (!settings)
             {
+                if (id == LiteId) await LitePanel(view.CoreWebView2, page, source);
+                foreach (int delay in new[] { 0, 240, 650, 1100 })
+                {
+                if (delay > 0) await Task.Delay(delay);
+                if (host.IsDisposed) return;
                 // Keep the popup inside its monitor. Measure only layout dimensions
                 // and leave a resizable window for asynchronous content.
                 var raw = await view.CoreWebView2.ExecuteScriptAsync("""
                     (()=>{const body=document.body;if(!body)return null;
+                    const main=body.querySelector(':scope > main:only-of-type');
+                    if (main && location.hostname==='ddkjiahejlhfcafbddmgiahcphecmpfh') {
+                        const rect=main.getBoundingClientRect();
+                        return [Math.ceil(rect.right),Math.ceil(rect.bottom)];
+                    }
                     const r=body.getBoundingClientRect();
                     return [Math.ceil(Math.max(body.scrollWidth,r.width)+2*r.left),
                             Math.ceil(Math.max(body.scrollHeight,r.height)+2*r.top)]})()
@@ -96,6 +107,7 @@ partial class Browser
                     host.ClientSize = new Size(Math.Min(area.Width - Px(36), Px(Math.Clamp(w, 260, 800))),
                         Math.Min(area.Height - Px(84), Px(Math.Clamp(h, 150, 600))));
                     host.Location = new Point(Math.Max(area.Left, edge - host.Width), Math.Max(area.Top, Math.Min(host.Top, area.Bottom - host.Height)));
+                }
                 }
             }
             view.Focus();
