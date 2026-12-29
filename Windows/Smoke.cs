@@ -47,6 +47,12 @@ partial class Browser
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
         CaptureFrame("blank");
+        if(address.Top!=Px(335))throw new Exception("Address height "+address.Top);
+        using(var homeImage=new Bitmap("blank.png")){
+            var left=homeImage.GetPixel(address.Left-1,address.Top);
+            var right=homeImage.GetPixel(address.Left,address.Top);
+            if(Math.Abs(left.R-right.R)>2)throw new Exception("Discontinuous address shadow");
+        }
         var homeExamples=new[]{"Design","News","Reading","Travel"}.Select(name=>new Link(name,"https://"+name.ToLowerInvariant()+".example/","Home")).ToArray();
         library.Bookmarks.AddRange(homeExamples);HomeLayout();
         if(!tiles.Visible||tiles.Controls.Count!=4)throw new Exception("Home bookmarks");
@@ -79,6 +85,14 @@ partial class Browser
             }
             Single("History",History);
             Single("Bookmarks",Bookmarks);
+            if(!dark){
+                library.BookmarkFolders.Add("Example");
+                History();Bookmarks();
+                var folders=own!.Controls.OfType<AddressSurface>().SelectMany(c=>c.Controls.OfType<ListBox>()).Single();
+                if(folders.Items.Count!=1 || folders.Items[0] is not Link{Group:"Example",Url:""} || library.Bookmarks.Count!=0)throw new Exception("Empty folder after reopen");
+                CaptureFrame("panel-folder");
+                library.BookmarkFolders.Clear();
+            }
             Single("Downloads",Downloads);
             Settings();History();Bookmarks();Downloads();
             if(live.Count!=0 || session.Tabs.Count!=4 || own==null)throw new Exception("Internal tabs");

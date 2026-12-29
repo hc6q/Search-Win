@@ -47,7 +47,7 @@ partial class Browser
     }
     static Font PageFont(Control owner, float size, bool strong = false, string? face = null)
     {
-        var font = face == null ? Typography.UI(size * .75f, strong) : new Font(face, size * .75f);
+        var font = strong && size >= 16 && face == null ? Typography.Heading(size * .75f) : face == null ? Typography.UI(size * .75f, strong) : new Font(face, size * .75f);
         owner.Disposed += (_, _) => font.Dispose();
         return font;
     }
@@ -76,18 +76,22 @@ partial class Browser
         var rule = new Panel { BackColor = line };
         var count = new Label { ForeColor = muted, Font = PageFont(host, 12), TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
         var buttons = new List<Button>();
+        var bring = new Label { Text = "Bring in from", ForeColor = muted, Font = count.Font, TextAlign = ContentAlignment.MiddleLeft, Visible = bookmarks };
+        host.Controls.Add(bring);
         var small = PageFont(host, 11.5f);
         void Add(string text, Action action)
         {
-            var b = Btn(text, action);
+            var b = new SettingButton(action) { Text = text, AccessibleName = text, BackColor = paper, ForeColor = ink };
             b.Font = small; b.AutoEllipsis = false; b.TabStop = true;
             b.Size = new Size(TextRenderer.MeasureText(text, small).Width + Px(14), Px(24));
-            b.Paint += (_, e) =>
+            b.Render += (_, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 using var path = Surface.Round(new(.5f, .5f, b.Width - 1, b.Height - 1), Px(12));
                 using var pen = new Pen(line);
+                if (b.Hot) Surface.Fill(e.Graphics, b.ClientRectangle, Px(12), selected);
                 e.Graphics.DrawPath(pen, path);
+                TextRenderer.DrawText(e.Graphics, text, small, b.ClientRectangle, ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             };
             host.Controls.Add(b); buttons.Add(b);
         }
@@ -106,22 +110,51 @@ partial class Browser
             empty.SetBounds(Px(12), Px(2), width - Px(24), height - Px(4));
             list.SetBounds(Px(6), Px(6), width - Px(12), height - Px(12));
             rule.SetBounds(left, card.Bottom + Px(18), width, 1);
-            int x = left + width;
-            foreach (var b in buttons) { x -= b.Width; b.Location = new Point(x, rule.Bottom + Px(14)); x -= Px(8); }
-            count.SetBounds(left, rule.Bottom + Px(14), Math.Max(0, x - left), Px(24));
+            int x = left + width, bottom = rule.Bottom + Px(14);
+            if (bookmarks)
+            {
+                bring.SetBounds(left, bottom, Px(80), Px(24));
+                int cursor = bring.Right;
+                foreach (var button in buttons.Take(2)) { button.Location = new(cursor, bottom); cursor = button.Right + Px(8); }
+                int reserved = Math.Max(Px(76), TextRenderer.MeasureText(count.Text, count.Font).Width);
+                if (x - cursor < reserved + buttons.Skip(2).Sum(b => b.Width + Px(8))) bottom += Px(34);
+                count.SetBounds(x - reserved, bottom, reserved, Px(24));
+                count.TextAlign = ContentAlignment.MiddleRight;
+                x -= reserved + Px(5);
+            }
+            foreach (var button in buttons.Skip(bookmarks ? 2 : 0))
+            {
+                if (x - button.Width < left) { bottom += Px(34); x = left + width; }
+                x -= button.Width; button.Location = new(x, bottom); x -= Px(8);
+            }
+            if (!bookmarks) count.SetBounds(left, bottom, Math.Max(0, x - left), Px(24));
         }
         void RefreshList()
         {
             if (host.IsDisposed) return;
             var term = search.Text;
             visible = term.Length == 0 ? source.ToList() : source.Where(x => x.Matches(term)).ToList();
+            if (bookmarks)
+            {
+                // Folder placeholders are local to this view, never navigable URLs.
+                var occupied = source.Select(link => link.Group).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                visible.InsertRange(0, library.BookmarkFolders.Where(name => !occupied.Contains(name) && name.Contains(term, StringComparison.CurrentCultureIgnoreCase)).Select(name => new Link(name, "", name)));
+            }
             list.BeginUpdate(); list.Items.Clear(); list.Items.AddRange(visible.ToArray()); list.EndUpdate();
             empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "Nothing downloaded yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
             count.Text = downloads ? (source.Count == 0 ? "Files land in " + (library.DownloadFolder == "" ? "Downloads" : Path.GetFileName(library.DownloadFolder)) : "Clearing the list leaves the files where they are") : source.Count + (bookmarks ? " bookmarks" : source.Count == 1 ? " page" : " pages");
             list.Visible = visible.Count > 0; empty.Visible = !list.Visible; Fit();
         }
+        bool EmptyFolder(Link link) => bookmarks && link.Url == "" && link.Group != "";
+        void NewBookmark(string? folder = null)
+        {
+            if (Ask("Address") is not string raw || Address.Resolve(raw, data.Engine) is not string url || !Address.Web(url)) return;
+            if (Ask("Name", Address.Host(url)) is not string label || (folder ?? Ask("Folder (optional)")) is not string group) return;
+            source.Insert(0, new(label, url, group)); Program.Dirty = true; RefreshFavorites(); RefreshList();
+        }
         void PickLink(Link link)
         {
+            if (EmptyFolder(link)) { NewBookmark(link.Group); return; }
             if (downloads)
             {
                 if (File.Exists(link.Url)) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", link.Url } });
@@ -132,17 +165,26 @@ partial class Browser
         }
         void RemoveLink(Link link)
         {
-            source.Remove(link); Program.Dirty = true; if (bookmarks) RefreshFavorites(); RefreshList();
+            if (EmptyFolder(link)) library.BookmarkFolders.Remove(link.Group); else source.Remove(link); Program.Dirty = true; if (bookmarks) RefreshFavorites(); RefreshList();
         }
         if (bookmarks)
         {
-            Add("New Bookmark…", () =>
+            Add("Bring in…", () =>
             {
-                if (Ask("Address") is not string raw || Address.Resolve(raw, data.Engine) is not string url || !Address.Web(url)) return;
-                if (Ask("Name", Address.Host(url)) is not string label || Ask("Folder (optional)") is not string group) return;
-                source.Insert(0, new(label, url, group)); Program.Dirty = true; RefreshFavorites(); RefreshList();
+                var menu = Popup();
+                Entry(menu, "Bookmarks from HTML…", ImportLinks);
+                Entry(menu, "Spaces…", () => TransferFile(true, false));
+                Entry(menu, "Search settings…", () => TransferFile(false, false));
+                menu.Show(buttons[0], new Point(0, buttons[0].Height));
             });
-            Add("File…", ImportLinks); Add("Export…", () => ExportLinks(source));
+            Add("File…", ImportLinks);
+            Add("New Folder…", () =>
+            {
+                if (Ask("New Folder") is not { Length: > 0 } name) return;
+                if (!library.BookmarkFolders.Contains(name, StringComparer.OrdinalIgnoreCase)) library.BookmarkFolders.Add(name);
+                Program.Dirty = true; search.Clear(); RefreshList();
+            });
+            Add("New Bookmark…", () => NewBookmark());
         }
         else
         {
@@ -166,6 +208,14 @@ partial class Browser
             if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(8), selected);
             const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
             var box = e.Bounds; box.Inflate(-Px(10), 0); box.Height = Px(21); box.Y += Px(2);
+            if (EmptyFolder(link))
+            {
+                Symbols.Draw(e.Graphics, "folder", new(box.X, box.Y + Px(10), Px(19), Px(19)), muted);
+                box.X += Px(28); box.Width -= Px(28);
+                TextRenderer.DrawText(e.Graphics, link.Group, Font, box, ink, flags);
+                box.Y += Px(19); TextRenderer.DrawText(e.Graphics, "Add a bookmark…", small, box, muted, flags);
+                return;
+            }
             TextRenderer.DrawText(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, ink, flags);
             box.Y += Px(19);
             TextRenderer.DrawText(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, muted, flags);
@@ -176,6 +226,12 @@ partial class Browser
             var link = visible[i]; list.SelectedIndex = i;
             if (e.Button != MouseButtons.Right) return;
             var menu = Popup();
+            if (EmptyFolder(link))
+            {
+                Entry(menu, "New Bookmark…", () => NewBookmark(link.Group));
+                Entry(menu, "Remove Empty Folder", () => RemoveLink(link));
+                menu.Show(list, e.Location); return;
+            }
             Entry(menu, downloads ? "Show in Folder" : "Open", () => PickLink(link));
             if (!downloads) Entry(menu, "Open in New Tab", () => New(link.Url, current.Private));
             Entry(menu, downloads ? "Copy Path" : "Copy Address", () => Copy(link.Url));

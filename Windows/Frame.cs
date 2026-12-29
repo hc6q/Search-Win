@@ -9,7 +9,19 @@ sealed class AddressSurface : Panel
     {
         if (Width < 2 || Height < 2) return;
         var g = e.Graphics;
-        g.Clear(Parent is Browser b ? b.PageGround : Parent?.BackColor ?? BackColor);
+        if (Parent is Browser owner && owner.AddressGround.IsHandleCreated)
+        {
+            // Repaint the exact same wallpaper and soft shadow in the four
+            // corners of the child window using the stage's coordinates.
+            var stage = owner.AddressGround; var save = g.Save();
+            int x = Left - stage.Left, y = Top - stage.Top;
+            g.TranslateTransform(-x, -y);
+            using var args = new PaintEventArgs(g, new Rectangle(x, y, Width, Height));
+            InvokePaintBackground(stage, args);
+            InvokePaint(stage, args);
+            g.Restore(save);
+        }
+        else g.Clear(Parent?.BackColor ?? BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         Surface.Fill(g, ClientRectangle, 14 * DeviceDpi / 96f, BackColor);
     }
@@ -44,7 +56,11 @@ sealed class FrameBar : BufferedPanel
             if (y >= U(110) && y < U(197)) return 3 + (y - U(110)) / U(29);
             return -1;
         }
-        if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
+        if (Footer)
+        {
+            if (Width >= U(180) && x < U(40)) return 9;
+            return x < U(Width >= U(180) ? 72 : 34) ? 6 : x >= Width - U(34) ? 7 : -1;
+        }
         if (Inset && Height > U(32)) x -= U(10);
         if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
         if (NavigationElsewhere) return -1;
@@ -84,10 +100,10 @@ sealed class FrameBar : BufferedPanel
             int y = Footer ? (hover == 7 ? 16 : 49) : 124 + (hover - 3) * 29;
             Surface.Fill(g, new Rectangle(12, y - 13, 28, 26), 7, Surface.Gray(BackColor.GetBrightness() < .5 ? 45 : 229));
         }
-        else if ((Footer && hover is 6 or 7) || (!Footer && hover is >= 3 and <= 5))
+        else if ((Footer && hover is 6 or 7 or 9) || (!Footer && hover is >= 3 and <= 5))
         {
             bool insetHover = Inset && Height > U(32) && !Footer;
-            int center = Footer ? (hover == 6 ? 17 : (int)w - 17) : insetHover ? 103 + (hover - 3) * 30 : (int)w - 72 + (hover - 3) * 29;
+            int center = Footer ? (hover == 9 ? 23 : hover == 6 ? w >= 180 ? 55 : 17 : (int)w - 17) : insetHover ? 103 + (hover - 3) * 30 : (int)w - 72 + (hover - 3) * 29;
             Surface.Fill(g, new Rectangle(center - 12, insetHover ? 14 : 4, 24, 24), 7, Surface.Gray(BackColor.GetBrightness() < .5 ? 45 : 239));
         }
         if (Footer)
@@ -97,6 +113,12 @@ sealed class FrameBar : BufferedPanel
                 for (int dot = -1; dot <= 1; dot++) g.FillEllipse(ink.Brush, 24.5f + dot * 5, 14.5f, 3, 3);
                 g.TranslateTransform(9, 33);
             }
+            var saved = g.Save();
+            if (!Compact && w >= 180)
+            {
+                Symbols.Draw(g, "bookmark", new Rectangle(15, 8, 16, 16), gray);
+                g.TranslateTransform(38, 0);
+            }
             for (int i = 0; i < 3; i++)
             {
                 int y = 12 + i * 4, x = i == 1 ? 14 : 20;
@@ -105,6 +127,7 @@ sealed class FrameBar : BufferedPanel
                 g.FillEllipse(brush, x - 1.5f, y - 1.5f, 3, 3);
                 g.DrawEllipse(ink, x - 1.5f, y - 1.5f, 3, 3);
             }
+            g.Restore(saved);
             if (!Compact && hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
@@ -178,6 +201,7 @@ partial class Browser
             case 5: if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
             case 6: MenuList(); break;
             case 7: Spaces(); break;
+            case 9: Bookmarks(); break;
             case 8: ColumnMenu().Show(Cursor.Position); break;
         }
     }
@@ -207,9 +231,9 @@ partial class Browser
         };
         InstallFold();
         Controls.AddRange([matches, address, chrome, favorites, stage]);
-        tip.SetToolTip(foot, "Menu   ·   Espaços e perfis");
+        tip.SetToolTip(foot, "Favoritos   ·   Menu   ·   Espaços e perfis");
         head.AccessibleName = "Fechar, minimizar, maximizar, voltar, avançar e recarregar";
-        foot.AccessibleName = "Menu e espaços";
+        foot.AccessibleName = "Favoritos, menu e espaços";
         input.AccessibleName = "Endereço";
         address.VisibleChanged += (_, _) => stage.Invalidate();
         stage.Paint += (_, e) =>
@@ -219,17 +243,17 @@ partial class Browser
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var box = address.Bounds;
             box.Offset(-stage.Left, -stage.Top + Px(4));
-            for (int i = 24; i > 0; i -= 2)
+            for (int i = 40; i > 0; i -= 4)
             {
                 var shadow = Rectangle.Inflate(box, Px(i), Px(i));
-                Surface.Fill(g, shadow, Px(14 + i), Color.FromArgb(i > 14 ? 1 : 2, 0, 0, 0));
+                Surface.Fill(g, shadow, Px(14 + i), Color.FromArgb(1, 0, 0, 0));
             }
         };
         stage.MouseDown += (_, _) => DismissAddress();
         Shown += (_, _) => { RoundWindow(); Application.AddMessageFilter(this); };
         FormClosed += (_, _) => Application.RemoveMessageFilter(this);
     }
-    public Color PageGround => stage.BackColor;
+    public Control AddressGround => stage;
     void RoundWindow() => Corners.Window(this, !full && WindowState == FormWindowState.Normal);
     void DismissAddress()
     {
@@ -246,7 +270,7 @@ partial class Browser
         }
         int width = Math.Min(Px(560), Math.Max(Px(180), stage.Width - Px(28)));
         int left = stage.Left + (stage.Width - width) / 2;
-        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(data.Cards ? 50 : 110)) / 2);
+        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(110)) / 2);
         address.SetBounds(left, top, width, Px(50));
         input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
         matches.ItemHeight = Px(34);

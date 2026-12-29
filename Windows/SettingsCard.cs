@@ -77,8 +77,8 @@ partial class Browser
             int h = dialog.ClientSize.Height;
             side.SetBounds(0, 0, Px(196), h);
             divider.SetBounds(Px(196), 0, 1, h);
-            mark.Location = new Point(left - Px(2), Px(41));
-            title.Location = new Point(left + Px(24), Px(40));
+            mark.Location = new Point(left - Px(2), Px(43));
+            title.Location = new Point(left + Px(24), Px(43));
             body.SetBounds(left, Px(80), width, Math.Max(Px(180), h - Px(98)));
             foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
         }
@@ -150,7 +150,7 @@ partial class Browser
                         {
                             var r = new Rectangle(row.Width - Px(44), mid - Px(9), Px(30), Px(18));
                             Surface.Fill(g, r, Px(9), on ? ink : Surface.Gray(dark ? 76 : 215));
-                            using var dot = new SolidBrush(on ? paper : Color.White);
+                            using var dot = new SolidBrush(on ? paper : dark ? Surface.Gray(29) : Color.White);
                             g.FillEllipse(dot, r.Left + Px(on ? 14 : 2), r.Top + Px(2), Px(14), Px(14));
                         }
                         else if (actionText != "")

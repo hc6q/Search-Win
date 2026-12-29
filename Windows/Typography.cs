@@ -21,6 +21,8 @@ static class Typography
         }
         regular = fonts.Families.FirstOrDefault(); semibold = heavy.Families.FirstOrDefault();
     }
+    public static Font Heading(float points) =>
+        regular?.IsStyleAvailable(FontStyle.Bold) == true ? new Font(regular, points, FontStyle.Bold) : UI(points, true);
     public static Font UI(float size, bool strong = false, GraphicsUnit unit = GraphicsUnit.Point)
     {
         var family = strong ? semibold : regular;

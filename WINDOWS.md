@@ -19,6 +19,8 @@ Em **Settings → Appearance**, escolha o tema claro, escuro ou do sistema. A Al
 
 Arraste a aba pelo título ou ícone para ver a posição de encaixe na barra lateral, compacta ou horizontal. A interface inclui a Inter sob licença OFL na pasta Fonts. Os desenhos vetoriais da barra e dos ajustes seguem os símbolos indicados no código Swift. O pacote não distribui SF Symbols da Apple.
 
+Em **Bookmarks**, use **New Folder…** para criar uma pasta local. Clique em uma pasta vazia para adicionar um favorito. Os favoritos aparecem com o nome da pasta e continuam pesquisáveis. Para exportar, use **File → Export Bookmarks…**. A exportação HTML inclui favoritos e seus grupos. Pastas vazias ficam no perfil local.
+
 ## Uso
 
 Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `downloads` ou `configurações`. Use Ctrl+L para editar o endereço e Ctrl+, para abrir Settings. O ícone de ajustes no canto inferior esquerdo reúne os comandos. No modo horizontal ele fica à direita. Passe o cursor ao lado dos três círculos para ver os botões de navegação. Clique com o botão direito em uma aba para fixar, silenciar, agrupar ou mover. Arraste para reordenar ou solte sobre a página para dividir. Um clique com o botão do meio fecha a aba. A seta do mouse sobre uma aba também revela o botão de fechar.

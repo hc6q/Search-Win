@@ -156,6 +156,7 @@ public class Library
     }
     public List<Feed> Feeds { get; set; } = [];
     public List<Link> History { get; set; } = [];
+    public List<string> BookmarkFolders { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
     public List<Link> Downloads { get; set; } = [];
     public Dictionary<string, Site> Sites { get; set; } = [];
