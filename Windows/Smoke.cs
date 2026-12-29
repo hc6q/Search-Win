@@ -70,6 +70,13 @@ partial class Browser
         address.Hide();
         RefreshTabs();
         CaptureFrame("sidebar");
+        compactButton.PerformClick();
+        if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
+        CaptureFrame("sidebar-icons");
+        data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
+        data.Theme="Claro";Theme();
+        compactButton.PerformClick();
+        if(Compact || chrome.Width!=Px(232))throw new Exception("Expanded sidebar");
         void CaptureMenu(ContextMenuStrip popup,string name,string select){
             popup.Show(this,new Point(60,55));
             var item=popup.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text==select);
@@ -100,6 +107,11 @@ partial class Browser
         session.RightSide=true;session.SideWidth=288;LayoutFrame();
         if(stage.Left!=0 || stage.Right!=chrome.Left || chrome.Width!=Px(288))throw new Exception("Right column layout");
         CaptureFrame("sidebar-right");
+        compactButton.PerformClick();
+        if(stage.Right!=chrome.Left || chrome.Width!=Px(52))throw new Exception("Compact right");
+        CaptureFrame("sidebar-icons-right");
+        compactButton.PerformClick();
+        if(chrome.Width!=Px(288) || !session.RightSide)throw new Exception("Restore custom width");
         session.RightSide=false;session.SideWidth=232;LayoutFrame();
         data.Theme=originalTheme;data.Cards=true;Theme();
         session.Tabs.Clear();session.Tabs.Add(empty);
@@ -174,6 +186,10 @@ partial class Browser
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
         LayoutFrame();
         if(favorites.Items.Count!=2)throw new Exception("Bookmarks");
+        var originalView=web;
+        compactButton.PerformClick();
+        if(web!=originalView || Math.Abs(current.ScrollY-480)>2 || !favorites.Visible)throw new Exception("Compact view continuity");
+        compactButton.PerformClick();
         var first=current;
         History();CaptureFrame("panel-populated");
         if(own==null || live.Count!=1)throw new Exception("History renderer");
@@ -216,6 +232,12 @@ partial class Browser
         for(int i=0;i<100;i++){ Cycle(1); tabs.Update(); }
         result+=$"; select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
         result+=$"; regular warm switch {regularMean:F2} ms; regular/private warm switch {switchMean:F2} ms";
+        compactButton.PerformClick();
+        watch.Restart();
+        for(int i=0;i<100;i++){Cycle(-1);tabs.Update();}
+        result+=$"; icons only select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
+        if(current!=first || live.Count!=1)throw new Exception("Compact cycle");
+        compactButton.PerformClick();
         File.WriteAllText("timings.log",result);
         session.Tabs.RemoveRange(1,1000);
         SelectPage(first);

@@ -260,6 +260,7 @@ partial class Browser
         void Toggle(int section, string title, bool on, Action run) => items.Add(new(section, title, run, on));
         Item(0, "Release notes", () => New("https://github.com/hc6q/Search-Win/releases"));
         Item(4, "Switch tab bar position", () => { session.Side = !session.Side; session.Folded = false; });
+        Toggle(4,"Icons only",Compact,ToggleIcons);
         Toggle(4, "Sidebar on the right", session.RightSide, () => { session.RightSide = !session.RightSide; session.Side = true; session.Folded = false; LayoutFrame(); });
         Item(4, "Reset sidebar width", () => session.SideWidth = 232);
         Item(6, "Spaces and profiles", Spaces);

@@ -102,6 +102,7 @@ partial class Browser
         Bind(C | Keys.L, "Endereço", FocusAddress);
         Bind(C | Keys.K, "Localizar aba", () => Pick("Abas", session.Tabs, p => p.Profile + " / " + p.Space + "    " + p.Label + "  " + p.Url, SelectPage));
         Bind(C | Keys.D, "Duplicar aba", () => New(current.Url, current.Private));
+        Bind(A | Keys.S, "Icons Only", ToggleIcons);
         Bind(C | Keys.Tab, "Próxima aba", () => Cycle(1));
         Bind(S | Keys.Tab, "Aba anterior", () => Cycle(-1));
         Bind(S | Keys.S, "Alternar posição das abas", () => { session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed(); });
@@ -233,7 +234,7 @@ partial class Browser
         else Item(panes.Count > 1 ? "Add to Split View" : "Open in Split View", () => Split(p == current ? null : p), panes.Count < 4);
         if (!p.Private && !p.Pinned) Item("Move to New Window", () =>
         {
-            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side });
+            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side, SideIcons=session.SideIcons,RightSide=session.RightSide,SideWidth=session.SideWidth });
             ClosePage(p, false);
         }, page && (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
         Rule(menu);

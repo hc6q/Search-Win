@@ -170,6 +170,7 @@ partial class Browser
         var view = Branch(menu, "View");
         CommandItem(view, session.Folded ? "Show Sidebar" : "Hide Sidebar", "Ocultar ou mostrar abas");
         CommandItem(view, session.Side ? "Show Tabs Across the Top" : session.RightSide ? "Show Tabs on the Right" : "Show Tabs on the Left", "Alternar posição das abas");
+        if(session.Side) CommandItem(view,Compact?"Show Tab Titles":"Icons Only","Icons Only");
         if (session.Side) Entry(view, "Sidebar on the Right", () => { session.RightSide = !session.RightSide; LayoutFrame(); Program.Dirty = true; }, check: session.RightSide);
         Entry(view, "Show Bookmarks Bar", () => { data.BookmarksBar = !data.BookmarksBar; Program.Dirty = true; foreach (var b in Program.Open) b.LayoutFrame(); }, check: data.BookmarksBar);
         Rule(view);
@@ -233,6 +234,7 @@ partial class Browser
         }
         catch (System.Runtime.InteropServices.ExternalException) { }
         Rule(menu);
+        if(session.Side) CommandItem(menu,Compact?"Show Tab Titles":"Icons Only","Icons Only");
         if (session.Side) CommandItem(menu, session.Folded ? "Show Sidebar" : "Hide Sidebar", "Ocultar ou mostrar abas");
         Entry(menu, session.Side ? "Sidebar Settings…" : "Tab Settings…", () => { settingsSection = 4; Settings(); });
         return menu;

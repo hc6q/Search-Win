@@ -70,6 +70,14 @@ finally { File.Delete(path); }
 var json = Transfer.Spaces([p1, p2, secret]);
 Check(!json.Contains("private") && Transfer.ReadSpaces(json).Count == 2, "portable spaces");
 Check(Transfer.ReadSpaces(json).First().Pinned, "pin transfer");
+var compactSource=new Session{SideIcons=true,SideWidth=296,RightSide=true};
+var compactCopy=compactSource.Snapshot(null);
+Check(compactCopy.SideIcons && compactCopy.SideWidth==296 && compactCopy.RightSide,"Compact window preferences");
+var compactImport=new Session();
+Transfer.Apply(Transfer.Settings(new State(),compactSource),new State(),compactImport);
+Check(compactImport.SideIcons && compactImport.SideWidth==296,"Compact settings roundtrip");
+Transfer.Apply("""{"format":"search-settings","version":1,"sideWidth":52}""",new State(),compactImport);
+Check(compactImport.SideIcons && compactImport.SideWidth==296,"Invalid width keeps expanded setting");
 var settings = Transfer.Settings(new State { Theme = "Escuro", Shield = false }, new Session { Side = false });
 Transfer.Apply(settings, state, s1);
 Check(!s1.Side && !state.Shield && state.Theme == "Escuro", "settings");

@@ -138,6 +138,7 @@ partial class Browser : Form
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
+        InstallCompact();
         EditMenu(input);
         input.Enter += (_, _) => input.SelectAll();
 
@@ -233,7 +234,7 @@ partial class Browser : Form
         int w = ClientSize.Width, h = ClientSize.Height;
         if (w < 1 || h < 1) return;
         bool side = session.Side;
-        int column = Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
+        int column = Compact ? Px(52) : Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
@@ -242,15 +243,20 @@ partial class Browser : Form
         int pad = data.Cards ? Px(8) : 0;
         int rail = side ? column : 0;
         int inset = side && session.RightSide ? 1 : 0;
-        grip.Visible = side;
+        LayoutCompact(rail);
+        grip.Visible = side && !Compact;
         if (side) grip.SetBounds(session.RightSide ? 0 : rail - Px(5), 0, Px(5), h);
         int top = side ? 0 : Px(40);
         head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32) + (side && data.Cards ? Px(10) : 0));
         foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            int start = Px(data.Cards ? 52 : 42);
-            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(32)));
+            int start = Px(Compact?202:data.Cards ? 52 : 42);
+            if(Compact){
+                head.SetBounds(0,0,rail,start);
+                foot.SetBounds(0,h-Px(66),rail,Px(66));
+            }
+            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(Compact?66:32)));
             railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
         else
@@ -291,8 +297,8 @@ partial class Browser : Form
         head.CanBack = active?.CanBack == true; head.CanForward = active?.CanForward == true;
         head.Loading = active?.Loading == true; head.Invalidate();
         var visible = session.Visible;
-        if (!data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
-        tabs.Display(visible, current, session.Side);
+        if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
+        tabs.Display(visible, current, session.Side, Compact);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }

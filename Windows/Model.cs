@@ -52,6 +52,7 @@ public class Session
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
     public bool RightSide { get; set; }
+    public bool SideIcons {get;set;}
     public int SideWidth { get; set; } = 232;
     [System.Text.Json.Serialization.JsonIgnore]
     public List<Page> Visible
