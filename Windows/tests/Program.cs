@@ -70,6 +70,11 @@ finally { File.Delete(path); }
 var json = Transfer.Spaces([p1, p2, secret]);
 Check(!json.Contains("private") && Transfer.ReadSpaces(json).Count == 2, "portable spaces");
 Check(Transfer.ReadSpaces(json).First().Pinned, "pin transfer");
+var siteIcon=new Page{Title="Fallback",Url="https://www.example.org"};
+Check(siteIcon.Initial=="E","Site icon uses host");
+siteIcon.Url="https://another.example";Check(siteIcon.Initial=="A","Invalidate icon on navigation");
+siteIcon.Url="";Check(siteIcon.Initial=="F","Fallback to title");
+siteIcon.Alias="🌍 test";Check(siteIcon.Initial=="🌍","Unicode alias icon");
 var compactSource=new Session{SideIcons=true,SideWidth=296,RightSide=true};
 var compactCopy=compactSource.Snapshot(null);
 Check(compactCopy.SideIcons && compactCopy.SideWidth==296 && compactCopy.RightSide,"Compact window preferences");

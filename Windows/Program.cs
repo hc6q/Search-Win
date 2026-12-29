@@ -214,6 +214,7 @@ partial class Browser : Form
         BackColor = data.Cards ? Surface.Gray(dark ? 19 : 244) : paper;
         foreach (Control bar in new Control[] { chrome, grip, head, foot, tabs }) bar.BackColor = BackColor;
         railLine.BackColor = data.Cards ? BackColor : railLine.BackColor;
+        compactButton.BackColor = BackColor;
         head.Inset = data.Cards;
         tabs.Cards = data.Cards;
         stage.BackgroundImage?.Dispose();
@@ -251,12 +252,13 @@ partial class Browser : Form
         foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            int start = Px(Compact?202:data.Cards ? 52 : 42);
-            if(Compact){
-                head.SetBounds(0,0,rail,start);
-                foot.SetBounds(0,h-Px(66),rail,Px(66));
+            int start = Px(Compact ? 202 : data.Cards ? 52 : 42);
+            if (Compact)
+            {
+                head.SetBounds(0, 0, rail, start);
+                foot.SetBounds(0, h - Px(66), rail, Px(66));
             }
-            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(Compact?66:32)));
+            tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(Compact ? 66 : 32)));
             railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
         else
@@ -287,18 +289,22 @@ partial class Browser : Form
         if (current != null) RefreshTabs();
     }
 
-    void RefreshTabs()
+    void RefreshTabs(List<Page>? cycleOrder = null)
     {
         if (IsDisposed || current == null) return;
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
-        head.CanBack = active?.CanBack == true; head.CanForward = active?.CanForward == true;
-        head.Loading = active?.Loading == true; head.Invalidate();
-        var visible = session.Visible;
+        var view = active;
+        var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
+        if ((head.CanBack, head.CanForward, head.Loading) != state)
+        {
+            (head.CanBack, head.CanForward, head.Loading) = state; head.Invalidate();
+        }
+        var visible = cycleOrder ?? session.Visible;
         if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
-        tabs.Display(visible, current, session.Side, Compact);
+        tabs.Display(visible, current, session.Side, Compact, cycleOrder != null);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }
@@ -314,7 +320,8 @@ partial class Browser : Form
         if (session.Visible.FirstOrDefault() is Page next) SelectPage(next);
         else New();
     }
-    void SelectPage(Page p)
+    void SelectPage(Page p) => SelectPage(p, null);
+    void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
         session.Profile = p.Profile; session.Space = p.Space;
@@ -322,10 +329,15 @@ partial class Browser : Form
         current = p;
         if (Address.Internal(p.Url) != null || panes.Any(t => Address.Internal(t.Url) != null)) { panes.Clear(); panes.Add(p); }
         ClearOwn();
-        if (p.Url == "") { input.Clear(); FocusAddress(); }
+        if (p.Url == "")
+        {
+            if (input.TextLength > 0) input.Clear();
+            if (!address.Visible || !input.Focused || !editing) FocusAddress();
+        }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");
-        Changed();
+        Program.Dirty = true;
+        RefreshTabs(cycleOrder);
         if (Address.Internal(p.Url) != null) RenderOwn();
         else if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
@@ -391,7 +403,8 @@ partial class Browser : Form
             int right = i < cuts.Count ? (int)(stage.Width * cuts[i]) : stage.Width;
             if (live.TryGetValue(panes[i], out var l))
             {
-                l.View.SetBounds(left, 0, Math.Max(1, right - left), stage.Height);
+                var bounds = new Rectangle(left, 0, Math.Max(1, right - left), stage.Height);
+                if (l.View.Bounds != bounds) l.View.Bounds = bounds;
                 if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
                 if (!l.View.Visible)
                 {

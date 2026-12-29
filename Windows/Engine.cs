@@ -148,11 +148,17 @@ partial class Browser
                         using var icon = Image.FromStream(png);
                         l.Favicon = new Bitmap(icon, 32, 32);
                     }
-                    tabs.Invalidate();
+                    tabs.RedrawPage(p);
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException) { }
             };
-            c.DocumentTitleChanged += (_, _) => { p.Title = c.DocumentTitle; Changed(); };
+            c.DocumentTitleChanged += (_, _) =>
+            {
+                p.Title = c.DocumentTitle;
+                Program.Dirty = true;
+                if (current == p) Text = p.Label + " — Search" + (p.Private ? " · Privada" : "");
+                tabs.RedrawPage(p);
+            };
             c.NavigationCompleted += (_, e) =>
             {
 #if SMOKE

@@ -173,7 +173,8 @@ partial class Browser
     void Cycle(int delta)
     {
         var pages = session.Visible;
-        SelectPage(pages[(pages.IndexOf(current) + delta + pages.Count) % pages.Count]);
+        if (pages.Count < 2) return;
+        SelectPage(pages[(pages.IndexOf(current) + delta + pages.Count) % pages.Count], pages);
     }
     void MovePane(int d) => SelectPage(panes[(panes.IndexOf(current) + d + panes.Count) % panes.Count]);
     static void Copy(string text) { if (text.Length > 0) Clipboard.SetText(text); }
@@ -234,7 +235,7 @@ partial class Browser
         else Item(panes.Count > 1 ? "Add to Split View" : "Open in Split View", () => Split(p == current ? null : p), panes.Count < 4);
         if (!p.Private && !p.Pinned) Item("Move to New Window", () =>
         {
-            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side, SideIcons=session.SideIcons,RightSide=session.RightSide,SideWidth=session.SideWidth });
+            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side, SideIcons = session.SideIcons, RightSide = session.RightSide, SideWidth = session.SideWidth });
             ClosePage(p, false);
         }, page && (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
         Rule(menu);

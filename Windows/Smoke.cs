@@ -69,9 +69,18 @@ partial class Browser
         editing=false;
         address.Hide();
         RefreshTabs();
+        void CheckToggle(){
+            var button=compactButton;
+            var center=button.PointToScreen(new Point(button.Width/2,button.Height/2));
+            if(!button.Visible || button.Parent!.GetChildAtPoint(button.Parent.PointToClient(center))!=button ||
+                chrome.GetChildAtPoint(chrome.PointToClient(center))!=button.Parent)
+                throw new Exception("Sidebar toggle obscured");
+        }
+        CheckToggle();
         CaptureFrame("sidebar");
         compactButton.PerformClick();
         if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
+        CheckToggle();
         CaptureFrame("sidebar-icons");
         data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
         data.Theme="Claro";Theme();
@@ -109,11 +118,16 @@ partial class Browser
         CaptureFrame("sidebar-right");
         compactButton.PerformClick();
         if(stage.Right!=chrome.Left || chrome.Width!=Px(52))throw new Exception("Compact right");
+        CheckToggle();
         CaptureFrame("sidebar-icons-right");
         compactButton.PerformClick();
         if(chrome.Width!=Px(288) || !session.RightSide)throw new Exception("Restore custom width");
         session.RightSide=false;session.SideWidth=232;LayoutFrame();
-        data.Theme=originalTheme;data.Cards=true;Theme();
+        data.Theme="Claro";data.Cards=true;Theme();LayoutFrame();CheckToggle();
+        CaptureFrame("sidebar-expanded");
+        compactButton.PerformClick();CheckToggle();CaptureFrame("sidebar-compact");
+        compactButton.PerformClick();CheckToggle();
+        data.Theme=originalTheme;Theme();
         session.Tabs.Clear();session.Tabs.Add(empty);
         SelectPage(empty);LayoutFrame();
         if(!address.Visible || address.Width!=Px(560))throw new Exception("Address metrics");

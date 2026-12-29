@@ -10,7 +10,18 @@ public record Link(string Title, string Url, string Group = "")
 
 public class Page
 {
-    public string Url { get; set; } = "";
+    string url = "", cachedHost = "";
+    bool hostReady;
+    string? cachedLabel, cachedInitial;
+    public string Url
+    {
+        get => url;
+        set
+        {
+            if (url == value) return;
+            url = value; hostReady = false; cachedInitial = null;
+        }
+    }
     public string Title { get; set; } = "";
     public string Alias { get; set; } = "";
     public string Home { get; set; } = "";
@@ -26,7 +37,27 @@ public class Page
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Host => Address.Host(Url);
+    public string Host
+    {
+        get
+        {
+            if (!hostReady) { cachedHost = Address.Host(Url); hostReady = true; }
+            return cachedHost;
+        }
+    }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Initial
+    {
+        get
+        {
+            if (cachedInitial != null && cachedLabel == Label) return cachedInitial;
+            cachedLabel = Label;
+            string domain = Host;
+            if (domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) domain = domain[4..];
+            string name = domain.Length > 0 ? domain : cachedLabel.TrimStart();
+            return cachedInitial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
+        }
+    }
     public Page Copy() => (Page)MemberwiseClone();
 }
 
@@ -52,7 +83,7 @@ public class Session
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
     public bool RightSide { get; set; }
-    public bool SideIcons {get;set;}
+    public bool SideIcons { get; set; }
     public int SideWidth { get; set; } = 232;
     [System.Text.Json.Serialization.JsonIgnore]
     public List<Page> Visible

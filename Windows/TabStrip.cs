@@ -29,38 +29,39 @@ sealed class TabStrip : Panel
     Page? selected, hover, pressed;
     public bool Cards;
     public bool RightColumn;
-    bool icons,closeVisible;
+    bool icons, closeVisible;
     Size lastSize;
-    int hoverIndex=-1;
-    readonly System.Windows.Forms.Timer dwell=new(){Interval=500};
-    Font? normalFont,smallFont,symbolFont;
+    int hoverIndex = -1;
+    readonly System.Windows.Forms.Timer dwell = new() { Interval = 500 };
+    Font? normalFont, smallFont, symbolFont;
     int fontDpi;
-    void DropFonts(){normalFont?.Dispose();smallFont?.Dispose();symbolFont?.Dispose();}
+    void DropFonts() { normalFont?.Dispose(); smallFont?.Dispose(); symbolFont?.Dispose(); }
     void DirtyCell(int index)
     {
-        if(index<0 || index>pages.Count || extent==0)return;
-        var r=Cell(index);r.Inflate(2,2);
-        if(ClientRectangle.IntersectsWith(r))Invalidate(r);
+        if (index < 0 || index > pages.Count || extent == 0) return;
+        var r = Cell(index); r.Inflate(2, 2);
+        if (ClientRectangle.IntersectsWith(r)) Invalidate(r);
     }
     Rectangle CloseBox(int index)
     {
-        var cell=Cell(index);
-        return new Rectangle(cell.Left-U(2),cell.Top-U(2),U(14),U(14));
+        var cell = Cell(index);
+        return new Rectangle(cell.Left, cell.Top, U(14), U(14));
     }
     void HoverAt(int index)
     {
-        var next=pages.ElementAtOrDefault(index);
-        if(index==hoverIndex && hover==next && plusHover==(index==pages.Count))return;
-        dwell.Stop();closeVisible=false;
-        DirtyCell(hoverIndex);hoverIndex=index;DirtyCell(index);
-        hover=next;plusHover=index==pages.Count;
-        if(icons && hover!=null && !hover.Pinned && hover==selected)dwell.Start();
-        string title=hover==null?(plusHover?"New Tab":""):hover.Label;
-        if(hover!=null){
-            string detail=hover.Private?"Private":hover.Draft?"":icons?hover.Host:hover.Url;
-            if(detail!="" && detail!=title)title+="\n"+detail;
+        var next = pages.ElementAtOrDefault(index);
+        if (index == hoverIndex && hover == next && plusHover == (index == pages.Count)) return;
+        dwell.Stop(); closeVisible = false;
+        DirtyCell(hoverIndex); hoverIndex = index; DirtyCell(index);
+        hover = next; plusHover = index == pages.Count;
+        if (icons && hover != null && !hover.Pinned && hover == selected) dwell.Start();
+        string title = hover == null ? (plusHover ? "New Tab" : "") : hover.Label;
+        if (hover != null)
+        {
+            string detail = hover.Private ? "Private" : hover.Draft ? "" : icons ? hover.Host : hover.Url;
+            if (detail != "" && detail != title) title += "\n" + detail;
         }
-        tooltip.SetToolTip(this,title);
+        tooltip.SetToolTip(this, title);
     }
     bool vertical, plusHover, plusDown, closeDown;
     int pins, columns, rowsTop, extent, offset, maximum;
@@ -76,11 +77,12 @@ sealed class TabStrip : Panel
     {
         pulse.Tick += (_, _) => Animate();
         AutoScroll = false; DoubleBuffered = true; ResizeRedraw = true;
-        MouseLeave+=(_,_)=>HoverAt(-1);
-        dwell.Tick+=(_,_)=>{
+        MouseLeave += (_, _) => HoverAt(-1);
+        dwell.Tick += (_, _) =>
+        {
             dwell.Stop();
-            if(icons && hover!=null && hover==selected && !hover.Pinned && IndexAt(PointToClient(Cursor.Position))==hoverIndex)
-            {closeVisible=true;DirtyCell(hoverIndex);}
+            if (icons && hover != null && hover == selected && !hover.Pinned && IndexAt(PointToClient(Cursor.Position)) == hoverIndex)
+            { closeVisible = true; DirtyCell(hoverIndex); }
         };
         Scroll += (_, _) => Invalidate();
     }
@@ -137,7 +139,7 @@ sealed class TabStrip : Panel
             wheelStart = System.Diagnostics.Stopwatch.GetTimestamp();
             pulse.Start();
         }
-        else {offset=goal;HoverAt(IndexAt(e.Location));}
+        else { offset = goal; HoverAt(IndexAt(e.Location)); }
         Invalidate();
         base.OnMouseWheel(e);
     }
@@ -149,7 +151,7 @@ sealed class TabStrip : Panel
             int x = i < pins ? i * U(38) : pins * U(38) + (i - pins) * extent;
             return new(x - Offset, U(3), i < pins ? U(34) : i == pages.Count ? U(30) : extent - U(2), U(28));
         }
-        if(icons)return new((Width-U(32))/2,i*extent-Offset,U(32),U(32));
+        if (icons) return new((Width - U(32)) / 2, i * extent - Offset, U(32), U(32));
         if (i < pins) return new(U(10) + i % columns * U(38), i / columns * U(38) - Offset, U(34), U(34));
         return new(U(10), rowsTop + (i - pins) * extent - Offset, ClientSize.Width - U(20), U(28));
     }
@@ -169,22 +171,25 @@ sealed class TabStrip : Panel
         else i = pins + (along - rowsTop) / extent;
         return i <= pages.Count && Cell(i).Contains(pt) ? i : -1;
     }
-    public void Display(List<Page> items, Page current, bool side, bool compact)
+    public void RedrawPage(Page page) => DirtyCell(pages.IndexOf(page));
+    public void Display(List<Page> items, Page current, bool side, bool compact, bool cycling = false)
     {
-        bool layoutChanged=icons!=compact || vertical!=side || lastSize!=ClientSize;
-        lastSize=ClientSize;
-        bool reveal=selected!=current || layoutChanged;
-        if(reveal || pages.Count!=items.Count)HoverAt(-1);
+        bool layoutChanged = icons != compact || vertical != side || lastSize != ClientSize;
+        lastSize = ClientSize;
+        bool reveal = selected != current || layoutChanged;
+        bool hovering = hoverIndex >= 0;
+        if (reveal || pages.Count != items.Count) HoverAt(-1);
         var previous = selected;
         int oldOffset = offset;
         int oldIndex = reveal && !layoutChanged && previous != null && vertical == side && pages.Count == items.Count ? pages.IndexOf(previous) : -1;
+        var oldHighlight = highlight;
         var from = oldIndex < 0 ? Rectangle.Empty : highlight.IsEmpty ? Cell(oldIndex) : highlight;
         bool resized = vertical != side || pages.Count != items.Count;
         pages = items; selected = current; vertical = side;
-        icons=compact;
-        pins=0;
-        if(!icons)while(pins<items.Count && items[pins].Pinned)pins++;
-        extent = side ? U(icons?36:30) : Math.Clamp((ClientSize.Width - pins * U(38) - U(32)) / Math.Max(1, items.Count - pins), U(84), U(188));
+        icons = compact;
+        pins = 0;
+        if (!icons) while (pins < items.Count && items[pins].Pinned) pins++;
+        extent = side ? U(icons ? 36 : 30) : Math.Clamp((ClientSize.Width - pins * U(38) - U(32)) / Math.Max(1, items.Count - pins), U(84), U(188));
         columns = Math.Max(1, (Width - U(20) + U(4)) / U(38));
         rowsTop = side ? (pins == 0 ? 0 : ((pins + columns - 1) / columns) * U(38) + U(6)) : pins * U(38);
         int length = rowsTop + extent * (items.Count - pins) + (side ? extent : U(32));
@@ -208,7 +213,13 @@ sealed class TabStrip : Panel
                 pulse.Start();
             }
         }
-        Invalidate();
+        if (hovering) HoverAt(IndexAt(PointToClient(Cursor.Position)));
+        if (cycling && oldIndex >= 0 && offset == oldOffset && !layoutChanged)
+        {
+            DirtyCell(oldIndex); DirtyCell(items.IndexOf(current));
+            if (!oldHighlight.IsEmpty) Invalidate(Rectangle.Inflate(oldHighlight, 2, 2));
+        }
+        else Invalidate();
     }
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -220,13 +231,14 @@ sealed class TabStrip : Panel
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
         var muted = Surface.Gray(Dark ? 148 : 140);
         var faint = Surface.Gray(Dark ? 82 : 212);
-        if(fontDpi!=DeviceDpi){
-            DropFonts();fontDpi=DeviceDpi;
-            normalFont=new Font("Segoe UI Semibold",U(13),FontStyle.Regular,GraphicsUnit.Pixel);
-            smallFont=new Font("Segoe UI",U(8),FontStyle.Bold,GraphicsUnit.Pixel);
-            symbolFont=new Font("Segoe MDL2 Assets",U(14),GraphicsUnit.Pixel);
+        if (fontDpi != DeviceDpi)
+        {
+            DropFonts(); fontDpi = DeviceDpi;
+            normalFont = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
+            smallFont = new Font("Segoe UI", U(8), FontStyle.Bold, GraphicsUnit.Pixel);
+            symbolFont = new Font("Segoe MDL2 Assets", U(14), GraphicsUnit.Pixel);
         }
-        var font=normalFont!;var small=smallFont!;
+        var font = normalFont!; var small = smallFont!;
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
         if (!highlight.IsEmpty) Surface.Fill(g, highlight, U(9), wash);
         void Draw(int i)
@@ -235,14 +247,14 @@ sealed class TabStrip : Panel
             if (!cell.IntersectsWith(e.ClipRectangle)) return;
             bool plus = i == pages.Count, pin = i < pins;
             var p = plus ? null : pages[i];
-            if(icons && p?.Pinned==true)pin=true;
+            if (icons && p?.Pinned == true) pin = true;
             bool active = p != null && p == selected, hot = plus ? plusHover : hover == p;
             if (pin || active && highlight.IsEmpty || hot && !active && !cell.IntersectsWith(highlight)) Surface.Fill(g, cell, U(9), active ? wash : pin && hot ? wash : hoverFill);
             int mid = cell.Y + cell.Height / 2;
             int cx = icons || pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);
             var color = active ? ForeColor : plus && !hot ? faint : muted;
             var icon = new Rectangle(cx - U(7), mid - U(7), U(15), U(15));
-            if(icons)icon=new Rectangle(cx-U(9),mid-U(9),U(18),U(18));
+            if (icons) icon = new Rectangle(cx - U(9), mid - U(9), U(18), U(18));
             if (plus)
             {
                 using var pen = new Pen(color, Math.Max(1, U(1)));
@@ -251,15 +263,15 @@ sealed class TabStrip : Panel
             }
             else if (Address.Internal(p!.Url) is string internalTitle)
             {
-                var symbol=symbolFont!;
+                var symbol = symbolFont!;
                 string glyph = internalTitle switch { "Settings" => "\ue713", "Bookmarks" => "\ue82d", "History" => "\ue81c", _ => "\ue896" };
                 TextRenderer.DrawText(g, glyph, symbol, icon, color, flags | TextFormatFlags.HorizontalCenter);
             }
-            else if(icons && p.Url=="" && p.Title=="" && !p.Private)
+            else if (icons && p.Url == "" && p.Title == "" && !p.Private)
             {
-                using var pen=new Pen(color,Math.Max(1,DeviceDpi/80f));
-                using var shape=Surface.Round(icon,U(4));
-                g.DrawPath(pen,shape);g.DrawLine(pen,icon.Left,icon.Top+U(5),icon.Right,icon.Top+U(5));
+                using var pen = new Pen(color, Math.Max(1, DeviceDpi / 80f));
+                using var shape = Surface.Round(icon, U(4));
+                g.DrawPath(pen, shape); g.DrawLine(pen, icon.Left, icon.Top + U(5), icon.Right, icon.Top + U(5));
             }
             else if (Cards && p.Url == "" && p.Title == "" && !p.Private) { }
             else if (p.Private)
@@ -274,25 +286,25 @@ sealed class TabStrip : Panel
             else
             {
                 if (!pin && !icons) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
-                string domain = p.Host;
-                if (domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) domain = domain[4..];
-                string name = domain.Length > 0 ? domain : p.Label.TrimStart();
-                string initial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
+                string initial = p.Initial;
                 TextRenderer.DrawText(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
-            if(icons){
-                if(p?.Muted==true){
-                    var badge=new Rectangle(cell.Right-U(13),cell.Bottom-U(13),U(14),U(14));
-                    Surface.Fill(g,badge,U(7),BackColor);
-                    TextRenderer.DrawText(g,"\ue74f",symbolFont!,badge,muted,flags|TextFormatFlags.HorizontalCenter);
+            if (icons)
+            {
+                if (p?.Muted == true)
+                {
+                    var badge = new Rectangle(cell.Right - U(13), cell.Bottom - U(13), U(14), U(14));
+                    Surface.Fill(g, badge, U(7), BackColor);
+                    TextRenderer.DrawText(g, "\ue74f", symbolFont!, badge, muted, flags | TextFormatFlags.HorizontalCenter);
                 }
-                if(active && hot && closeVisible && !pin){
-                    var box=CloseBox(i);
-                    Surface.Fill(g,box,U(7),muted);
-                    using var pen=new Pen(BackColor,Math.Max(1,DeviceDpi/80f));
-                    box.Inflate(-U(4),-U(4));
-                    g.DrawLine(pen,box.Left,box.Top,box.Right,box.Bottom);
-                    g.DrawLine(pen,box.Left,box.Bottom,box.Right,box.Top);
+                if (active && hot && closeVisible && !pin)
+                {
+                    var box = CloseBox(i);
+                    Surface.Fill(g, box, U(7), muted);
+                    using var pen = new Pen(BackColor, Math.Max(1, DeviceDpi / 80f));
+                    box.Inflate(-U(4), -U(4));
+                    g.DrawLine(pen, box.Left, box.Top, box.Right, box.Bottom);
+                    g.DrawLine(pen, box.Left, box.Bottom, box.Right, box.Top);
                 }
                 return;
             }
@@ -312,7 +324,7 @@ sealed class TabStrip : Panel
         {
             int size = Math.Max(U(20), Length * Length / (Length + maximum));
             int start = (int)((Length - size) * (double)offset / maximum);
-            Surface.Fill(g, vertical ? new Rectangle(icons?(RightColumn?U(2):Width-U(5)):RightColumn ? U(6) : Width - U(8), start, U(3), size) : new Rectangle(start, Height - U(3), size, U(2)), U(1), faint);
+            Surface.Fill(g, vertical ? new Rectangle(icons ? (RightColumn ? U(2) : Width - U(5)) : RightColumn ? U(6) : Width - U(8), start, U(3), size) : new Rectangle(start, Height - U(3), size, U(2)), U(1), faint);
         }
         int firstPin = Offset / U(38) * (vertical ? columns : 1);
         int lastPin = Math.Min(pins, ((Offset + Length) / U(38) + 1) * (vertical ? columns : 1));
@@ -325,8 +337,9 @@ sealed class TabStrip : Panel
         base.OnMouseDown(e);
         int i = IndexAt(e.Location);
         pressed = pages.ElementAtOrDefault(i); plusDown = i == pages.Count;
-        closeDown = icons ? i>=0 && closeVisible && pressed==selected && CloseBox(i).Contains(e.Location)
-            : i>=pins && i<pages.Count && e.X>Cell(i).Right-U(24);
+        closeDown = icons ? i >= 0 && closeVisible && pressed == selected && CloseBox(i).Contains(e.Location)
+            : i >= pins && i < pages.Count && e.X > Cell(i).Right - U(24);
+        if (wheelStart != 0) { StopMotion(); HoverAt(i); }
         if (i < 0 && e.Button == MouseButtons.Left) DragFrame?.Invoke();
     }
     protected override void OnMouseMove(MouseEventArgs e)
@@ -354,7 +367,7 @@ sealed class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { pulse.Dispose(); dwell.Dispose();tooltip.Dispose();DropFonts(); }
+        if (disposing) { pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }
