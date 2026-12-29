@@ -30,6 +30,15 @@ partial class Browser
             {
                 var box = new Rectangle(U(32),U(i*29),U(187),U(28));
                 Symbols.Draw(g, Symbols.Sections[i],new Rectangle(U(8),box.Top+U(6),U(16),U(16)),Color.Black);
+                int coverage=0;
+                for(int y=box.Top;y<box.Bottom;y++)
+                for(int x=0;x<box.Left;x++){
+                    if(bitmap.GetPixel(x,y).R==255)continue;
+                    if(x<U(8)||x>=U(8)+U(16)||y<box.Top+U(6)||y>=box.Top+U(6)+U(16))
+                        throw new Exception("Icon outside bounds at "+dpi);
+                    coverage++;
+                }
+                if(coverage<U(10))throw new Exception("Missing icon at "+dpi);
                 InterfaceText.Draw(g,labels[i],i==0?title:i==2?tab:text,box,Color.Black,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding);
                 int soft=0,solid=0;
                 for(int y=box.Top;y<box.Bottom;y++)

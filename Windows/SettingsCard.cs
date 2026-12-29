@@ -47,7 +47,7 @@ partial class Browser
         var side = new BufferedPanel { BackColor = rail, AutoScroll = true };
         var divider = new Panel { BackColor = line };
         var body = new BufferedPanel { AutoScroll = true, BackColor = paper };
-        var heading = PageFont(dialog, 16.5f, true);
+        var heading = PageFont(dialog, 16.75f, true);
         var bold = PageFont(dialog, 13, true);
         var medium = Typography.Medium(9.75f);
         dialog.Disposed += (_, _) => medium.Dispose();
@@ -81,7 +81,7 @@ partial class Browser
             side.SetBounds(0, 0, Px(196), h);
             divider.SetBounds(Px(196), 0, 1, h);
             mark.Location = new Point(left - Px(2), Px(43));
-            title.Location = new Point(left + Px(26), Px(45));
+            title.Location = new Point(left + Px(26), Px(44));
             body.SetBounds(left, Px(80), width, Math.Max(Px(180), h - Px(98)));
             foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
         }
@@ -150,7 +150,7 @@ partial class Browser
                         var actionFont = mail ? medium : detail;
                         int width = actionText == "" ? Px(42) : InterfaceText.Width(g, actionText, actionFont) + Px(mail ? 46 : 20);
                         int remaining = Math.Max(Px(20), row.Width - width - Px(78));
-                        InterfaceText.Draw(g, captionText, medium, new Rectangle(Px(53), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
+                        InterfaceText.Draw(g, captionText, medium, new Rectangle(Px(53), description == "" ? 0 : -Px(9), remaining, row.Height), ink, flags);
                         if (description != "") InterfaceText.Draw(g, description, detail, new Rectangle(Px(53), Px(8), remaining, row.Height), muted, flags);
                         if (item.On is bool on)
                         {

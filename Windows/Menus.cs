@@ -42,11 +42,11 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     {
         bool shortcut = e.Item is ToolStripMenuItem item && e.Text == item.ShortcutKeyDisplayString;
         e.TextColor = shortcut && !Lit(e.Item) && e.Item.Enabled ? subtle : Ink(e.Item);
-        if (e.TextFont == null || e.TextDirection != ToolStripTextDirection.Horizontal || (e.Text?.Contains('&') ?? false))
+        if (e.TextFont == null || e.TextDirection != ToolStripTextDirection.Horizontal || (e.Text?.Replace("&&", "").Contains('&') ?? false))
         {
             base.OnRenderItemText(e); return;
         }
-        InterfaceText.Draw(e.Graphics, e.Text, e.TextFont, e.TextRectangle, e.TextColor, e.TextFormat | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        InterfaceText.Draw(e.Graphics, e.Text?.Replace("&&", "&"), e.TextFont, e.TextRectangle, e.TextColor, e.TextFormat | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
     {

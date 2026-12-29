@@ -52,7 +52,9 @@ static class Symbols
             }
             icons.Add(key, result);
         }
-        g.DrawImageUnscaled(result, box.Location);
+        // Both rectangles are pixels. DrawImageUnscaled would apply the bitmap
+        // DPI a second time on a scaled monitor.
+        g.DrawImage(result, box, 0, 0, size, size, GraphicsUnit.Pixel);
     }
     public static void DrawVector(Graphics g, string icon, Rectangle box, Color ink)
     {
@@ -62,7 +64,7 @@ static class Symbols
         float scale = Math.Min(box.Width, box.Height) / 24f;
         g.TranslateTransform(box.X + (box.Width - 24 * scale) / 2, box.Y + (box.Height - 24 * scale) / 2);
         g.ScaleTransform(scale, scale);
-        using var pen = new Pen(ink, 1.85f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        using var pen = new Pen(ink, 1.65f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         using var fill = new SolidBrush(ink);
         void Line(params float[] points) { var p = new PointF[points.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = new(points[i * 2], points[i * 2 + 1]); g.DrawLines(pen, p); }
         void Rect(float x, float y, float w, float h, float r = 2.5f) { using var path = Surface.Round(new(x, y, w, h), r); g.DrawPath(pen, path); }
