@@ -140,6 +140,14 @@ public class Library
     public Dictionary<string, string> LastDownloadFolders { get; set; } = [];
     public string DownloadFolder { get; set; } = "";
     public List<Archived> Archive { get; set; } = [];
+    public Dictionary<string, string> SearchKeys { get; set; } = [];
+    public string? SearchSite(string input)
+    {
+        var parts = input.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 || !SearchKeys.TryGetValue(parts[0].ToLowerInvariant(), out var template) || !template.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return null;
+        string target = template.Replace("%s", Uri.EscapeDataString(parts[1]));
+        return Address.Web(target) ? target : null;
+    }
     public List<Link> PanelSites { get; set; } = [];
     public void TrimArchive(DateTime now)
     {
@@ -166,6 +174,7 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool HomeGrid { get; set; } = true;
     public bool LiveFolders { get; set; } = true;
     public bool LiquidGlass { get; set; } = true;
     public bool Toolbar { get; set; }

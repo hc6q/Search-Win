@@ -260,6 +260,8 @@ partial class Browser
         void Item(int section, string title, Action run) => items.Add(new(section, title, run));
         void Toggle(int section, string title, bool on, Action run) => items.Add(new(section, title, run, on));
         Item(0, "Release notes", () => New("https://github.com/hc6q/Search-Win/releases"));
+        Toggle(4, "Show Home bookmarks on new tabs", data.HomeGrid, () => data.HomeGrid = !data.HomeGrid);
+        Item(5, "Site search shortcuts", SearchKeys);
         Item(4, "Switch tab bar position", () => { session.Side = !session.Side; session.Folded = false; });
         Toggle(6, "Live Folders · RSS and Atom", data.LiveFolders, () => { data.LiveFolders = !data.LiveFolders; if (data.LiveFolders) PopulateFeeds(); });
         Toggle(4, "Icons only", Compact, ToggleIcons);

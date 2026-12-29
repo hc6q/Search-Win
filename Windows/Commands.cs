@@ -23,6 +23,11 @@ partial class Browser
         matches.Items.Clear();
         matches.Hide();
         if (s.Length == 0 || s == current.Url) return;
+        if (library.SearchSite(s) is string target)
+        {
+            matches.Items.Add(new Link(Address.Host(target), target));
+            PlaceSuggestions(); return;
+        }
         var results = library.Bookmarks.Concat(library.History).Where(x => x.Matches(s))
             .DistinctBy(x => x.Url).Take(7).ToArray();
         matches.Items.AddRange(results);
@@ -70,6 +75,7 @@ partial class Browser
         matches.Hide();
         if (item is Link x) { Go(x.Url); return; }
         if (item is string term) { Go(data.Engine.Replace("%s", Uri.EscapeDataString(term))); return; }
+        if (library.SearchSite(input.Text) is string target) { Go(target); return; }
         switch (input.Text.Trim().ToLowerInvariant())
         {
             case "settings": case "configurações": Settings(); break;
@@ -215,6 +221,7 @@ partial class Browser
         bool page = p.Url != "";
         if (!p.Pinned)
         {
+            if (p.Group != "") Item(FoldedGroup(p) ? "Unfold Group" : "Fold Group", () => ToggleGroup(p));
             var group = Branch(menu, "Move to Group");
             Entry(group, "New Group…", () => { if (Ask("New Group", p.Group) is { Length: > 0 } name) { p.Group = name; Changed(); } });
             foreach (string g in session.Visible.Select(t => t.Group).Where(g => g != "").Distinct())

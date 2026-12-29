@@ -41,6 +41,11 @@ partial class Browser
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
         CaptureFrame("blank");
+        var homeExamples=new[]{"Design","News","Reading","Travel"}.Select(name=>new Link(name,"https://"+name.ToLowerInvariant()+".example/","Home")).ToArray();
+        library.Bookmarks.AddRange(homeExamples);HomeLayout();
+        if(!tiles.Visible||tiles.Controls.Count!=4)throw new Exception("Home bookmarks");
+        CaptureFrame("sidebar-home");
+        library.Bookmarks.RemoveAll(l=>homeExamples.Contains(l));HomeLayout();
         if(stage.Left!=Px(232)||stage.Top!=Px(8)||tabs.Top!=Px(52))throw new Exception("Card layout");
         foreach(bool dark in new[]{false,true})
         {
@@ -97,6 +102,11 @@ partial class Browser
         }
         data.Toolbar=true;LayoutFrame();
         if(!toolbar.Visible || toolbar.Bottom>stage.Top || keysBar[3].Width<Px(60))throw new Exception("Toolbar layout");
+        var groupA=new Page{Title="One",Group="Work"};
+        var groupB=new Page{Title="Two",Group="Work"};
+        session.Tabs.AddRange([groupA,groupB]);ToggleGroup(groupA);
+        if(DisplayGroups(session.Visible).Contains(groupB))throw new Exception("Fold group");
+        ToggleGroup(groupA);session.Tabs.Remove(groupA);session.Tabs.Remove(groupB);
         var listedPin=new Page{Title="Design",PinLetter="D",Pinned=true,PinRow=true,Group="Work"};
         session.Tabs.Add(listedPin);RefreshTabs();
         CaptureFrame("sidebar-glass-toolbar");
@@ -162,7 +172,12 @@ partial class Browser
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         await WaitFor(()=>active?.Palette?.Length==1024);
+        await Task.Delay(300);
         CaptureFrame("sidebar-glass-page");
+        using(var png=new MemoryStream(await FullPng(web))){
+            using var shot=Image.FromStream(png);
+            if(shot.Height<5000)throw new Exception("Full page capture");
+        }
         var savedField=active!.Palette;
         data.Toolbar=true;LayoutFrame();
         var tile=new Page{Title="Reading",Pinned=true};

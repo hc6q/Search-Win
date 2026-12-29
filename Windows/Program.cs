@@ -166,7 +166,7 @@ partial class Browser : Form
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
-        SetupToolbar();
+        SetupToolbar(); SetupHome();
         InstallCompact();
         InstallStoreButton();
         EditMenu(input);
@@ -180,10 +180,12 @@ partial class Browser : Form
         matches.Leave += (_, _) => BeginInvoke(() => { if (!input.Focused && !matches.Focused) DismissAddress(); });
         matches.MouseClick += (_, _) => Accept();
         matches.Hide();
+        tabs.Folded = FoldedGroup;
         tabs.Choose += (p, button) =>
         {
             if (button == MouseButtons.Middle) ClosePage(p);
             else if (button == MouseButtons.Right) TabMenu(p);
+            else if (FoldedGroup(p)) ToggleGroup(p);
             else if (p == current) FocusAddress();
             else SelectPage(p);
         };
@@ -331,7 +333,7 @@ partial class Browser : Form
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;
         UpdateGlass();
-        ToolbarState();
+        ToolbarState(); HomeLayout();
         var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
         if ((head.CanBack, head.CanForward, head.Loading) != state)
         {
@@ -339,7 +341,7 @@ partial class Browser : Form
         }
         var visible = cycleOrder ?? session.Visible;
         if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
-        tabs.Display(visible, current, session.Side, Compact, cycleOrder != null);
+        tabs.Display(DisplayGroups(visible), current, session.Side, Compact, cycleOrder != null);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }

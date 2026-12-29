@@ -154,4 +154,8 @@ for(int i=0;i<520;i++)archiveLibrary.Archive.Add(new("Item","https://example.org
 archiveLibrary.Archive.Insert(0,new("Expired","https://example.org",yesterday.AddDays(-31)));
 archiveLibrary.TrimArchive(DateTime.UtcNow);
 Check(archiveLibrary.Archive.Count==500&&archiveLibrary.Archive[0].Title=="Item","Archive retention");
+var shortcuts=new Library();
+shortcuts.SearchKeys["wiki"]="https://example.org/search?q=%s";
+Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=cats%20%26%20dogs","Encoded site shortcut");
+Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
 Console.WriteLine($"{count} assertions passed");

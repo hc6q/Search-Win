@@ -179,7 +179,7 @@ partial class Browser
         CommandItem(edit, "Find Next", "Resultado seguinte", web != null);
         CommandItem(edit, "Find Previous", "Resultado anterior", web != null);
         var view = Branch(menu, "View");
-        PanelMenu(view);
+        PanelMenu(view); GroupCommands(view);
         if (web != null && current.Host != "")
         {
             var rule = Rules(current);
@@ -225,6 +225,7 @@ partial class Browser
         PopulateSpaces(spaces);
         Rule(menu);
         var marks = Branch(menu, "Bookmarks");
+        Entry(marks, "Add This Page to New Tabs", AddHome, enabled: !current.Private && Address.Web(current.Url));
         FeedMenu(marks);
         CommandItem(marks, "Show Bookmarks…", "Favoritos");
         CommandItem(marks, "Bookmark This Tab", "Adicionar favorito", Address.Web(current.Url));
@@ -265,6 +266,7 @@ partial class Browser
         Rule(file);
         Entry(file, "Save Page As…", async () => { if (web is { } c) try { await c.ShowSaveAsUIAsync(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }, enabled: web != null);
         Entry(file, "Take Screenshot…", Screenshot, enabled: web != null);
+        Entry(file, "Capture Full Page…", CaptureWhole, enabled: web != null);
         Entry(file, "Export as PDF…", Pdf, enabled: web != null);
         CommandItem(file, "Print…", "Imprimir", web != null);
         Rule(menu);

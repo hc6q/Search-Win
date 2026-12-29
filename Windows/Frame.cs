@@ -260,7 +260,7 @@ partial class Browser
         input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
         matches.ItemHeight = Px(34);
         matches.SetBounds(left, address.Bottom + Px(7), width, Math.Min(Px(270), Math.Max(0, ClientSize.Height - address.Bottom - Px(15))));
-        address.Show(); address.BringToFront();
+        address.Show(); address.BringToFront(); HomeLayout();
     }
 }
 

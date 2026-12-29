@@ -75,6 +75,7 @@ partial class Browser
             {
                 key.Reflection = field?[Math.Clamp((key.Left + key.Width / 2) * 32 / Math.Max(1, toolbar.Width), 0, 31)]; key.Invalidate();
             }
+            if (field == null) tabs.EndFade();
             tabs.Field = field; tabs.GlassEnabled = Frost; tabs.Invalidate();
         }
         if (Frost && field == null && active is { } l) SampleGlass(l);
@@ -90,21 +91,36 @@ partial class TabStrip
 {
     public bool GlassEnabled;
     public Color[]? Field;
-    Bitmap? cachedField;
+    Bitmap? cachedField, priorField;
+    long fadeStart;
     (Size, Color[]?, bool, bool, Color, int) cacheKey;
+    public void EndFade() { priorField?.Dispose(); priorField = null; }
     void Backdrop(Graphics g)
     {
         if (Width < 2 || Height < 2) return;
         var key = (ClientSize, Field, vertical, RightColumn, BackColor, DeviceDpi);
         if (cachedField == null || cacheKey != key)
         {
-            cachedField?.Dispose();
+            priorField?.Dispose(); priorField = null;
+            if (Field != null && cachedField != null && cachedField.Size == ClientSize && Motion && cacheKey.Item2 != Field)
+            {
+                priorField = cachedField; fadeStart = Environment.TickCount64; pulse.Start();
+            }
+            else cachedField?.Dispose();
             cachedField = new Bitmap(Width, Height);
             using var surface = Graphics.FromImage(cachedField);
             PaintField(surface);
             cacheKey = key;
         }
         g.DrawImageUnscaled(cachedField, 0, 0);
+        if (priorField != null)
+        {
+            var t = Math.Clamp((Environment.TickCount64 - fadeStart) / 240f, 0, 1);
+            using var fade = new System.Drawing.Imaging.ImageAttributes();
+            fade.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = 1 - t * t * (3 - 2 * t) });
+            g.DrawImage(priorField, ClientRectangle, 0, 0, Width, Height, GraphicsUnit.Pixel, fade);
+            if (t < 1) pulse.Start();
+        }
     }
     // Reflect the actual adjacent strip of page in two dimensions. Keep the
     // colour map small enough to rebuild on resize without processing a full frame.

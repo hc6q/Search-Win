@@ -27,6 +27,7 @@ sealed partial class TabStrip : Panel
 {
     List<Page> pages = [];
     Page? selected, hover, pressed;
+    public Func<Page, bool>? Folded;
     public bool Cards;
     public bool RightColumn;
     bool icons, closeVisible;
@@ -143,7 +144,12 @@ sealed partial class TabStrip : Panel
             heat += (1 - heat) * step; lightX += (lightTarget - lightX) * step;
             DirtyCell(hoverIndex);
         }
-        if (wheelStart == 0 && highlight.IsEmpty && !shimmer) pulse.Stop();
+        if (priorField != null)
+        {
+            if (Environment.TickCount64 - fadeStart >= 240) { priorField.Dispose(); priorField = null; }
+            Invalidate();
+        }
+        if (wheelStart == 0 && highlight.IsEmpty && !shimmer && priorField == null) pulse.Stop();
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
@@ -260,8 +266,8 @@ sealed partial class TabStrip : Panel
         }
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
-        var muted = Surface.Gray(Dark ? 148 : 140);
-        var faint = Surface.Gray(Dark ? 82 : 212);
+        var muted = Surface.Gray(GlassEnabled ? (Dark ? 194 : 83) : Dark ? 148 : 140);
+        var faint = Surface.Gray(GlassEnabled ? (Dark ? 155 : 105) : Dark ? 82 : 212);
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;
@@ -327,7 +333,7 @@ sealed partial class TabStrip : Panel
             {
                 if (!pin && !icons) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
                 string initial = p.Initial;
-                TextRenderer.DrawText(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin && !GlassEnabled ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (icons)
             {
@@ -357,7 +363,7 @@ sealed partial class TabStrip : Panel
             if (pin || plus && !vertical) return;
             int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
             var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (hot && !plus ? 25 : 10)), cell.Height);
-            string text = plus ? "New tab" : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
+            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
             TextRenderer.DrawText(g, text, font, label, color, flags);
             if (hot && !plus)
             {
@@ -418,7 +424,7 @@ sealed partial class TabStrip : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
+        if (disposing) { priorField?.Dispose(); cachedField?.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }
         base.Dispose(disposing);
     }
 }
