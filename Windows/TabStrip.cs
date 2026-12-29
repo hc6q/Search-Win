@@ -48,6 +48,14 @@ sealed partial class TabStrip : Panel
         var cell = Cell(index);
         return new Rectangle(cell.Left, cell.Top, U(14), U(14));
     }
+    bool OnClose(int index, Point point)
+    {
+        if (index < 0 || index >= pages.Count) return false;
+        if (icons) return closeVisible && pages[index] == selected && CloseBox(index).Contains(point);
+        if (index < pins) return false;
+        var cell = Cell(index);
+        return new Rectangle(cell.Right - U(24), cell.Top + (cell.Height - U(20)) / 2, U(20), U(20)).Contains(point);
+    }
     void HoverAt(int index)
     {
         var next = pages.ElementAtOrDefault(index);
@@ -371,8 +379,7 @@ sealed partial class TabStrip : Panel
         base.OnMouseDown(e);
         int i = IndexAt(e.Location);
         pressed = pages.ElementAtOrDefault(i); plusDown = i == pages.Count;
-        closeDown = icons ? i >= 0 && closeVisible && pressed == selected && CloseBox(i).Contains(e.Location)
-            : i >= pins && i < pages.Count && e.X > Cell(i).Right - U(24);
+        closeDown = e.Button == MouseButtons.Left && OnClose(i, e.Location);
         if (wheelStart != 0) { StopMotion(); HoverAt(i); }
         if (e.Button == MouseButtons.Left) StartDrag(i, e.Location);
         if (i < 0 && e.Button == MouseButtons.Left) DragFrame?.Invoke();
@@ -389,6 +396,14 @@ sealed partial class TabStrip : Panel
         base.OnMouseUp(e);
         if (EndDrag(e.Location)) return;
         int index = IndexAt(e.Location);
+        if (closeDown && e.Button == MouseButtons.Left)
+        {
+            var original = pressed;
+            pressed = null; closeDown = false;
+            if (original != null && pages.ElementAtOrDefault(index) == original && OnClose(index, e.Location))
+                Choose?.Invoke(original, MouseButtons.Middle);
+            return;
+        }
         if (e.Button == MouseButtons.Right && pressed == null) { EmptyMenu?.Invoke(); return; }
         if (plusDown && index == pages.Count && e.Button == MouseButtons.Left) AddPage?.Invoke();
         plusDown = false;
@@ -401,8 +416,17 @@ sealed partial class TabStrip : Panel
             return;
         }
         if (p != source) { if (e.Button == MouseButtons.Left) Reorder?.Invoke(source, p); return; }
-        Choose?.Invoke(p, e.Button == MouseButtons.Left && closeDown && (!icons || CloseBox(index).Contains(e.Location)) ? MouseButtons.Middle : e.Button);
+        Choose?.Invoke(p, e.Button);
     }
+#if SMOKE
+    public void TestCancelClose(int index){
+        var c=Cell(index);
+        int y=c.Top+c.Height/2;
+        OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,c.Right-U(14),y,0));
+        if(!closeDown)throw new Exception("Close target missed");
+        OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,c.Left+U(30),y,0));
+    }
+#endif
     protected override void Dispose(bool disposing)
     {
         if (disposing) { glide.Dispose(); pulse.Dispose(); dwell.Dispose(); tooltip.Dispose(); DropFonts(); }

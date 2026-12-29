@@ -72,6 +72,11 @@ static class Symbols
         void Dot(float x, float y, float r = 1) => g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
         switch (icon)
         {
+            case "plus": Line(3, 12, 21, 12); Line(12, 3, 12, 21); break;
+            case "lock": Rect(5, 10, 14, 11); g.DrawArc(pen, 8, 2, 8, 10, 180, 180); Line(8, 7, 8, 10); Line(16, 7, 16, 10); break;
+            case "window": Rect(2, 4, 20, 16); Line(2, 9, 22, 9); Dot(5, 6.5f, .8f); Dot(8, 6.5f, .8f); break;
+            case "reader": Line(3, 5, 21, 5); Line(3, 10, 21, 10); Line(3, 15, 21, 15); Line(3, 20, 14, 20); break;
+            case "hide": g.DrawBezier(pen, 2, 12, 7, 4, 17, 4, 22, 12); g.DrawBezier(pen, 2, 12, 7, 20, 17, 20, 22, 12); Line(3, 3, 21, 21); break;
             case "mail": Rect(2, 5, 20, 14); Line(3, 6, 12, 13, 21, 6); Line(3, 18, 9, 11); Line(21, 18, 15, 11); break;
             case "folder": Line(2, 9, 22, 9); Line(2, 18, 2, 5, 9, 5, 11, 7, 21, 7, 22, 8, 22, 18, 21, 19, 3, 19, 2, 18); break;
             case "import": Line(12, 2, 12, 14); Line(8, 10, 12, 14, 16, 10); Line(6, 8, 4, 8, 2, 14, 2, 20, 22, 20, 22, 14, 20, 8, 18, 8); Line(2, 14, 7, 14, 9, 17, 15, 17, 17, 14, 22, 14); break;

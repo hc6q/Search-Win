@@ -117,6 +117,13 @@ partial class Browser
             if(dark){
                 var options=own!.Controls.OfType<BufferedPanel>().SelectMany(c=>c.Controls.OfType<SettingButton>()).ToList();
                 options.First(b=>b.AccessibleName=="Appearance").PerformClick();
+                var search=ownSearch!;
+                search.Text="toolbar";
+                var clear=search.Parent!.Controls.OfType<SettingButton>().Single();
+                if(!clear.Visible)throw new Exception("Missing clear button");
+                CaptureFrame("panel-filter");
+                clear.PerformClick();
+                if(search.TextLength!=0 || clear.Visible)throw new Exception("Clear search");
                 var passwords=options.First(b=>b.AccessibleName=="Passwords");
                 passwords.Hot=true;
                 CaptureFrame("panel-appearance-hover");passwords.Hot=false;
@@ -169,6 +176,9 @@ partial class Browser
             tabs.TestDrag(6,4,false);tabs.TestDrag(6,4,true);
             if(session.Tabs[4]!=before)throw new Exception("Reverse order "+fileName);
         }
+        var beforeCancel=session.Tabs.ToArray();
+        tabs.TestCancelClose(4);
+        if(!session.Tabs.SequenceEqual(beforeCancel)) throw new Exception("Cancelled close changed tabs");
         CaptureFrame("sidebar");
         await CheckDrag("sidebar-drag");
         compactButton.PerformClick();

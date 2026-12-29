@@ -67,8 +67,19 @@ partial class Browser
         field.Paint += (_, e) =>
         {
             Symbols.Draw(e.Graphics, "search", new(Px(8), Px(7), Px(14), Px(14)), muted);
-            InterfaceText.Draw(e.Graphics, "Ctrl F", captionFont, new Rectangle(Px(134), 0, Px(36), field.Height), muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            if (filter.TextLength == 0) InterfaceText.Draw(e.Graphics, "Ctrl F", captionFont, new Rectangle(Px(134), 0, Px(36), field.Height), muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         };
+        var clear = new SettingButton(() => { filter.Clear(); filter.Focus(); }) { Visible = false, AccessibleName = "Clear settings search", BackColor = paper, Cursor = Cursors.Hand };
+        clear.SetBounds(Px(151), Px(3), Px(22), Px(22));
+        clear.Render += (_, e) =>
+        {
+            using var circle = new SolidBrush(clear.Hot ? ink : muted);
+            e.Graphics.FillEllipse(circle, Px(4), Px(4), Px(14), Px(14));
+            Symbols.Draw(e.Graphics, "stop", new(Px(5), Px(5), Px(12), Px(12)), paper);
+        };
+        filter.TextChanged += (_, _) => { clear.Visible = filter.TextLength > 0; field.Invalidate(); };
+        filter.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape && filter.TextLength > 0) { filter.Clear(); e.SuppressKeyPress = true; } };
+        field.Controls.Add(clear);
         field.Controls.Add(filter); side.Controls.AddRange([caption, field]); dialog.Controls.AddRange([side, divider, body, title, mark]);
         var rows = new List<Button>();
         void Fit()

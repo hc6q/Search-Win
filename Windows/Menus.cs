@@ -41,6 +41,11 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         bool shortcut = e.Item is ToolStripMenuItem item && e.Text == item.ShortcutKeyDisplayString;
+        if (!shortcut && e.Item is ToolStripMenuItem { Checked: false, Tag: string symbol })
+        {
+            int size = U(e.ToolStrip, 16);
+            Symbols.Draw(e.Graphics, symbol, new Rectangle(U(e.ToolStrip, 9), (e.Item.Height - size) / 2, size, size), Ink(e.Item));
+        }
         e.TextColor = shortcut && !Lit(e.Item) && e.Item.Enabled ? subtle : Ink(e.Item);
         if (e.TextFont == null || e.TextDirection != ToolStripTextDirection.Horizontal || (e.Text?.Replace("&&", "").Contains('&') ?? false))
         {
@@ -286,6 +291,33 @@ partial class Browser
         Entry(help, "Quit Search", () => { if (!data.ConfirmQuit || Confirm("Quit Search?")) Application.Exit(); });
         Entry(menu, "Extensions…", Extensions);
         CommandItem(menu, "Settings…", "Configurações");
+        foreach (var item in menu.Items.OfType<ToolStripMenuItem>())
+            item.Tag = item.Text switch
+            {
+                "New Tab" => "plus",
+                "New Private Tab" => "lock",
+                "New Window" or "Window" => "window",
+                "Reopen Closed Tab" => "reload",
+                "Open Location…" => "link",
+                "Switch Tab…" => "search",
+                "All Commands…" => "keyboard",
+                "Edit" => "paintbrush",
+                "View" => "toolbar",
+                "Tabs" => "square.on.square",
+                "Spaces && Profiles" => "square.stack",
+                "Bookmarks" => "bookmark",
+                "History" => "history",
+                "Downloads" => "download",
+                "Site Information…" => "info.circle",
+                "Show Reader" or "Exit Reader" => "reader",
+                "Picture in Picture" => "inset",
+                "Hide Something…" => "hide",
+                "File" => "folder",
+                "Extensions…" or "Add Extension…" => "puzzlepiece.extension",
+                "Settings…" => "gearshape",
+                "Search" => "globe",
+                _ => null
+            };
         return menu;
     }
     void BookmarkSpace()
