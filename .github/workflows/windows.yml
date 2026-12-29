@@ -14,6 +14,8 @@ jobs:
         working-directory: Windows
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -21,6 +23,8 @@ jobs:
       - run: dotnet publish Search.csproj -c Release -o dist
       - run: dotnet build Search.csproj -c Debug -p:DefineConstants=SMOKE
       - name: WebView2 smoke test
+        env:
+          SEARCH_TEST_UBOL: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-ubol]') }}
         shell: pwsh
         run: |
           $app = Start-Process '.\bin\Debug\net8.0-windows\win-x64\Search.exe' -PassThru
@@ -30,12 +34,14 @@ jobs:
             if (Test-Path failure.log) { Get-Content failure.log }
             throw 'Smoke test failed'
           }
+          if (Test-Path compatibility.log) { Get-Content compatibility.log }
           Get-Content timings.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Windows-UI
           path: |
+            Windows/compatibility.log
             Windows/sidebar*.png
             Windows/menu-*.png
             Windows/panel-*.png

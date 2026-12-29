@@ -314,6 +314,7 @@ partial class Browser
             if(hit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
         CaptureFrame("sidebar-page");
+        await ProbeBlocker(web.Profile);
         Activate();active!.View.Focus();
         foreach(string colour in new[]{"#e83524","#1566fa"}){
             await web.ExecuteScriptAsync("document.body.style.background='"+colour+"'");
