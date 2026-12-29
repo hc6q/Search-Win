@@ -104,7 +104,9 @@ As medições da lista usam 1.000 abas vazias e uma página local. O teste de tr
 
 ### Vidro e barra de ferramentas
 
-Em **Menu → View → Liquid Glass** você pode desativar o efeito. A implementação independente em GDI+ usa como referência o [material do Lumen](https://github.com/SlayThat/Lumen_Browser/blob/6b8f6c9/src/ui/glass.js). Após carregar uma página web ativa comum, o WebView2 gera uma imagem temporária em memória. O Search mantém apenas 32 × 32 cores para pintar a lateral, com reflexos nas bordas e nos controles. Não grava a imagem, não captura a área de trabalho e exclui abas privadas. O alto contraste desativa o efeito. A amostra é atualizada após o fim da rolagem, com limitação de frequência. Não acompanha vídeos quadro a quadro.
+Em **Menu → View → Liquid Glass** você pode desativar o efeito. A implementação independente em GDI+ usa como referência o [material do Lumen](https://github.com/SlayThat/Lumen_Browser/blob/6b8f6c9/src/ui/glass.js). Na Alpha 9, o WebView2 fornece quadros reduzidos quando o conteúdo da aba web ativa muda, mesmo sem rolagem. O Search extrai 32 × 32 cores em memória. Não grava os quadros, não captura a área de trabalho e exclui abas privadas. O fluxo ao vivo pausa em segundo plano. Há limitação de frequência e o vidro não acompanha todos os quadros de um vídeo. Se o motor não aceitar a captura contínua, o aplicativo tenta atualizar a amostra periodicamente. O alto contraste desativa o efeito.
+
+O contorno das abas usa preenchimento com suavização e os cantos do conteúdo usam pequenas camadas transparentes com 64 amostras por pixel. No Windows 11 o compositor controla as curvas externas. No Windows 10 ou sem suporte a essas camadas, algumas bordas podem ficar quadradas. Para conferir o movimento, ative as animações em Acessibilidade no Windows e abra uma página de cores variáveis numa aba comum.
 
 **Menu → View → Show Toolbar** exibe a barra sobre a página, inclusive com as abas recolhidas. Clique no domínio para editar o endereço. Em janelas estreitas, use o menu para acessar os comandos que não couberem.
 
