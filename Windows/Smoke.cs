@@ -70,6 +70,15 @@ partial class Browser
                 var passwords=options.First(b=>b.AccessibleName=="Passwords");
                 passwords.Hot=true;
                 CaptureFrame("panel-appearance-hover");passwords.Hot=false;
+                Point probe=new(stage.Left+stage.Width/3,stage.Top+stage.Height*3/4);
+                for(int step=0;step<18;step++) MoveReflection(probe);
+                CaptureFrame("panel-glass-left");
+                if(original.SequenceEqual(warped)) throw new Exception("Missing displacement");
+                for(int step=0;step<18;step++) MoveReflection(new Point(probe.X+stage.Width/2,probe.Y));
+                CaptureFrame("panel-glass-right");
+                using var left=new Bitmap("panel-glass-left.png");
+                using var right=new Bitmap("panel-glass-right.png");
+                if(Math.Abs(left.GetPixel(probe.X,probe.Y).B-right.GetPixel(probe.X,probe.Y).B)<10)throw new Exception("Static material");
                 options.First(b=>b.AccessibleName=="Passwords").PerformClick();
                 CaptureFrame("panel-passwords");
                 options.First(b=>b.AccessibleName=="General").PerformClick();

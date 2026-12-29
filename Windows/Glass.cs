@@ -112,7 +112,13 @@ partial class TabStrip
             PaintField(surface);
             cacheKey = key;
         }
-        g.DrawImageUnscaled(cachedField, 0, 0);
+        if (FindForm() is Browser b && b.PaintMaterial(this, g))
+        {
+            using var wash = new System.Drawing.Imaging.ImageAttributes();
+            wash.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = Field == null ? .24f : .66f });
+            g.DrawImage(cachedField, ClientRectangle, 0, 0, Width, Height, GraphicsUnit.Pixel, wash);
+        }
+        else g.DrawImageUnscaled(cachedField, 0, 0);
         if (priorField != null)
         {
             var t = Math.Clamp((Environment.TickCount64 - fadeStart) / 85f, 0, 1);

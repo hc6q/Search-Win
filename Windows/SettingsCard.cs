@@ -8,7 +8,6 @@ partial class Browser
     int settingsSection = 1;
     bool advancedOpen;
     static readonly string[] Sections = ["What's New", "General", "Appearance", "Themes", "Tabs", "Browsing", "Spaces & Pins", "Passwords", "Privacy", "Extensions", "Keyboard & Mouse", "About"];
-    static readonly string[] SectionIcons = ["\ue734", "\ue713", "\ue790", "\ueb9f", "\ue8a7", "\ue774", "\ue8f1", "\ue72e", "\ue72e", "\ue74c", "\ue765", "\ue946"];
     Form Card(string name, int width, int height)
     {
         var f = new Form
@@ -52,7 +51,6 @@ partial class Browser
         var bold = PageFont(dialog, 13, true);
         var detail = PageFont(dialog, 11.5f);
         var captionFont = PageFont(dialog, 10.5f, true);
-        var icons = PageFont(dialog, 12, false, "Segoe MDL2 Assets");
 
         var title = new Label { BackColor = Color.Transparent, AutoSize = true, Font = heading, UseMnemonic = false };
         string filterIcon = Symbols.Sections[settingsSection];
@@ -98,11 +96,12 @@ partial class Browser
             foreach (var group in choices.GroupBy(Group))
             {
                 var label = new Label { BackColor = Color.Transparent, Text = group.Key.ToUpperInvariant(), Font = captionFont, AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(18), y) };
-                var symbol = new Label { BackColor = Color.Transparent, Text = group.Key == "Downloads" ? "\ue896" : group.Key == "Advanced" ? "\ue76c" : "\ue774", Font = icons, AutoSize = true, ForeColor = muted, Location = new(0, y + Px(1)) };
+                string role = group.Key == "Downloads" ? "download" : group.Key == "Advanced" ? advancedOpen ? "down" : "next" : Symbols.Sections[group.First().Section];
+                var symbol = new Panel { BackColor = Color.Transparent, Size = new(Px(14), Px(14)), Location = new(0, y) };
+                symbol.Paint += (_, e) => Symbols.Draw(e.Graphics, role, symbol.ClientRectangle, muted);
                 body.Controls.AddRange([symbol, label]); y += Px(24);
                 if (group.Key == "Advanced" && term == "")
                 {
-                    symbol.Text = advancedOpen ? "\ue70d" : "\ue76c";
                     label.Text += "  " + group.Count();
                     label.Cursor = symbol.Cursor = Cursors.Hand;
                     void Reveal(object? sender, EventArgs args) { advancedOpen = !advancedOpen; Build(); }
@@ -112,13 +111,13 @@ partial class Browser
                 var items = group.ToArray();
                 foreach (var item in items)
                 {
-                    var (captionText, description, actionText, glyph) = item.Title switch
+                    var (captionText, description, actionText) = item.Title switch
                     {
-                        "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default", "\ue71b"),
-                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "    ⌄", "\ue715"),
-                        "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…", "\ue8b5"),
-                        "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…", "\ue8b7"),
-                        _ => (item.Title, "", "", SectionIcons[item.Section])
+                        "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default"),
+                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "    ⌄"),
+                        "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…"),
+                        "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
+                        _ => (item.Title, "", "")
                     };
                     var row = new SettingButton(() =>
                     {

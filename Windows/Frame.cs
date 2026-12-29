@@ -10,7 +10,8 @@ sealed class AddressSurface : Panel
     {
         if (Width < 2 || Height < 2) return;
         var g = e.Graphics;
-        g.Clear(Parent is Browser b ? b.PageGround : Parent?.BackColor ?? BackColor);
+        if (FindForm() is not Browser owner || !owner.PaintMaterial(this, g, Parent is MaterialPanel { Rail: true }))
+            g.Clear(Parent is Browser b ? b.PageGround : Parent?.BackColor ?? BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         Surface.Fill(g, ClientRectangle, 14 * DeviceDpi / 96f, BackColor);
     }
@@ -33,7 +34,7 @@ sealed class AddressSurface : Panel
     }
 }
 
-sealed class FrameBar : Panel
+sealed class FrameBar : MaterialPanel
 {
     public bool Compact;
     public bool Inset;
@@ -224,7 +225,7 @@ partial class Browser
         address.VisibleChanged += (_, _) => stage.Invalidate();
         stage.Paint += (_, e) =>
         {
-            if (current?.Url == "" && stage.BackgroundImage == null && own == null) PaintMaterial(stage, e.Graphics);
+            if ((current?.Url == "" || data.PagesOnGlass) && stage.BackgroundImage == null && own == null) PaintMaterial(stage, e.Graphics);
             if (!address.Visible || SystemInformation.HighContrast) return;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;

@@ -5,7 +5,7 @@ namespace Search;
 
 partial class Browser
 {
-    readonly Panel tiles = new() { Visible = false, AutoScroll = true };
+    readonly MaterialPanel tiles = new() { Visible = false, AutoScroll = true };
     void SetupHome()
     {
         stage.Controls.Add(tiles);

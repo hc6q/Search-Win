@@ -39,7 +39,7 @@ sealed class ToolKey : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(BackColor);
+        if (!Frost || FindForm() is not Browser b || !b.PaintMaterial(this, g)) g.Clear(BackColor);
         bool dark = BackColor.GetBrightness() < .5;
         var r = Rectangle.Inflate(ClientRectangle, -1, -1);
         var tone = Glass.Mix(BackColor, ForeColor, .055 + .105 * amount);
@@ -79,7 +79,7 @@ sealed class ToolKey : Button
 }
 partial class Browser
 {
-    readonly Panel toolbar = new() { Visible = false };
+    readonly MaterialPanel toolbar = new() { Visible = false };
     readonly List<ToolKey> keysBar = [];
     void SetupToolbar()
     {

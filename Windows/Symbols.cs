@@ -9,8 +9,10 @@ static class Symbols
     public static string Row(string title, int section) => title switch
     {
         "Liquid Glass" => "glass",
-        "Show Toolbar" => "toolbar",
-        "Show pages as cards" => "square.on.square",
+        "Show Toolbar" => "link",
+        "Pages on the glass" => "square.on.square",
+        _ when title.StartsWith("Transparency") => "drop",
+        "Show pages as cards" => "inset",
         "Bookmarks bar" => "bookmark",
         "Icons only" => "grid",
         "Sidebar on the right" => "toolbar",
@@ -35,6 +37,9 @@ static class Symbols
         void Dot(float x, float y, float r = 1) => g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
         switch (icon)
         {
+            case "inset": Rect(2, 4, 20, 16); using (var card = Surface.Round(new(5, 7, 14, 10), 1.5f)) g.FillPath(fill, card); break;
+            case "drop": g.DrawBezier(pen, 12, 2, 10, 6, 5, 10, 5, 15); g.DrawArc(pen, 5, 8, 14, 14, 0, 180); g.DrawBezier(pen, 19, 15, 19, 10, 14, 6, 12, 2); break;
+            case "link": g.RotateTransform(0); Line(8, 16, 16, 8); g.DrawBezier(pen, 10, 8, 18, -4, 28, 6, 16, 14); g.DrawBezier(pen, 8, 10, -4, 18, 6, 28, 14, 16); break;
             case "sparkle":
                 for (int i = 0; i < 4; i++) { g.DrawBezier(pen, 12, 2, 13.7f, 10, 14, 10.5f, 22, 12); g.TranslateTransform(24, 0); g.RotateTransform(90); }
                 break;
@@ -69,6 +74,7 @@ static class Symbols
             case "download": Line(12, 2, 12, 16); Line(6, 10, 12, 16, 18, 10); Line(3, 16, 3, 21, 21, 21, 21, 16); break;
             case "search": Circle(10, 10, 7); Line(15, 15, 21, 21); break;
             case "back": Line(15, 4, 7, 12, 15, 20); break;
+            case "down": Line(4, 9, 12, 17, 20, 9); break;
             case "next": Line(9, 4, 17, 12, 9, 20); break;
             case "reload": g.DrawArc(pen, 3, 3, 18, 18, 12, 302); Line(18, 1, 18, 6, 13, 6); break;
             case "stop": Line(6, 6, 18, 18); Line(18, 6, 6, 18); break;

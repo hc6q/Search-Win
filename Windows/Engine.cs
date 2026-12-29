@@ -36,7 +36,7 @@ partial class Browser
     async Task ShowPage(Page p)
     {
         if (live.TryGetValue(p, out var old)) { old.View.Focus(); return; }
-        var view = new WebView2 { DefaultBackgroundColor = paper, AllowExternalDrop = false };
+        var view = new WebView2 { DefaultBackgroundColor = Frost && data.PagesOnGlass ? Color.Transparent : paper, AllowExternalDrop = false };
         var l = live[p] = new Live { View = view };
         stage.Controls.Add(view);
         Arrange();

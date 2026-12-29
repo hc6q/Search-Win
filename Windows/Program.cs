@@ -263,7 +263,12 @@ partial class Browser : Form
         }
         else if (data.Wallpaper.StartsWith('#')) stage.BackColor = ColorTranslator.FromHtml(data.Wallpaper);
         PrepareMaterial();
-        foreach (var (p, l) in live) if (l.Core is { } c) Configure(p, c);
+        foreach (var (p, l) in live) if (l.Core is { } c)
+            {
+                l.View.DefaultBackgroundColor = Frost && data.PagesOnGlass ? Color.Transparent : paper;
+                Configure(p, c);
+            }
+        Invalidate(true);
         if (current != null) { RefreshTabs(); if (own != null) RenderOwn(); }
     }
 
