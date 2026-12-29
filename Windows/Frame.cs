@@ -69,8 +69,9 @@ sealed class FrameBar : Panel
         using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         if ((Footer && hover is 6 or 7) || (!Footer && hover is >=3 and <=5))
         {
-            int center = Footer ? (hover==6?17:(int)w-17) : (int)w-72+(hover-3)*29;
-            Surface.Fill(g,new Rectangle(center-12,4,24,24),7,Surface.Gray(BackColor.GetBrightness()<.5?45:239));
+            bool insetHover=Inset && Height>U(32) && !Footer;
+            int center = Footer ? (hover==6?17:(int)w-17) : insetHover?103+(hover-3)*30:(int)w-72+(hover-3)*29;
+            Surface.Fill(g,new Rectangle(center-12,insetHover?14:4,24,24),7,Surface.Gray(BackColor.GetBrightness()<.5?45:239));
         }
         if (Footer)
         {
@@ -103,7 +104,7 @@ sealed class FrameBar : Panel
             }
         }
         if(inset)g.TranslateTransform(-10,0);
-        if ((!Inset && hover < 3) || w < 158) return;
+        if ((!Inset && hover < 3) || w < (inset?180:158)) return;
         for (int i = 0; i < 3; i++)
         {
             float x = inset ? 103+i*30 : w - 72 + i * 29;

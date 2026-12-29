@@ -18,29 +18,44 @@ partial class Browser
         if (live.Count != 0) throw new Exception("Blank tab created a renderer");
         void CaptureFrame(string name){
             using var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height);
+            using (var surface=Graphics.FromImage(bitmap))surface.Clear(BackColor);
             DrawToBitmap(bitmap,ClientRectangle);
+            if(own!=null)own.DrawToBitmap(bitmap,stage.Bounds);
             // WM_PRINT paints child controls back-to-front differently from the desktop.
             if(address.Visible)address.DrawToBitmap(bitmap,address.Bounds);
             bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
         }
-        ClientSize=new Size(Px(1180),Px(780));
+        MaximumSize=new Size(4096,4096);
+        ClientSize=new Size(Px(1180),Px(780));RoundWindow();
         var originalTheme=data.Theme;
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
         CaptureFrame("blank");
-        Settings(); CaptureFrame("settings");
-        History(); CaptureFrame("panel-History");
-        Bookmarks();CaptureFrame("panel-Bookmarks");
-        Downloads();CaptureFrame("panel-Downloads");
-        Settings();
-        if(live.Count!=0 || session.Tabs.Count!=4 || own==null)throw new Exception("Internal tabs");
-        data.Theme="Escuro";Theme();CaptureFrame("panel-settings-dark");
+        if(stage.Left!=Px(232)||stage.Top!=Px(8)||tabs.Top!=Px(52))throw new Exception("Card layout");
+        foreach(bool dark in new[]{false,true})
+        {
+            data.Theme=dark?"Escuro":"Claro";Theme();
+            void Single(string name, Action? show=null)
+            {
+                session.Tabs.Clear();empty=new Page();session.Tabs.Add(empty);SelectPage(empty);
+                show?.Invoke();
+                CaptureFrame(dark?"panel-"+name.ToLowerInvariant()+"-dark":name=="settings"?name:"panel-"+name);
+            }
+            if(dark)Single("blank");
+            Single("settings",Settings);
+            Single("History",History);
+            Single("Bookmarks",Bookmarks);
+            Single("Downloads",Downloads);
+            Settings();History();Bookmarks();Downloads();
+            if(live.Count!=0 || session.Tabs.Count!=4 || own==null)throw new Exception("Internal tabs");
+        }
         data.Theme="Claro";data.Cards=false;
         session.Tabs.Clear();empty=new Page();session.Tabs.Add(empty);SelectPage(empty);Theme();LayoutFrame();
         session.Tabs.Clear();
         foreach(string letter in new[]{"X","N","F","S"})session.Tabs.Add(new Page{Title=letter,Pinned=true});
         foreach(string title in new[]{"Office Commun","Mac Studio — Apple","driceroland · GitHub","Are.na"})session.Tabs.Add(new Page{Title=title});
         current=session.Tabs[4];
+        current.Url="https://office.example/";
         editing=false;
         address.Hide();
         RefreshTabs();
@@ -62,7 +77,7 @@ partial class Browser
         data.Theme="Escuro";Theme();
         CaptureFrame("sidebar-dark"); CaptureMenu(AppMenu(),"dark","Tabs");
         data.Theme=oldLook;Theme();
-        if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception("Sidebar metrics");
+        if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");
         session.Side=false;LayoutFrame();
         CaptureFrame("horizontal");
         session.Folded=true;LayoutFrame();
