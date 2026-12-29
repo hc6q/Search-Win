@@ -57,7 +57,8 @@ partial class Browser
         var key = (name, id);
         if (extensionWindows.TryGetValue(key, out var old)) old.Close();
         var area = Screen.FromControl(anchor).WorkingArea;
-        var size = new Size(Math.Min(Px(settings ? 950 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : 535), area.Height - Px(84)));
+        var lite = !settings && id == LiteId && page.AbsolutePath == "/popup.html";
+        var size = new Size(Math.Min(Px(settings ? 950 : lite ? 280 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : lite ? 300 : 535), area.Height - Px(84)));
         var host = new Form
         {
             Text = extension.Name,
@@ -80,38 +81,43 @@ partial class Browser
             var view = await LoadExtensionPage(host, name, id, page);
             if (host.IsDisposed) return;
             view.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.BeginInvoke(host.Close); };
-            if (!settings)
-            {
-                if (id == LiteId) await LitePanel(view.CoreWebView2, page, source);
-                foreach (int delay in new[] { 0, 240, 650, 1100 })
-                {
-                if (delay > 0) await Task.Delay(delay);
-                if (host.IsDisposed) return;
-                // Keep the popup inside its monitor. Measure only layout dimensions
-                // and leave a resizable window for asynchronous content.
-                var raw = await view.CoreWebView2.ExecuteScriptAsync("""
-                    (()=>{const body=document.body;if(!body)return null;
-                    const main=body.querySelector(':scope > main:only-of-type');
-                    if (main && location.hostname==='ddkjiahejlhfcafbddmgiahcphecmpfh') {
-                        const rect=main.getBoundingClientRect();
-                        return [Math.ceil(rect.right),Math.ceil(rect.bottom)];
-                    }
-                    const r=body.getBoundingClientRect();
-                    return [Math.ceil(Math.max(body.scrollWidth,r.width)+2*r.left),
-                            Math.ceil(Math.max(body.scrollHeight,r.height)+2*r.top)]})()
-                    """);
-                if (host.IsDisposed) return;
-                if (System.Text.Json.JsonSerializer.Deserialize<int[]>(raw) is [var w, var h] && w > 0 && h > 0)
-                {
-                    var edge = host.Right;
-                    host.ClientSize = new Size(Math.Min(area.Width - Px(36), Px(Math.Clamp(w, 260, 800))),
-                        Math.Min(area.Height - Px(84), Px(Math.Clamp(h, 150, 600))));
-                    host.Location = new Point(Math.Max(area.Left, edge - host.Width), Math.Max(area.Top, Math.Min(host.Top, area.Bottom - host.Height)));
-                }
-                }
-            }
             view.Focus();
             if (!settings) host.Deactivate += (_, _) => { if (!host.IsDisposed) host.BeginInvoke(() => { if (!host.IsDisposed && !host.ContainsFocus) host.Close(); }); };
+            if (!settings)
+            {
+                if (lite) await LitePanel(view.CoreWebView2, page, source);
+                if (host.IsDisposed) return;
+                var resized = false;
+                host.ResizeBegin += (_, _) => resized = true;
+                for (int attempt = 0; attempt < (lite ? 12 : 1); attempt++)
+                {
+                    if (attempt > 0) await Task.Delay(120);
+                    if (host.IsDisposed || resized) return;
+                    // Keep the popup inside its monitor. Measure only layout dimensions
+                    // and leave a resizable window for asynchronous content.
+                    var raw = await view.CoreWebView2.ExecuteScriptAsync("""
+                        (()=>{const body=document.body;if(!body)return null;
+                        const main=body.querySelector(':scope > main:only-of-type');
+                        if (main && location.hostname==='ddkjiahejlhfcafbddmgiahcphecmpfh') {
+                            if (body.classList.contains('loading') || (body.classList.contains('nodata') && !document.getElementById('search-site'))) return null;
+                            const rect=main.getBoundingClientRect();
+                            return [Math.ceil(rect.right),Math.ceil(rect.bottom)];
+                        }
+                        const r=body.getBoundingClientRect();
+                        return [Math.ceil(Math.max(body.scrollWidth,r.width)+2*r.left),
+                                Math.ceil(Math.max(body.scrollHeight,r.height)+2*r.top)]})()
+                        """);
+                    if (host.IsDisposed) return;
+                    if (System.Text.Json.JsonSerializer.Deserialize<int[]>(raw) is [var w, var h] && w > 0 && h > 0)
+                    {
+                        var edge = host.Right;
+                        host.ClientSize = new Size(Math.Min(area.Width - Px(36), Px(Math.Clamp(w, 260, 800))),
+                            Math.Min(area.Height - Px(84), Px(Math.Clamp(h, 150, 600))));
+                        host.Location = new Point(Math.Max(area.Left, edge - host.Width), Math.Max(area.Top, Math.Min(host.Top, area.Bottom - host.Height)));
+                    }
+                    if (raw != "null") break;
+                }
+            }
         }
         catch (Exception) { if (!host.IsDisposed) { host.Close(); throw; } }
     }

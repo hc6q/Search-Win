@@ -73,6 +73,10 @@ Abra **Extensions…** no menu principal ou clique na peça de quebra-cabeça. C
 
 **Disable in this profile** desativa a extensão no perfil inteiro. Para alterar apenas um site, use o painel da própria extensão quando ela oferecer esse recurso. O WebView2 pode não expor a aba ativa ou todas as APIs do Chrome. Um painel aberto não garante que o bloqueio por domínio seja compatível. Não há simulação de permissões do Chrome. Ações sem página declarada, painéis dinâmicos e extensões em abas privadas não são suportados. Extensões de pasta instaladas antes desta versão podem precisar ser carregadas novamente. Não remova uma instalação sem salvar as preferências da extensão.
 
+### uBlock Origin Lite
+
+Ao abrir o painel oficial do uBlock Origin Lite em uma aba HTTP ou HTTPS, se o WebView2 não identificar o site, o Search informa à extensão apenas o nome do host da aba ativa do mesmo perfil. Selecione o nível de filtragem e recarregue a página após a confirmação. A extensão consulta e salva o nível no próprio perfil. Modos avançados dependem de permissões de acesso ao site. O recurso é específico do painel do uBlock Origin Lite da loja e pode mudar com atualizações da extensão. Não se aplica a abas privadas, páginas internas ou endereços IP.
+
 ### Extensões da loja
 
 Na página de uma extensão da Chrome Web Store, clique em **Adicionar extensão ao Search** acima do site, mesmo se o botão da loja estiver desativado. Em português, **Usar no Chrome** também abre o instalador do Search. Use uma aba fora do modo privado.

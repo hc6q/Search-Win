@@ -19,10 +19,9 @@ partial class Browser
             if(installed.Id!=id||!installed.IsEnabled)throw new InvalidDataException("Unexpected extension identity");
             var pages=PagesFor(profile,id);
             foreach(var page in new[]{pages.Popup!,pages.Options!}){
-                using var host=new Form{ClientSize=page==pages.Popup?new Size(440,540):new Size(880,600)};
-                host.Show(this);
-                var view=await LoadExtensionPage(host,profile.ProfileName,id,page);
-                await LitePanel(view.CoreWebView2,page,web);
+                await ShowExtension(profile,installed,page,page==pages.Options,this);
+                using var host=extensionWindows.Values.Single();
+                var view=host.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single();
                 await Task.Delay(2200);
                 var c=view.CoreWebView2;
                 Report(page.AbsolutePath+" title="+c.DocumentTitle+" site="+await c.ExecuteScriptAsync("document.querySelector('#hostname')?.textContent || ''"));
@@ -31,9 +30,10 @@ partial class Browser
                 if(page==pages.Popup){
                     const string read="document.getElementById('search-site')?.dataset.level";
                     var original=await c.ExecuteScriptAsync(read);
-                    Report("Initial "+original+" layout "+await c.ExecuteScriptAsync("[document.body.className,document.querySelector('main')?.outerHTML.slice(0,250)]"));
-                    if(original is "\"0\"" or "\"1\"" or "\"2\"" or "\"3\""){
-                        var target=original=="\"0\"" ? 1 : 0;
+                    Report("Initial "+original+" size "+host.ClientSize);
+                    if(await c.ExecuteScriptAsync("document.querySelector('#hostname').textContent")!="\"fixture.test\"")
+                        throw new Exception("Missing active site");
+                    foreach(var target in new[]{0,1}){
                         await c.ExecuteScriptAsync($"document.querySelectorAll('#search-site button')[{target}].click()");
                         await Task.Delay(1200);
                         Report("Changed "+await c.ExecuteScriptAsync(read));
@@ -41,12 +41,14 @@ partial class Browser
                         await Task.Delay(1200);
                         await LitePanel(c,page,web);
                         await Task.Delay(1000);
-                        Report("Reopened "+await c.ExecuteScriptAsync(read));
+                        var reopened=await c.ExecuteScriptAsync(read);
+                        Report("Reopened "+reopened);
+                        if(reopened!=$"\"{target}\"")throw new Exception("Site mode did not persist");
                     }
                 }
                 host.Close();
             }
-        }catch(Exception e){Report(e.GetType().Name+" "+e.Message);}
+        }catch(Exception e){Report(e.GetType().Name+" "+e.Message);throw;}
         finally{if(installed!=null)await installed.RemoveAsync();}
     }
 }

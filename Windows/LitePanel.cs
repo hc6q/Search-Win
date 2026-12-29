@@ -36,7 +36,7 @@ partial class Browser
                 box.id = 'search-site';
                 box.style.cssText = 'padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px';
                 const note = document.createElement('small');
-                note.style.cssText = 'grid-column:1/-1;text-align:center;max-width:22em';
+                note.style.cssText = 'grid-column:1/-1;text-align:center;min-height:2.6em;max-width:20em;line-height:1.25';
                 note.setAttribute('role','status');
                 const pt = chrome.i18n.getUILanguage().startsWith('pt');
                 const buttons = [];
@@ -47,6 +47,7 @@ partial class Browser
                         b.style.background = i === level ? '#3467ce' : 'rgba(130,130,145,.16)';
                         b.style.color = i === level ? 'white' : 'inherit';
                         b.disabled = i === level;
+                        b.style.setProperty('opacity','1','important');
                     });
                 };
                 for (let i=0;i<4;i++) {
@@ -76,6 +77,7 @@ partial class Browser
                 box.append(note);
                 render(data.level);
                 label.textContent=hostname;
+                for (const el of document.querySelectorAll('main > .needData')) el.style.display='none';
                 label.after(box);
             })().catch(()=>{})
             """);
