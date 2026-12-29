@@ -179,6 +179,12 @@ partial class Browser
         CommandItem(edit, "Find Next", "Resultado seguinte", web != null);
         CommandItem(edit, "Find Previous", "Resultado anterior", web != null);
         var view = Branch(menu, "View");
+        PanelMenu(view);
+        if (web != null && current.Host != "")
+        {
+            var rule = Rules(current);
+            Entry(view, "Darken This Site", () => { rule.Darken = !rule.Darken; UpdateRules(); }, check: rule.Darken);
+        }
         Entry(view, "Show Toolbar", () => ChangeLook(() => data.Toolbar = !data.Toolbar), check: data.Toolbar);
         Entry(view, "Liquid Glass", () => ChangeLook(() => data.LiquidGlass = !data.LiquidGlass), check: Frost, enabled: !SystemInformation.HighContrast);
         Entry(view, "Toggle Dark Mode", () => ChangeLook(() => data.Theme = paper.GetBrightness() < .5 ? "Claro" : "Escuro"));
@@ -219,6 +225,7 @@ partial class Browser
         PopulateSpaces(spaces);
         Rule(menu);
         var marks = Branch(menu, "Bookmarks");
+        FeedMenu(marks);
         CommandItem(marks, "Show Bookmarks…", "Favoritos");
         CommandItem(marks, "Bookmark This Tab", "Adicionar favorito", Address.Web(current.Url));
         Entry(marks, "Bookmark All Tabs…", BookmarkSpace, enabled: session.Visible.Any(p => !p.Private && !p.Draft && Address.Web(p.Url)));
@@ -228,7 +235,8 @@ partial class Browser
         CommandItem(past, "Show History…", "Histórico");
         CommandItem(past, "Downloads…", "Downloads");
         CommandItem(past, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
-        Entry(past, "Clear History…", () => { if (Confirm("Apagar o histórico local deste perfil?")) { library.History.Clear(); Program.Dirty = true; if (own != null) RenderOwn(); } }, enabled: !current.Private && library.History.Count > 0);
+        if (!current.Private) Entry(past, "Archived Tabs…", ArchivedTabs);
+        Entry(past, "Clear History…", () => { if (Confirm("Apagar o histórico local deste perfil?")) { library.History.Clear(); library.Archive.Clear(); Program.Dirty = true; if (own != null) RenderOwn(); } }, enabled: !current.Private && library.History.Count > 0);
         if (!current.Private && library.History.Count > 0)
         {
             Rule(past);
@@ -303,6 +311,7 @@ partial class Browser
         if (session.Side)
         {
             Entry(menu, "New Folder…", () => PinFolder(current), enabled: !current.Private && Address.Web(current.Url));
+            FeedMenu(menu);
             foreach (var folder in PinFolders())
             {
                 var folderMenu = Branch(menu, folder);

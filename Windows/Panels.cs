@@ -216,6 +216,7 @@ partial class Browser
         void Option(string name, bool on, Action a) => Entry(m, name, () => { a(); UpdateRules(); }, check: on);
         Option("Block Ads and Trackers", !r.NoShield, () => r.NoShield = !r.NoShield);
         Option("Keep Awake", r.Awake, () => r.Awake = !r.Awake);
+        Option("Darken This Site", r.Darken, () => r.Darken = !r.Darken);
         Option("Allow Pop-ups", r.Popups, () => r.Popups = !r.Popups);
         Rule(m);
         if (!current.Private) Entry(m, "Open Links from This Site in Space…", () =>
@@ -260,8 +261,10 @@ partial class Browser
         void Toggle(int section, string title, bool on, Action run) => items.Add(new(section, title, run, on));
         Item(0, "Release notes", () => New("https://github.com/hc6q/Search-Win/releases"));
         Item(4, "Switch tab bar position", () => { session.Side = !session.Side; session.Folded = false; });
+        Toggle(6, "Live Folders · RSS and Atom", data.LiveFolders, () => { data.LiveFolders = !data.LiveFolders; if (data.LiveFolders) PopulateFeeds(); });
         Toggle(4, "Icons only", Compact, ToggleIcons);
         Toggle(4, "Sidebar on the right", session.RightSide, () => { session.RightSide = !session.RightSide; session.Side = true; session.Folded = false; LayoutFrame(); });
+        Item(4, "Close inactive restored tabs · " + (data.CloseAfterHours == 0 ? "Never" : data.CloseAfterHours + " h"), ConfigureArchive);
         Item(4, "Reset sidebar width", () => session.SideWidth = 232);
         Item(6, "Spaces and profiles", Spaces);
         Item(9, "Manage extensions", Extensions);
@@ -301,7 +304,7 @@ partial class Browser
         {
             if (ProfileView is { } c && !current.Private && Confirm("Excluir cookies, cache, senhas e histórico do perfil atual?"))
             {
-                library.History.Clear(); library.Downloads.Clear(); await c.Profile.ClearBrowsingDataAsync();
+                library.History.Clear(); library.Archive.Clear(); library.Downloads.Clear(); await c.Profile.ClearBrowsingDataAsync();
             }
         });
         Item(10, "Shortcuts", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>

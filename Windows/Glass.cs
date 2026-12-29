@@ -33,13 +33,13 @@ static class Glass
     {
         using var stream = new MemoryStream(jpeg);
         using var image = Image.FromStream(stream);
-        using var tiny = new Bitmap(12, 12);
+        using var tiny = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(tiny))
         {
             g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-            g.DrawImage(image, 0, 0, 12, 12);
+            g.DrawImage(image, 0, 0, 32, 32);
         }
-        return Enumerable.Range(0, 144).Select(i => tiny.GetPixel(i % 12, i / 12)).ToArray();
+        return Enumerable.Range(0, 1024).Select(i => tiny.GetPixel(i % 32, i / 32)).ToArray();
     }
 }
 
@@ -47,20 +47,20 @@ partial class Browser
 {
     bool Frost => data.LiquidGlass && !SystemInformation.HighContrast;
     readonly HashSet<(Live, int)> pendingGlass = [];
-    async void SampleGlass(Live l)
+    async void SampleGlass(Live l, bool refresh = false)
     {
-        if (!Frost || current.Private || l.Loading || l.Palette != null || l.Core is not { } c || !Address.Web(c.Source)) return;
+        if (!Frost || current.Private || l.Loading || (!refresh && l.Palette != null) || l.Core is not { } c || !Address.Web(c.Source)) return;
         if (!pendingGlass.Add((l, l.Navigation))) return;
         var epoch = l.Navigation;
         try
         {
-            await Task.Delay(320);
+            await Task.Delay(refresh ? 130 : 240);
             if (IsDisposed || l != active || epoch != l.Navigation || !Frost || !l.View.Visible) return;
             using var buffer = new MemoryStream();
             await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, buffer);
             var field = await Task.Run(() => Glass.Reduce(buffer.ToArray()));
             if (IsDisposed || l != active || epoch != l.Navigation || !Frost) return;
-            l.Palette = field;
+            l.Palette = field; l.LastSample = Environment.TickCount64;
             UpdateGlass();
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException or OutOfMemoryException or NotSupportedException) { }
@@ -71,6 +71,10 @@ partial class Browser
         var field = Frost && !current.Private ? active?.Palette : null;
         if (tabs.Field != field || tabs.GlassEnabled != Frost)
         {
+            foreach (var key in keysBar)
+            {
+                key.Reflection = field?[Math.Clamp((key.Left + key.Width / 2) * 32 / Math.Max(1, toolbar.Width), 0, 31)]; key.Invalidate();
+            }
             tabs.Field = field; tabs.GlassEnabled = Frost; tabs.Invalidate();
         }
         if (Frost && field == null && active is { } l) SampleGlass(l);
@@ -102,35 +106,87 @@ partial class TabStrip
         }
         g.DrawImageUnscaled(cachedField, 0, 0);
     }
+    // Reflect the actual adjacent strip of page in two dimensions. Keep the
+    // colour map small enough to rebuild on resize without processing a full frame.
     void PaintField(Graphics g)
     {
-        if (Width < 2 || Height < 2) return;
-        var ice = Dark ? Color.FromArgb(55, 68, 91) : Color.FromArgb(183, 207, 241);
-        Color Sample(int i)
+        int nx = vertical ? 40 : 96, ny = vertical ? 96 : 40;
+        using var map = new Bitmap(nx, ny);
+        Color Tap(int x, int y) => Field![Math.Clamp(y, 0, 31) * 32 + Math.Clamp(x, 0, 31)];
+        Color At(double u, double v)
         {
-            if (i == 0 || i == 11) return BackColor;
-            var baseTone = Glass.Mix(BackColor, ice, .21);
-            if (Field == null) return Glass.Mix(baseTone, BackColor, i / 14d);
-            int index = vertical ? 12 * i + (RightColumn ? 11 : 0) : i;
-            var edge = Field[index]; var inside = Field[index + (vertical ? (RightColumn ? -2 : 2) : 24)];
-            return Glass.Mix(baseTone, Glass.Mix(edge, inside, .36), .16);
+            double x = 31 * u, y = 31 * v; int a = (int)x, b = (int)y;
+            return Glass.Mix(Glass.Mix(Tap(a, b), Tap(a + 1, b), x - a), Glass.Mix(Tap(a, b + 1), Tap(a + 1, b + 1), x - a), y - b);
         }
-        using var blur = new LinearGradientBrush(ClientRectangle, BackColor, ice, vertical ? 90f : 0f);
-        blur.InterpolationColors = new ColorBlend { Colors = Enumerable.Range(0, 12).Select(Sample).ToArray(), Positions = Enumerable.Range(0, 12).Select(i => i / 11f).ToArray() };
-        g.FillRectangle(blur, ClientRectangle);
-        // Mirror narrow bands of the softened page edge with a curved falloff.
-        if (Field == null || !vertical) return;
-        for (int x = 0; x < U(12); x++)
-        {
-            float t = 1 - x / (float)U(12);
-            int col = (int)(4 * t * t);
-            int y = (int)(U(9) * t * t);
-            for (int j = 0; j < 11; j++)
+        for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++)
             {
-                int start = j * Height / 11 - y, end = (j + 1) * Height / 11 - y;
-                using var b = new LinearGradientBrush(new Rectangle(0, start, 1, Math.Max(1, end - start)), Color.FromArgb((int)(34 * t), Field[j * 12 + (RightColumn ? 11 - col : col)]), Color.FromArgb((int)(34 * t), Field[(j + 1) * 12 + (RightColumn ? 11 - col : col)]), 90f);
-                g.FillRectangle(b, RightColumn ? x : Width - 1 - x, start, 1, end - start);
+                double x = i / (nx - 1d), y = j / (ny - 1d);
+                double across = vertical ? (RightColumn ? x : 1 - x) : 1 - y, along = vertical ? y : x;
+                double edge = Math.Min(1, Math.Min(along, 1 - along) * 20);
+                var wash = Glass.Mix(Color.FromArgb(119, 173, 244), Color.FromArgb(195, 157, 220), .5 + .5 * Math.Sin(8 * along + 3 * across));
+                double depth = .33 * across + .08 * Math.Exp(-across * 22);
+                var hue = Field == null ? wash : vertical ? At(RightColumn ? 1 - depth : depth, y) : At(x, depth);
+                double lum = .299 * hue.R + .587 * hue.G + .114 * hue.B;
+                int Channel(int n) => (int)Math.Clamp(lum + (n - lum) * 1.55, 0, 255);
+                var vivid = Color.FromArgb(Channel(hue.R), Channel(hue.G), Channel(hue.B));
+                var baseTone = Glass.Mix(BackColor, wash, .12 * edge);
+                double amount = (Field == null ? .08 : .27) * edge * (1 - .48 * across);
+                map.SetPixel(i, j, Glass.Mix(baseTone, vivid, amount));
+            }
+        using var attr = new System.Drawing.Imaging.ImageAttributes();
+        attr.SetWrapMode(WrapMode.TileFlipXY);
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.DrawImage(map, ClientRectangle, 0, 0, nx, ny, GraphicsUnit.Pixel, attr);
+    }
+
+    // Sample a curved lens over the cached backdrop. More displacement near
+    // the rim, with a narrow caustic that follows the pointer.
+    void Refract(Graphics g, Rectangle r, Color tint, float heat)
+    {
+        if (cachedField == null || r.Width < 5 || r.Height < 5) return;
+        float radius = Math.Min(U(14), r.Height / 2f);
+        var rect = new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+        using var shape = Surface.Round(rect, radius);
+        var state = g.Save();
+        g.SetClip(shape, CombineMode.Intersect);
+        int bend = Math.Min(U(6), r.Height / 4);
+        g.InterpolationMode = InterpolationMode.Bilinear;
+        var src = Rectangle.Inflate(r, U(9), U(7));
+        using var attr = new System.Drawing.Imaging.ImageAttributes();
+        attr.SetWrapMode(WrapMode.TileFlipXY);
+        g.DrawImage(cachedField, r, src.X, src.Y, src.Width, src.Height, GraphicsUnit.Pixel, attr);
+        for (int d = 0; d < bend; d++)
+        {
+            int k = (int)Math.Round(U(19) * Math.Pow(1 - d / (double)bend, 2));
+            foreach (int sign in new[] { -1, 1 })
+            {
+                int y = sign < 0 ? r.Top + d : r.Bottom - d - 1;
+                int x = sign < 0 ? r.Left + d : r.Right - d - 1;
+                g.DrawImage(cachedField, new Rectangle(r.X, y, r.Width, 1), r.X - k, y - sign * k, r.Width + 2 * k, 1, GraphicsUnit.Pixel, attr);
+                g.DrawImage(cachedField, new Rectangle(x, r.Y, 1, r.Height), x - sign * k, r.Y - k, 1, r.Height + 2 * k, GraphicsUnit.Pixel, attr);
             }
         }
+        using var body = new LinearGradientBrush(rect, Color.FromArgb(Dark ? 68 : 130, Color.White), Color.FromArgb(Dark ? 85 : 55, tint), 90f);
+        body.InterpolationColors = new ColorBlend
+        {
+            Positions = [0, .15f, .65f, .91f, 1],
+            Colors = [Color.FromArgb(Dark ? 64 : 192, Color.White), Color.FromArgb(Dark ? 26 : 110, Color.White), Color.FromArgb(64, tint), Color.FromArgb(Dark ? 24 : 16, Color.Black), Color.FromArgb(80, Color.White)]
+        };
+        body.WrapMode = WrapMode.TileFlipXY;
+        g.FillRectangle(body, r);
+        if (heat > 0)
+        {
+            using var halo = new GraphicsPath();
+            halo.AddEllipse(lightX - U(72), r.Top - U(31), U(144), U(62));
+            using var glow = new PathGradientBrush(halo) { CenterColor = Color.FromArgb((int)(heat * (Dark ? 70 : 165)), Color.White), SurroundColors = [Color.Transparent] };
+            g.FillPath(glow, halo);
+        }
+        g.Restore(state);
+        using var rim = new LinearGradientBrush(rect, Color.FromArgb(Dark ? 126 : 245, Color.White), Color.FromArgb(Dark ? 48 : 36, Dark ? Color.White : Color.Black), 65f);
+        rim.WrapMode = WrapMode.TileFlipXY;
+        using var edge = new Pen(rim, Math.Max(1, DeviceDpi / 96f));
+        g.DrawPath(edge, shape);
+        using var gleam = new Pen(Color.FromArgb(Dark ? 80 : 180, Color.White), 1);
+        g.DrawArc(gleam, r.X + 2, r.Y + 2, 2 * radius - 2, 2 * radius - 2, 184, 80);
     }
 }

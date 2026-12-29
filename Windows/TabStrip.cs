@@ -47,11 +47,18 @@ sealed partial class TabStrip : Panel
         var cell = Cell(index);
         return new Rectangle(cell.Left, cell.Top, U(14), U(14));
     }
+    float lightX, lightTarget, heat;
+    long lastMotion;
     void HoverAt(int index)
     {
         var next = pages.ElementAtOrDefault(index);
         if (index == hoverIndex && hover == next && plusHover == (index == pages.Count)) return;
         dwell.Stop(); closeVisible = false;
+        if (GlassEnabled && Motion && index >= 0)
+        {
+            lightTarget = lightX = PointToClient(Cursor.Position).X; heat = 0; lastMotion = System.Diagnostics.Stopwatch.GetTimestamp(); pulse.Start();
+        }
+        else heat = 0;
         DirtyCell(hoverIndex); hoverIndex = index; DirtyCell(index);
         hover = next; plusHover = index == pages.Count;
         if (icons && hover != null && !hover.Pinned && hover == selected) dwell.Start();
@@ -87,7 +94,7 @@ sealed partial class TabStrip : Panel
         Scroll += (_, _) => Invalidate();
     }
     int Offset => offset;
-    readonly System.Windows.Forms.Timer pulse = new() { Interval = 15 };
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 12 };
     Rectangle origin, destination, highlight;
     long started, wheelStart;
     int wheelFrom, wheelTarget;
@@ -120,13 +127,23 @@ sealed partial class TabStrip : Panel
             double remaining = Math.Exp(-damping * omega * t) * (Math.Cos(w * t) + damping * omega / w * Math.Sin(w * t));
             int Blend(int a, int b) => b + (int)Math.Round((a - b) * remaining);
             var old = highlight;
-            highlight = new(Blend(origin.X, destination.X), Blend(origin.Y, destination.Y), destination.Width, destination.Height);
+            int stretch = (int)(Math.Sin(Math.Min(1, t / .28) * Math.PI) * Math.Min(U(12), Math.Abs(vertical ? destination.Y - origin.Y : destination.X - origin.X) * .12));
+            highlight = new(Blend(origin.X, destination.X), Blend(origin.Y, destination.Y), Blend(origin.Width, destination.Width), Blend(origin.Height, destination.Height));
+            highlight.Inflate(vertical ? -stretch / 3 : stretch, vertical ? stretch : -stretch / 3);
             var dirty = Rectangle.Union(old, highlight);
             if (t >= .35) { dirty = Rectangle.Union(dirty, destination); highlight = Rectangle.Empty; }
             dirty.Inflate(2, 2);
             Invalidate(dirty);
         }
-        if (wheelStart == 0 && highlight.IsEmpty) pulse.Stop();
+        bool shimmer = GlassEnabled && hoverIndex >= 0 && Motion && (heat < .997f || Math.Abs(lightX - lightTarget) > .4f);
+        if (shimmer)
+        {
+            double dt = System.Diagnostics.Stopwatch.GetElapsedTime(lastMotion, now).TotalSeconds; lastMotion = now;
+            float step = (float)(1 - Math.Exp(-dt * 21));
+            heat += (1 - heat) * step; lightX += (lightTarget - lightX) * step;
+            DirtyCell(hoverIndex);
+        }
+        if (wheelStart == 0 && highlight.IsEmpty && !shimmer) pulse.Stop();
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
@@ -139,7 +156,15 @@ sealed partial class TabStrip : Panel
             wheelStart = System.Diagnostics.Stopwatch.GetTimestamp();
             pulse.Start();
         }
-        else { offset = goal; HoverAt(IndexAt(e.Location)); }
+        else
+        {
+            offset = goal; HoverAt(IndexAt(e.Location));
+            if (GlassEnabled && hoverIndex >= 0 && Motion && lightTarget != e.X)
+            {
+                lightTarget = e.X;
+                if (!pulse.Enabled) { lastMotion = System.Diagnostics.Stopwatch.GetTimestamp(); pulse.Start(); }
+            }
+        }
         Invalidate();
         base.OnMouseWheel(e);
     }
@@ -203,10 +228,10 @@ sealed partial class TabStrip : Panel
             offset = Math.Clamp(target, 0, maximum);
         }
         if (reveal || resized || offset != oldOffset || (!highlight.IsEmpty && (items.IndexOf(current) is int pos && (pos < 0 || Cell(pos) != destination)))) StopMotion();
-        if (oldIndex >= pins && items[oldIndex] == previous && offset == oldOffset && from.IntersectsWith(ClientRectangle) && Motion)
+        if (oldIndex >= 0 && items[oldIndex] == previous && offset == oldOffset && from.IntersectsWith(ClientRectangle) && Motion)
         {
             int to = items.IndexOf(current);
-            if (to >= pins && from.Size == Cell(to).Size)
+            if (to >= 0 && Cell(to).IntersectsWith(ClientRectangle))
             {
                 origin = highlight = from; destination = Cell(to);
                 started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -228,13 +253,9 @@ sealed partial class TabStrip : Panel
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         if (GlassEnabled) Backdrop(g);
-        void Tile(Rectangle r, Color tone)
+        void Tile(Rectangle r, Color tone, float h = 0)
         {
-            if (GlassEnabled)
-            {
-                var hue = Field?[vertical ? Math.Clamp(r.Top * 12 / Math.Max(1, Height), 0, 11) * 12 : Math.Clamp(r.Left * 12 / Math.Max(1, Width), 0, 11)] ?? Color.LightSteelBlue;
-                Glass.Lens(g, r, U(10), Glass.Mix(tone, hue, .09), Dark);
-            }
+            if (GlassEnabled) Refract(g, r, tone, h);
             else Surface.Fill(g, r, U(9), tone);
         }
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
@@ -259,7 +280,12 @@ sealed partial class TabStrip : Panel
             var p = plus ? null : pages[i];
             if (icons && p?.Pinned == true) pin = true;
             bool active = p != null && p == selected, hot = plus ? plusHover : hover == p;
-            if (pin || active && highlight.IsEmpty || hot && !active && !cell.IntersectsWith(highlight)) Tile(cell, active ? wash : pin && hot ? wash : hoverFill);
+            if ((pin && !active || active && highlight.IsEmpty || hot && !active) && !cell.IntersectsWith(highlight))
+            {
+                var lens = cell;
+                if (hot && GlassEnabled && Motion && !active && !pin) lens.Inflate(-(int)(U(4) * (1 - heat)), -(int)(U(3) * (1 - heat)));
+                Tile(lens, active || pin && hot ? wash : hoverFill, hot ? heat : 0);
+            }
             int mid = cell.Y + cell.Height / 2;
             int cx = icons || pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);
             var color = active ? ForeColor : plus && !hot ? faint : muted;
@@ -366,6 +392,11 @@ sealed partial class TabStrip : Panel
     {
         base.OnMouseMove(e);
         HoverAt(IndexAt(e.Location));
+        if (GlassEnabled && hoverIndex >= 0 && Motion && lightTarget != e.X)
+        {
+            lightTarget = e.X;
+            if (!pulse.Enabled) { lastMotion = System.Diagnostics.Stopwatch.GetTimestamp(); pulse.Start(); }
+        }
     }
     protected override void OnMouseUp(MouseEventArgs e)
     {

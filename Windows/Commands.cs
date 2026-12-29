@@ -107,7 +107,7 @@ partial class Browser
         Bind(S | Keys.Tab, "Aba anterior", () => Cycle(-1));
         Bind(S | Keys.S, "Alternar posição das abas", () => { session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed(); });
         Bind(C | Keys.S, "Ocultar ou mostrar abas", () => { session.Folded = !session.Folded; LayoutFrame(); Changed(); });
-        Bind(A | Keys.N, "Dividir ou separar", () => { if (panes.Count == 1) Split(); else { panes.Clear(); SelectPage(current); } });
+        Bind(A | Keys.N, "Dividir ou separar", () => { if (panes.Count == 1) Split(); else { companion = null; panes.Clear(); SelectPage(current); } });
         Bind(A | Keys.Left, "Painel anterior", () => MovePane(-1));
         Bind(A | Keys.Right, "Próximo painel", () => MovePane(1));
         Bind(Keys.Alt | Keys.Left, "Voltar", () => web?.GoBack());
@@ -251,7 +251,7 @@ partial class Browser
         {
             Item("Swap Pages", () => { int i = panes.IndexOf(p), j = (i + 1) % panes.Count; (panes[i], panes[j]) = (panes[j], panes[i]); Arrange(); });
             if (panes.Count > 2) Item("Remove from Split View", () => { panes.Remove(p); SelectPage(panes[0]); });
-            Item("Separate Split Tabs", () => { panes.Clear(); SelectPage(p); });
+            Item("Separate Split Tabs", () => { companion = null; panes.Clear(); SelectPage(p); });
         }
         else Item(panes.Count > 1 ? "Add to Split View" : "Open in Split View", () => Split(p == current ? null : p), panes.Count < 4);
         if (!p.Private && !p.Pinned) Item("Move to New Window", () =>
@@ -284,6 +284,7 @@ partial class Browser
             }, !panes.Contains(p) && !l.Loading && !l.Suspended && l.Downloads == 0 && !c.IsDocumentPlayingAudio);
         }
         Rule(menu);
+        if (!p.Private && !p.Draft && Address.Web(p.Url)) Item("Archive Tab", () => Archive(p), (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
         Item("Close Tab", () => ClosePage(p));
         var order = session.Visible;
         int at = order.IndexOf(p);

@@ -278,7 +278,11 @@ partial class Browser
                    && payload.StartsWith(prefix, StringComparison.Ordinal) && payload.EndsWith('"')
                    && int.TryParse(payload.AsSpan(prefix.Length..^1), out int y) && y is >= 0 and <= 40000000)
                 {
-                    if (p.ScrollY != y) { p.ScrollY = y; Program.Dirty = true; }
+                    if (p.ScrollY != y)
+                    {
+                        p.ScrollY = y; Program.Dirty = true;
+                        if (p == current && l.Palette != null && Environment.TickCount64 - l.LastSample > 650) SampleGlass(l, true);
+                    }
                     return;
                 }
                 if (picking != p || p != current || e.Source != c.Source || e.WebMessageAsJson.Length > 1024) return;
@@ -346,8 +350,9 @@ partial class Browser
         var code = new System.Text.StringBuilder("if(window===top && /^https?:$/.test(location.protocol)){let css='',shield=true;switch(location.hostname){");
         foreach (var (host, r) in sites)
         {
-            if (!r.NoShield && r.Hidden.Count == 0 && r.Css == "" && r.Script == "") continue;
+            if (!r.Darken && !r.NoShield && r.Hidden.Count == 0 && r.Css == "" && r.Script == "") continue;
             string css = r.Css + (r.Hidden.Count > 0 ? "\n" + string.Join(',', r.Hidden) + "{display:none!important}" : "");
+            if (r.Darken) css += "\nhtml{background:white!important;filter:invert(.93) hue-rotate(180deg)!important}img,video,picture>img,canvas,iframe,svg image{filter:invert(1) hue-rotate(180deg)!important}";
             code.Append("case " + JsonSerializer.Serialize(host) + ":css=" + JsonSerializer.Serialize(css) + ";shield=" + (r.NoShield ? "false" : "true") + ";");
             code.Append("break;");
         }

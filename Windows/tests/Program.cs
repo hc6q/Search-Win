@@ -136,4 +136,22 @@ try
     Refuse(theme.Id, theme.Bytes, "Chrome theme");
 }
 finally { fixtureRoot.Delete(true); }
+List<Link> ReadFeed(string xml)=>Feed.Parse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)),new Uri("https://blog.example/feed"));
+var atom=ReadFeed("<feed xmlns='http://www.w3.org/2005/Atom'><entry><title>News</title><link rel='self' href='self'/><link href='/post'/></entry></feed>");
+Check(atom.Single().Url=="https://blog.example/post","Atom alternate link");
+var rss=ReadFeed("<rss><channel><item><link>javascript:bad()</link></item>"+string.Concat(Enumerable.Range(0,15).Select(i=>$"<item><title>Item {i}</title><link>https://news.example/{i}</link></item>"))+"</channel></rss>");
+Check(rss.Count==12 && rss[0].Title=="Item 0" && rss.Last().Url.EndsWith("/11"),"RSS limits");
+try{ReadFeed("<!DOCTYPE feed><feed/>");Check(false,"DTD rejected");}catch(System.Xml.XmlException){Check(true,"DTD rejected");}
+var yesterday=DateTime.UtcNow.AddDays(-2);
+var oldTab=new Page{Url="https://example.org",Touched=yesterday};
+Check(oldTab.CanArchive(DateTime.UtcNow,24)&&!oldTab.CanArchive(DateTime.UtcNow,0),"Archive opt in");
+oldTab.Pinned=true;
+Check(!oldTab.CanArchive(DateTime.UtcNow,12),"Keep pins");
+oldTab.Pinned=false;oldTab.Private=true;
+Check(!oldTab.CanArchive(DateTime.UtcNow,12),"Keep private tabs out of archive");
+var archiveLibrary=new Library();
+for(int i=0;i<520;i++)archiveLibrary.Archive.Add(new("Item","https://example.org",yesterday));
+archiveLibrary.Archive.Insert(0,new("Expired","https://example.org",yesterday.AddDays(-31)));
+archiveLibrary.TrimArchive(DateTime.UtcNow);
+Check(archiveLibrary.Archive.Count==500&&archiveLibrary.Archive[0].Title=="Item","Archive retention");
 Console.WriteLine($"{count} assertions passed");

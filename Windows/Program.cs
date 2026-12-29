@@ -83,6 +83,7 @@ static class Program
         if (Open.Count == 0) Window();
         if (args.FirstOrDefault() is string url && Address.Web(url)) Open[0].BeginInvoke(() => Open[0].OpenLink(url));
         _ = Desktop.Listen();
+        using var feedTimer = new System.Windows.Forms.Timer(); Browser.ScheduleFeeds(feedTimer);
         using var tick = new System.Windows.Forms.Timer { Interval = 2500 };
         tick.Tick += (_, _) => AutoSave();
         tick.Start();
@@ -102,6 +103,7 @@ sealed class Live
     public Bitmap? Favicon;
     public Color[]? Palette;
     public int Navigation;
+    public long LastSample;
     public DateTime Last = DateTime.UtcNow;
     public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
@@ -212,7 +214,7 @@ partial class Browser : Form
             }
             else Switch(session.Space, session.Profile);
         };
-        sleep.Tick += (_, _) => Sleep();
+        sleep.Tick += (_, _) => { ArchiveDormant(); Sleep(); };
         sleep.Start();
         FormClosing += (_, e) =>
         {
@@ -381,9 +383,12 @@ partial class Browser : Form
             if (visitedTabs.Count > 128) visitedTabs.RemoveAt(0);
             visitIndex = visitedTabs.Count - 1;
         }
+        if (current != null && current != p) { current.Touched = DateTime.UtcNow; EndMorph(); }
+        p.Touched = DateTime.UtcNow;
         session.Profile = p.Profile; session.Space = p.Space;
-        if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;
+        if (companion != null && CanPair(p, companion) && !panes.Contains(p)) Pair(p, companion);
+        if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         if (Address.Internal(p.Url) != null || panes.Any(t => Address.Internal(t.Url) != null)) { panes.Clear(); panes.Add(p); }
         ClearOwn();
         if (p.Url == "")
@@ -402,6 +407,7 @@ partial class Browser : Form
     void ClosePage(Page p, bool remember = true)
     {
         if (remember && !p.Private && !p.Draft && p.Url != "") closed.Push(p);
+        if (companion == p) companion = null;
         int index = session.Visible.IndexOf(p);
         session.Tabs.Remove(p); panes.Remove(p);
         scripts.Remove(p);
@@ -420,6 +426,7 @@ partial class Browser : Form
     }
     void Split(Page? other = null)
     {
+        companion = null;
         if (panes.Count >= 4 || Address.Internal(current.Url) != null || other != null && Address.Internal(other.Url) != null) return;
         other ??= session.Visible.FirstOrDefault(t => !panes.Contains(t) && Address.Internal(t.Url) == null);
         if (other == null)
@@ -447,6 +454,8 @@ partial class Browser : Form
                     if (e.Button != MouseButtons.Left) return;
                     cuts[k] = Math.Clamp((double)(d.Left + e.X) / stage.Width,
                         (k == 0 ? 0 : cuts[k - 1]) + .09, (k == cuts.Count - 1 ? 1 : cuts[k + 1]) - .09);
+                    if (companion != null && panes.Count == 2 && panes.Contains(companion))
+                        session.PanelRatio = Math.Clamp(panes[0] == companion ? cuts[0] : 1 - cuts[0], .1, .8);
                     Program.Dirty = true;
                     Arrange();
                 };

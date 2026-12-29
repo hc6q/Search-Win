@@ -161,8 +161,23 @@ partial class Browser
         if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
-        await WaitFor(()=>active?.Palette?.Length==144);
+        await WaitFor(()=>active?.Palette?.Length==1024);
         CaptureFrame("sidebar-glass-page");
+        var savedField=active!.Palette;
+        data.Toolbar=true;LayoutFrame();
+        var tile=new Page{Title="Reading",Pinned=true};
+        session.Tabs.Add(tile);RefreshTabs();CaptureFrame("sidebar-glass-lens");
+        session.Tabs.Remove(tile);
+        data.Toolbar=false;LayoutFrame();
+        var panelTab=current;
+        New();var panelMain=current;
+        SetPanel(panelTab);
+        if(panes.Count!=2 || current!=panelMain || !live[panelTab].View.Visible)throw new Exception("Website side panel");
+        New();var thirdPage=current;
+        if(panes.Count!=2 || !panes.Contains(panelTab))throw new Exception("Panel lost on switch");
+        SetPanel(null);ClosePage(thirdPage);ClosePage(panelMain);SelectPage(panelTab);
+        if(panes.Count!=1||companion!=null)throw new Exception("Panel remained open");
+        await Task.Delay(720);
         data.LiquidGlass=false;RefreshTabs();
         if(tabs.Field!=null || tabs.GlassEnabled)throw new Exception("Glass opt-out");
         data.LiquidGlass=true;RefreshTabs();
@@ -173,6 +188,7 @@ partial class Browser
         }
         await web.ExecuteScriptAsync("scrollTo(0,640)");
         await WaitFor(()=>Math.Abs(current.ScrollY-640)<2);
+        await WaitFor(()=>active?.Palette!=savedField);
         if(Snapshot().Tabs.Single().ScrollY<638)throw new Exception("Scroll snapshot");
         await web.ExecuteScriptAsync("scrollTo(0,0)");
         await WaitFor(()=>current.ScrollY==0);
@@ -245,6 +261,7 @@ partial class Browser
         New(url,true);
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
+        if(tabs.Field!=null||active!.Palette!=null)throw new Exception("Private sample");
         var privateTab=current;
         var switchWatch=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }

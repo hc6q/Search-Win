@@ -26,6 +26,8 @@ public class Page
             url = value; hostReady = false; cachedInitial = null;
         }
     }
+    public DateTime Touched { get; set; } = DateTime.UtcNow;
+    public bool CanArchive(DateTime now, int hours) => hours > 0 && !Private && !Draft && !Pinned && Alias == "" && Group == "" && Address.Web(Url) && (now - Touched).TotalHours >= hours;
     public string Title { get; set; } = "";
     public string Alias { get; set; } = "";
     public string Home { get; set; } = "";
@@ -87,6 +89,7 @@ public class Session
     public string Space { get; set; } = "Principal";
     public string Profile { get; set; } = "Default";
     public bool Side { get; set; } = true;
+    public double PanelRatio { get; set; } = .32;
     public bool Folded { get; set; }
     public bool RightSide { get; set; }
     public bool SideIcons { get; set; }
@@ -121,6 +124,7 @@ public class Session
 
 public class Site
 {
+    public bool Darken { get; set; }
     public bool NoShield { get; set; }
     public bool Awake { get; set; }
     public bool Popups { get; set; }
@@ -129,11 +133,20 @@ public class Site
     public string Script { get; set; } = "";
 }
 
+public record Archived(string Title, string Url, DateTime Closed);
 public class Library
 {
     public Dictionary<string, string> Routes { get; set; } = [];
     public Dictionary<string, string> LastDownloadFolders { get; set; } = [];
     public string DownloadFolder { get; set; } = "";
+    public List<Archived> Archive { get; set; } = [];
+    public List<Link> PanelSites { get; set; } = [];
+    public void TrimArchive(DateTime now)
+    {
+        Archive.RemoveAll(x => (now - x.Closed).TotalDays > 30);
+        if (Archive.Count > 500) Archive.RemoveRange(500, Archive.Count - 500);
+    }
+    public List<Feed> Feeds { get; set; } = [];
     public List<Link> History { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
     public List<Link> Downloads { get; set; } = [];
@@ -153,6 +166,7 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool LiveFolders { get; set; } = true;
     public bool LiquidGlass { get; set; } = true;
     public bool Toolbar { get; set; }
     public bool Cards { get; set; } = true;
@@ -167,6 +181,7 @@ public class State
     public bool Suggestions { get; set; }
     public bool Passwords { get; set; }
     public bool Forms { get; set; }
+    public int CloseAfterHours { get; set; }
     public int SleepMinutes { get; set; } = 15;
     public List<string> Blocked { get; set; } = [];
     public Dictionary<string, string> Shortcuts { get; set; } = [];

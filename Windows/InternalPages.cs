@@ -149,7 +149,7 @@ partial class Browser
         {
             if (!downloads || source.Count > 0) Add(downloads ? "Clear list" : "Clear…", () =>
             {
-                if (downloads || Confirm("Clear the history of this profile?")) { source.Clear(); Program.Dirty = true; RefreshList(); }
+                if (downloads || Confirm("Clear the history of this profile?")) { source.Clear(); if (!downloads) library.Archive.Clear(); Program.Dirty = true; RefreshList(); }
             });
             if (!downloads) Add("Export…", () => ExportLinks(source));
             else if (live.Any(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0)) Add("In progress", () =>

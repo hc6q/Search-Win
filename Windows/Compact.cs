@@ -15,18 +15,65 @@ partial class Browser
         UseVisualStyleBackColor = false
     };
     bool Compact => session.Side && session.SideIcons;
+    readonly System.Windows.Forms.Timer morph = new() { Interval = 12 };
+    readonly Panel railMask = new() { Visible = false, Enabled = false };
+    readonly PictureBox railGhost = new() { Visible = false, SizeMode = PictureBoxSizeMode.Normal, Enabled = false };
+    long morphStart;
+    int oldWidth;
+    bool morphRight;
+    void EndMorph()
+    {
+        morph.Stop(); railGhost.Hide(); railMask.Hide();
+        var image = railGhost.Image; railGhost.Image = null; image?.Dispose();
+    }
+    void DrawMorph()
+    {
+        var image = railGhost.Image;
+        if (image == null) return;
+        double t = Math.Min(1, (Environment.TickCount64 - morphStart) / 235d);
+        if (t >= 1 || full || !session.Side || morphRight != session.RightSide || ClientSize.Height != image.Height) { EndMorph(); return; }
+        var width = chrome.Width + (int)Math.Round((oldWidth - chrome.Width) * Math.Pow(1 - t, 3));
+
+        int x = morphRight ? ClientSize.Width - width : width - image.Width;
+
+        railGhost.SetBounds(x, 0, image.Width, image.Height);
+    }
     void ToggleIcons()
     {
+        EndMorph();
+        bool animate = session.Side && !session.Folded && !full && chrome.Visible && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession;
+        oldWidth = chrome.Width; morphRight = session.RightSide;
+        Bitmap Rail()
+        {
+            var b = new Bitmap(chrome.Width, chrome.Height);
+            chrome.DrawToBitmap(b, chrome.ClientRectangle);
+            return b;
+        }
+        if (animate && !Compact) railGhost.Image = Rail();
         session.SideIcons = !Compact;
         session.Side = true; session.Folded = false;
         Program.Dirty = true;
         LayoutFrame();
+        if (animate)
+        {
+            if (!Compact)
+            {
+                railGhost.Image = Rail();
+                railMask.Bounds = chrome.Bounds; railMask.BackColor = BackColor; railMask.Show(); railMask.BringToFront();
+            }
+            morphStart = Environment.TickCount64;
+            DrawMorph(); railGhost.Show(); railGhost.BringToFront(); morph.Start();
+        }
         if (input.Visible && editing) input.Focus();
         else if (own != null) ownSearch?.Focus();
         else active?.View.Focus();
     }
     void InstallCompact()
     {
+        Controls.Add(railMask); Controls.Add(railGhost);
+        morph.Tick += (_, _) => DrawMorph();
+        Resize += (_, _) => EndMorph();
+        FormClosed += (_, _) => { EndMorph(); morph.Dispose(); };
         head.Controls.Add(compactButton);
         compactButton.BringToFront();
         compactButton.FlatAppearance.BorderSize = 0;

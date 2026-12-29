@@ -5,20 +5,52 @@ sealed class ToolKey : Button
 {
     public bool Frost, LocationKey;
     bool hot, down;
-    public ToolKey() { FlatStyle = FlatStyle.Flat; DoubleBuffered = true; UseMnemonic = false; }
-    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hot = true; Invalidate(); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = down = false; Invalidate(); }
-    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); down = true; Invalidate(); }
-    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); down = false; Invalidate(); }
+    readonly System.Windows.Forms.Timer motion = new() { Interval = 12 };
+    float amount, from, goal;
+    long since;
+    public Color? Reflection;
+    void Ease()
+    {
+        from = amount; goal = down ? 1 : hot ? .6f : 0;
+        since = Environment.TickCount64;
+        if (!Frost || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) { amount = goal; motion.Stop(); Invalidate(); return; }
+        motion.Start();
+    }
+    void Tick(object? sender, EventArgs e)
+    {
+        double t = Math.Min(1, (Environment.TickCount64 - since) / (down ? 85d : 195d));
+        amount = goal + (from - goal) * (float)Math.Pow(1 - t, 3);
+        if (t >= 1) motion.Stop();
+        Invalidate();
+    }
+    protected override void Dispose(bool disposing) { if (disposing) motion.Dispose(); base.Dispose(disposing); }
+
+    public ToolKey() { FlatStyle = FlatStyle.Flat; DoubleBuffered = true; UseMnemonic = false; motion.Tick += Tick; }
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hot = true; Ease(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = down = false; Ease(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); down = true; Ease(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); down = false; Ease(); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(BackColor);
         bool dark = BackColor.GetBrightness() < .5;
         var r = Rectangle.Inflate(ClientRectangle, -1, -1);
-        var tone = Glass.Mix(BackColor, ForeColor, down ? .19 : hot ? .12 : .055);
+        var tone = Glass.Mix(BackColor, ForeColor, .055 + .105 * amount);
+        if (Frost)
+        {
+            if (Reflection is Color c) tone = Glass.Mix(tone, c, LocationKey ? .19 : .12);
+            r.Inflate(0, -(int)Math.Round(2 - amount * 2));
+        }
         if (Frost) Glass.Lens(g, r, r.Height / 2, tone, dark);
         else if (hot || LocationKey) Surface.Fill(g, r, r.Height / 2, tone);
+        if (Frost && amount > 0 && r.Width > 4)
+        {
+            using var glow = new LinearGradientBrush(r, Color.FromArgb((int)(amount * 165), Color.White), Color.Transparent, 76f);
+            using var border = new Pen(glow, 1.4f);
+            using var shape = Surface.Round(Rectangle.Inflate(r, -1, -1), r.Height / 2);
+            g.DrawPath(border, shape);
+        }
         if (LocationKey) r.Inflate(-Height / 2, 0);
         TextRenderer.DrawText(g, Text, Font, r, Enabled ? ForeColor : SystemColors.GrayText, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, r);
