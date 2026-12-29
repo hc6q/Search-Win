@@ -13,8 +13,8 @@ jobs:
     permissions:
       contents: write
     env:
-      SOURCE_REV: 522e9d2ac7f51950dcbe5ce2891e450954d13d83
-      RELEASE_TAG: windows-v0.1.0-alpha.11
+      SOURCE_REV: 1ade6dcc3752691be823b0cedfd4a196520545b7
+      RELEASE_TAG: windows-v0.1.0-alpha.12
     steps:
       - uses: actions/checkout@v4
         with:
