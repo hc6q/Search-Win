@@ -1,129 +1,123 @@
-<div align="center">
-
 # Search-Win
 
-**Um navegador minimalista para Windows.**
+A small, quiet web browser for Windows. An independent port of [Search](https://searchbrowser.app), originally built for the Mac by [Office Commun](https://officecommun.com).
 
-Um port experimental do Search, com foco no conteúdo, em uma interface discreta e na organização de abas.
+**[Screenshots of the Windows build](https://github.com/hc6q/Search-Win/actions/runs/52588681231)** · Windows-UI artifact
 
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?logo=windows)](WINDOWS.md)
-[![.NET](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download/dotnet/8.0)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/hc6q/Search-Win?include_prereleases)](https://github.com/hc6q/Search-Win/releases)
+**[Download for Windows →](https://github.com/hc6q/Search-Win/releases)** · Windows 10 or 11, x64 · free · experimental
 
-**[Baixar para Windows](https://github.com/hc6q/Search-Win/releases)** · [Documentação](WINDOWS.md) · [Reportar problema](https://github.com/hc6q/Search-Win/issues)
+Choose the ZIP with .NET included, or the smaller package if you already have the .NET 8 Desktop Runtime. Extract the whole folder and open `Search.exe`.
 
-</div>
+---
 
-## Sobre
+## What it is
 
-Search-Win é uma adaptação independente do navegador [Search](https://searchbrowser.app), originalmente desenvolvido pela Office Commun para macOS.
+Search-Win brings the idea behind Search to Windows: a browser with little between you and the page. Tabs down the left, or across the top if you prefer, and an address field for getting where you want to go. The sidebar can collapse to icons or disappear entirely.
 
-O port preserva a proposta de uma navegação sem distrações, mas utiliza tecnologias próprias do Windows: **C#, Windows Forms, .NET 8 e Microsoft Edge WebView2**. Em vez de distribuir uma cópia própria do Chromium, utiliza o runtime WebView2 Evergreen.
+It uses **Microsoft Edge WebView2**, with a Windows Forms interface written in C# on .NET 8. It relies on the shared WebView2 Evergreen runtime rather than bundling a separate copy of Chromium.
 
-> O projeto está em fase alpha. Alguns recursos do navegador original ainda não estão disponíveis ou funcionam de maneira diferente no Windows.
+This is an experimental Windows port, not an official release from Office Commun. Some features of the original are still missing or behave differently.
 
-## Recursos
+## What it does
 
-- **Interface minimalista:** abas verticais ou horizontais, barra lateral redimensionável, modo somente ícones e barra de ferramentas opcional.
-- **Organização:** abas fixadas, grupos, espaços, perfis e restauração de sessão.
-- **Split View:** até quatro páginas lado a lado, com divisores ajustáveis.
-- **Pesquisa:** campo unificado para endereços, buscas e comandos.
-- **Menos distrações:** bloqueio básico de anúncios e rastreadores, ocultação de elementos e modo de leitura.
-- **Extensões:** instalação de extensões descompactadas ou da Chrome Web Store, sujeita à compatibilidade com WebView2.
-- **Personalização:** temas claro, escuro e do sistema, imagens, cores e efeito Liquid Glass opcional.
-- **Navegação privada:** perfis InPrivate separados por aba.
-- **Ferramentas integradas:** favoritos, histórico, downloads, captura da área visível, impressão e DevTools.
+- **One field.** Type an address, a few words to search, or a browser command. Local suggestions are available, with optional online suggestions for supported search engines.
+- **Tabs that stay out of the way.** Pin pages, group tabs, switch between spaces and profiles, and restore your session. Tabs can be created on demand and suspended when appropriate.
+- **A sidebar that fits.** Resize it, move it to the right, switch to icons only, or hide it. Horizontal tabs and an optional toolbar are available too.
+- **Up to four pages side by side.** Drag a tab onto a page or press `Ctrl+Alt+N` to split it. Drag the dividers to resize the panes.
+- **Reading mode.** `Ctrl+Shift+R` reduces a supported page to its article.
+- **Hide things you don't want to see.** `Ctrl+Shift+H` lets you choose an element to hide on a site.
+- **Built-in blocking.** Basic domain and element rules block unwanted content, with per-site exceptions.
+- **Video that follows you.** `Ctrl+Shift+P` opens picture-in-picture when supported by the page and engine.
+- **Light, dark, or the system's own.** Choose an appearance, custom colors or an image, and optionally enable the Liquid Glass effect.
+- **Bookmarks, history and downloads.** Searchable internal pages, available from the address field and keyboard.
+- **Extensions.** Install unpacked extensions or packages from the Chrome Web Store. Compatibility depends on the APIs supported by WebView2.
+- **Private tabs.** Each uses a separate InPrivate profile and is excluded from session restoration and application history.
 
-## Instalação
+## What it doesn't do
 
-### Requisitos
+The Windows version is still catching up with the original:
 
-- Windows 10 ou 11 (x64).
-- [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
-- [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0), apenas para o pacote leve.
+- No account, cloud sync, iCloud or Handoff integration.
+- No application telemetry or automatic application updater.
+- No dedicated password vault or equivalent integration with Apple's passkeys and verification codes.
+- No guarantee of full Chrome extension compatibility or parity with the original content blocker.
 
-### Download
+See [WINDOWS.md](WINDOWS.md#cobertura-do-port) for the detailed feature comparison. Performance parity with the Mac version has not been established.
 
-1. Acesse a página de [Releases](https://github.com/hc6q/Search-Win/releases).
-2. Baixe o pacote ZIP com .NET incluído ou a versão leve.
-3. Extraia todos os arquivos para uma pasta permanente.
-4. Execute `Search.exe`.
+## Installing it
 
-O executável ainda não possui assinatura de distribuição. O navegador pode ser definido como padrão em **Settings → General → Make default**.
+Windows 10 or 11 x64 and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) are required. The light package also requires the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0).
 
-Para atualizar, feche o navegador e extraia a nova versão em outra pasta. Os dados do perfil ficam separados em `%LOCALAPPDATA%\SearchWin`. Caso utilize o Search-Win como navegador padrão, refaça o registro após mudar o caminho do executável.
+Download a package from [Releases](https://github.com/hc6q/Search-Win/releases), extract it to a permanent folder and launch `Search.exe`. The executable is not yet distribution-signed.
 
-## Atalhos
+To make it your default browser, choose **Settings → General → Make default**, then select it in Windows Settings.
 
-| Atalho | Ação |
+To update, close the browser and extract the new version into another folder. Your profile remains in `%LOCALAPPDATA%\SearchWin`. If you move the executable, repeat the default-browser registration.
+
+## Privacy, concretely
+
+| What | Where it is |
 | --- | --- |
-| Ctrl + L | Editar endereço ou pesquisar |
-| Ctrl + K | Localizar aba |
-| Ctrl + T | Nova aba |
-| Ctrl + Shift + N | Nova aba privada |
-| Ctrl + W | Fechar aba |
-| Ctrl + Shift + T | Reabrir aba |
-| Ctrl + S | Recolher ou expandir a barra lateral |
-| Ctrl + Alt + S | Alternar modo somente ícones |
-| Ctrl + Shift + S | Alternar posição das abas |
-| Ctrl + Alt + N | Dividir ou separar páginas |
-| Ctrl + Shift + R | Modo de leitura |
-| Ctrl + Shift + H | Ocultar elemento |
-| Ctrl + Y | Histórico |
-| Ctrl + Shift + J | Downloads |
-| Ctrl + , | Configurações |
+| History, bookmarks, tabs and preferences | Local session data in `%LOCALAPPDATA%\SearchWin`. The session JSON is plain text. |
+| Cookies and site data | WebView2's profile storage. |
+| Passwords and form data | Managed by WebView2 when enabled. Saving and autofill start off. |
+| Extensions | Extracted locally and managed by profile. Extensions may access pages within their permissions. |
+| Search suggestions | Off by default. When enabled, partial queries may be sent to a supported search provider, except in private tabs. |
 
-A lista completa está na [documentação do Windows](WINDOWS.md).
+Private tabs use separate InPrivate profiles. Downloads and deliberately saved bookmarks can remain after closing them. Private browsing is not network anonymity or a guarantee of forensic deletion.
 
-## Privacidade
+Search-Win has no telemetry of its own. Websites, extensions, search providers and the WebView2 runtime have their own network and privacy behavior.
 
-O Search-Win não possui telemetria própria, conta obrigatória ou serviço próprio de sincronização. Histórico, favoritos e preferências são armazenados localmente. Cookies e dados de sites são gerenciados pelo WebView2.
+## Keyboard
 
-Sugestões online, salvamento de senhas e preenchimento automático começam desativados. O arquivo de sessão contém dados em texto simples e deve ser tratado como privado. Sites, extensões, mecanismos de pesquisa e o runtime possuem seus próprios comportamentos de rede e privacidade.
+These are some of the defaults.
 
-## Estado do port
+| | |
+| --- | --- |
+| `Ctrl+N` new window · `Ctrl+Shift+N` private tab | `Ctrl+L` address · `Ctrl+K` find tab |
+| `Ctrl+T` new tab · `Ctrl+W` close · `Ctrl+Shift+T` reopen | `Ctrl+Tab` next tab · `Ctrl+1–9` jump |
+| `Ctrl+S` hide sidebar · `Ctrl+Alt+S` icons only | `Ctrl+Shift+S` change tab orientation |
+| `Ctrl+Alt+N` split or separate | `Ctrl+Alt+←/→` focus a split pane |
+| `Ctrl+Shift+R` reading mode · `Ctrl+Shift+P` float video | `Ctrl+Shift+H` hide element · `Ctrl+Shift+U` restore |
+| `Ctrl+F` find · `Ctrl+D` duplicate | `Ctrl+Shift+C` copy address · `Ctrl+Shift+V` paste and go |
+| `Ctrl+B` bookmarks · `Ctrl+Y` history | `Ctrl+Shift+J` downloads · `Ctrl+,` settings |
 
-O Search-Win ainda não oferece paridade completa com o original. Entre as limitações atuais estão:
+See [WINDOWS.md](WINDOWS.md#uso) for the complete list and usage notes.
 
-- Ausência de sincronização iCloud, Handoff e atualizador próprio.
-- Compatibilidade parcial com APIs de extensões e filtros avançados de bloqueio.
-- Ausência de cofre próprio de senhas e de integração equivalente com passkeys.
-- Diferenças visuais e funcionais em relação à versão macOS.
+---
 
-Consulte [WINDOWS.md](WINDOWS.md#cobertura-do-port) para a comparação detalhada. A equivalência de desempenho com o original ainda não foi demonstrada.
+## For developers
 
-## Compilação
+### Building it
 
-Com o SDK .NET 8 instalado, abra o PowerShell:
+Windows 10 or 11 x64, the .NET 8 SDK and WebView2 Evergreen are required.
 
 ```powershell
 git clone https://github.com/hc6q/Search-Win.git
 cd Search-Win/Windows
-
-# Executar testes
 dotnet run --project tests -c Release
-
-# Gerar pacote com runtime
 dotnet publish Search.csproj -c Release -o dist
-
-# Gerar pacote leve
 dotnet publish Search.csproj -c Release --no-self-contained -o dist-light
 ```
 
-A implementação Windows está em [Windows/](Windows/). O código Swift original permanece em [Sources/Search/](Sources/Search/) como referência.
+### How it's put together
 
-## Contribuições
+- **C# and Windows Forms** for the desktop interface, **WebView2** for pages.
+- The Windows implementation lives in [Windows/](Windows/). The original Swift implementation remains in [Sources/Search/](Sources/Search/) as a reference.
+- Session restoration, profiles, tab management, browser panels, extension installation and appearance are implemented on the Windows side.
+- The reader and basic filtering rules are derived from the original implementation.
+- The optional Liquid Glass effect uses GDI+ and takes visual inspiration from [Lumen](https://github.com/SlayThat/Lumen_Browser).
 
-Sugestões, correções e melhorias específicas do Windows são bem-vindas. Ao relatar um problema nas [Issues](https://github.com/hc6q/Search-Win/issues), informe a versão do port, a versão do Windows e os passos para reproduzi-lo.
+### Testing it
 
-## Créditos e licença
+Run the .NET tests with the command above. The [Windows workflow](.github/workflows/windows.yml) also builds a smoke-test variant, exercises WebView2 using a temporary profile and local test pages, and publishes Windows-UI screenshots as an artifact.
 
-- **Port para Windows:** [hc6q](https://github.com/hc6q).
-- **Projeto original:** [Search — Office Commun](https://searchbrowser.app).
-- **Motor web:** Microsoft Edge WebView2.
-- **Referência visual do efeito Liquid Glass:** [Lumen](https://github.com/SlayThat/Lumen_Browser).
+### Contributing
 
-Este repositório é um port independente, não uma distribuição oficial da Office Commun. Os créditos e direitos sobre o nome e a identidade visual originais são preservados.
+Windows-specific fixes, suggestions and pull requests are welcome. When reporting an [issue](https://github.com/hc6q/Search-Win/issues), include the port version, Windows version and steps to reproduce it.
 
-O código é disponibilizado sob a licença [MIT](LICENSE). Consulte também os [avisos de terceiros](THIRD_PARTY_NOTICES.md).
+### Credits and license
+
+Search was originally created by [Office Commun](https://officecommun.com). The Windows port is maintained by [hc6q](https://github.com/hc6q). It is an independent project and is not affiliated with Office Commun.
+
+MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The original Search name and app icon belong to Office Commun; the upstream project asks forks to use a different name before distribution.
