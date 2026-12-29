@@ -24,6 +24,7 @@ sealed class AddressSurface : Panel
 
 sealed class FrameBar : Panel
 {
+    public bool Inset;
     public bool Footer;
     public bool CanBack, CanForward, Loading;
     public event Action<int>? Press;
@@ -33,7 +34,9 @@ sealed class FrameBar : Panel
     int At(int x)
     {
         if (Footer) return x < U(34) ? 6 : x >= Width - U(34) ? 7 : -1;
+        if(Inset && Height>U(32))x-=U(10);
         if (x >= U(5) && x < U(74)) return (x - U(5)) / U(23);
+        if(Inset && Height>U(32))return Width>=U(180) && x>=U(78) && x<U(168)?3+(x-U(78))/U(30):-1;
         if (Width>=U(158) && x >= Width - U(86)) return Math.Min(2, (x - Width + U(86)) / U(29)) + 3;
         return -1;
     }
@@ -82,6 +85,8 @@ sealed class FrameBar : Panel
             if (hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
+        bool inset=Inset && Height>U(32);
+        if(inset)g.TranslateTransform(10,10);
         Color[] lights = [Color.FromArgb(236, 103, 101), Color.FromArgb(242, 202, 68), Color.FromArgb(101, 196, 102)];
         for (int i = 0; i < 3; i++)
         {
@@ -97,10 +102,11 @@ sealed class FrameBar : Panel
                 if (i == 2) { g.DrawLine(glyph, x - 3, 16, x + 3, 16); g.DrawLine(glyph, x, 13, x, 19); }
             }
         }
-        if (hover < 3 || w < 158) return;
+        if(inset)g.TranslateTransform(-10,0);
+        if ((!Inset && hover < 3) || w < 158) return;
         for (int i = 0; i < 3; i++)
         {
-            float x = w - 72 + i * 29;
+            float x = inset ? 103+i*30 : w - 72 + i * 29;
             ink.Color = Color.FromArgb(i == 0 && !CanBack || i == 1 && !CanForward ? 85 : 255, gray);
             if (i < 2)
             {
@@ -209,7 +215,7 @@ partial class Browser
         }
         int width = Math.Min(Px(560), Math.Max(Px(180), stage.Width - Px(28)));
         int left = stage.Left + (stage.Width - width) / 2;
-        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(110)) / 2);
+        int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(data.Cards?50:110)) / 2);
         address.SetBounds(left, top, width, Px(50));
         input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
         matches.ItemHeight = Px(34);

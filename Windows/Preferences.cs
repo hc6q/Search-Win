@@ -37,7 +37,7 @@ partial class Browser
     }
     async void Permissions()
     {
-        if (web is not { } c) { MessageBox.Show("Abra uma página neste perfil primeiro."); return; }
+        if (ProfileView is not { } c) { MessageBox.Show("Abra uma página neste perfil primeiro."); return; }
         var profile = c.Profile;
         var entries = await profile.GetNonDefaultPermissionSettingsAsync();
         Pick("Permissões · selecione para voltar a perguntar", entries,

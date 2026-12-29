@@ -27,6 +27,7 @@ sealed class TabStrip : Panel
 {
     List<Page> pages = [];
     Page? selected, hover, pressed;
+    public bool Cards;
     public bool RightColumn;
     bool vertical, plusHover, plusDown, closeDown;
     int pins, columns, rowsTop, extent, offset, maximum;
@@ -172,8 +173,8 @@ sealed class TabStrip : Panel
         if (extent <= 0) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var wash = Surface.Gray(Dark ? 45 : 239);
-        var hoverFill = Surface.Gray(Dark ? 38 : 246);
+        var wash = Surface.Gray(Cards?(Dark?39:229):(Dark?45:239));
+        var hoverFill = Surface.Gray(Cards?(Dark?31:235):(Dark?38:246));
         var muted = Surface.Gray(Dark ? 148 : 140);
         var faint = Surface.Gray(Dark ? 82 : 212);
         using var font = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
@@ -198,7 +199,14 @@ sealed class TabStrip : Panel
                 g.DrawLine(pen, cx - U(4), mid, cx + U(4), mid);
                 g.DrawLine(pen, cx, mid - U(4), cx, mid + U(4));
             }
-            else if (p!.Private)
+            else if (Address.Internal(p!.Url) is string internalTitle)
+            {
+                using var symbol = new Font("Segoe MDL2 Assets", U(12), GraphicsUnit.Pixel);
+                string glyph = internalTitle switch { "Settings"=>"\ue713", "Bookmarks"=>"\ue82d", "History"=>"\ue81c", _=>"\ue896" };
+                TextRenderer.DrawText(g,glyph,symbol,icon,color,flags|TextFormatFlags.HorizontalCenter);
+            }
+            else if (Cards && p.Url=="" && p.Title=="" && !p.Private) { }
+            else if (p.Private)
             {
                 TextRenderer.DrawText(g, "◈", font, icon, color, flags | TextFormatFlags.HorizontalCenter);
             }
@@ -217,7 +225,8 @@ sealed class TabStrip : Panel
                 TextRenderer.DrawText(g, initial, pin ? font : small, pin ? cell : icon, pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (pin || plus && !vertical) return;
-            var label = new Rectangle(cell.X + U(33), cell.Top, cell.Width - U(hot && !plus ? 58 : 43), cell.Height);
+            int indent=Cards && !plus && p!.Url=="" && p.Title=="" && !p.Private?10:33;
+            var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent+(hot && !plus ? 25 :10)), cell.Height);
             string text = plus ? "New tab" : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
             TextRenderer.DrawText(g, text, font, label, color, flags);
             if (hot && !plus)

@@ -23,7 +23,7 @@ public class Page
     public double Zoom { get; set; } = 1;
     public bool Private;
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New tab";
+    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
     public string Host => Address.Host(Url);
     public Page Copy() => (Page)MemberwiseClone();
@@ -111,6 +111,8 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool Cards { get; set; } = true;
+    public bool AskDownload { get; set; }
     public bool BookmarksBar { get; set; }
     public bool GlobalKey { get; set; }
     public bool Suggestions { get; set; }
@@ -139,6 +141,15 @@ public static class Address
         "https://kagi.com/search?q=%s",
         "https://search.brave.com/search?q=%s",
         "https://www.qwant.com/?q=%s"];
+    public static string? Internal(string url)
+    {
+        if (!url.StartsWith("search://", StringComparison.OrdinalIgnoreCase) ||
+            !Uri.TryCreate(url,UriKind.Absolute,out var parsed) || parsed.UserInfo!="" || !parsed.IsDefaultPort) return null;
+        return parsed.Host switch
+        {
+            "settings" => "Settings", "bookmarks" => "Bookmarks", "history" => "History", "downloads" => "Downloads", _ => null
+        };
+    }
     public static bool Web(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u)
         && u.Scheme is "https" or "http" && u.UserInfo.Length == 0 && !s.Contains('\\');
     public static string Host(string s) => Web(s) ? new Uri(s).IdnHost : "";

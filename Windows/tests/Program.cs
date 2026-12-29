@@ -8,6 +8,8 @@ void Check(bool ok, string name)
     count++;
 }
 string Resolve(string s) => Address.Resolve(s, Address.Engines[0]);
+foreach(var routePath in new[]{"settings/privacy","bookmarks","history","downloads"}) Check(Address.Internal("search://"+routePath)!=null,"Internal page "+routePath);
+foreach(var routePath in new[]{"https://history","search://external","search://other@settings","search://settings:80/"}) Check(Address.Internal(routePath)==null,"Unrecognized page "+routePath);
 Check(Resolve("example.org") == "https://example.org/", "domain");
 Check(Resolve("localhost:4321/a") == "http://localhost:4321/a", "localhost");
 Check(Resolve("127.0.0.1:8000") == "http://127.0.0.1:8000/", "loopback");

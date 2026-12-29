@@ -184,6 +184,12 @@ partial class Browser
             };
             c.DownloadStarting += (_, e) =>
             {
+                if(data.AskDownload)
+                {
+                    using var pick = new SaveFileDialog { FileName=Path.GetFileName(e.ResultFilePath), InitialDirectory=Path.GetDirectoryName(e.ResultFilePath) };
+                    if(pick.ShowDialog(this)!=DialogResult.OK){e.Cancel=true;return;}
+                    e.ResultFilePath=pick.FileName;
+                }
                 l.Downloads++;
                 bool running = true;
                 var op = e.DownloadOperation;
@@ -251,12 +257,14 @@ partial class Browser
         Uri.TryCreate(s, UriKind.Absolute, out var url) && url.IsFile && !url.IsUnc;
     void Go(string raw)
     {
+        if(Address.Internal(raw.Trim())!=null){OpenOwn(raw.Trim());return;}
         var url = Address.Resolve(raw, data.Engine);
         if (url == "" || !Address.Web(url)) { System.Media.SystemSounds.Beep.Play(); return; }
         Navigate(url);
     }
     void Navigate(string url)
     {
+        if(Address.Internal(current.Url)!=null) { ClearOwn(); current.Title=""; }
         matches.Hide(); input.Text = url;
         if (current.Url != url) current.ScrollY = 0;
         current.Url = url; DismissAddress();

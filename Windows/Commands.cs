@@ -165,6 +165,7 @@ partial class Browser
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData== (Keys.Control|Keys.F) && own!=null) { own.SelectNextControl(null,true,true,true,true);return true; }
         if (!Command(keyData, out var action)) return base.ProcessCmdKey(ref msg, keyData);
         action(); return true;
     }

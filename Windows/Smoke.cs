@@ -23,9 +23,20 @@ partial class Browser
             if(address.Visible)address.DrawToBitmap(bitmap,address.Bounds);
             bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
         }
+        ClientSize=new Size(Px(1180),Px(780));
+        var originalTheme=data.Theme;
+        data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;
         CaptureFrame("blank");
+        Settings(); CaptureFrame("settings");
+        History(); CaptureFrame("panel-History");
+        Bookmarks();CaptureFrame("panel-Bookmarks");
+        Downloads();CaptureFrame("panel-Downloads");
         Settings();
+        if(live.Count!=0 || session.Tabs.Count!=4 || own==null)throw new Exception("Internal tabs");
+        data.Theme="Escuro";Theme();CaptureFrame("panel-settings-dark");
+        data.Theme="Claro";data.Cards=false;
+        session.Tabs.Clear();empty=new Page();session.Tabs.Add(empty);SelectPage(empty);Theme();LayoutFrame();
         session.Tabs.Clear();
         foreach(string letter in new[]{"X","N","F","S"})session.Tabs.Add(new Page{Title=letter,Pinned=true});
         foreach(string title in new[]{"Office Commun","Mac Studio — Apple","driceroland · GitHub","Are.na"})session.Tabs.Add(new Page{Title=title});
@@ -61,6 +72,11 @@ partial class Browser
         shownFraction=1;PositionFold();
         if(!chrome.Visible || chrome.Left!=0 || stage.Left!=0)throw new Exception("Floating column");
         session.Folded=false;LayoutFrame();
+        session.RightSide=true;session.SideWidth=288;LayoutFrame();
+        if(stage.Left!=0 || stage.Right!=chrome.Left || chrome.Width!=Px(288))throw new Exception("Right column layout");
+        CaptureFrame("sidebar-right");
+        session.RightSide=false;session.SideWidth=232;LayoutFrame();
+        data.Theme=originalTheme;data.Cards=true;Theme();
         session.Tabs.Clear();session.Tabs.Add(empty);
         SelectPage(empty);LayoutFrame();
         if(!address.Visible || address.Width!=Px(560))throw new Exception("Address metrics");
@@ -108,8 +124,11 @@ partial class Browser
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
         LayoutFrame();
         if(favorites.Items.Count!=2)throw new Exception("Bookmarks");
-        History(); Bookmarks(); Downloads();
         var first=current;
+        History();CaptureFrame("panel-populated");
+        if(own==null || live.Count!=1)throw new Exception("History renderer");
+        ClosePage(current);
+        if(current!=first || own!=null)throw new Exception("Restore site after history");
         string md=Path.Combine(Program.Root,"test.md");
         File.WriteAllText(md,"# Markdown test\n\n<script>document.title='fail'</script>");
         Navigate(new Uri(md).AbsoluteUri);

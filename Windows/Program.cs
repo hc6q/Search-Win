@@ -134,7 +134,7 @@ partial class Browser : Form
         session = s;
         Font = new Font("Segoe UI", 10);
         MinimumSize = new Size(660, 420);
-        Size = new Size(1220, 820);
+        ClientSize = new Size(1180, 780);
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
@@ -179,7 +179,7 @@ partial class Browser : Form
                 {
                     cuts.Clear(); cuts.AddRange(session.Dividers); Arrange();
                 }
-                foreach (var t in panes.Where(t => t != page && t.Url != "").ToArray()) _ = ShowPage(t);
+                foreach (var t in panes.Where(t => t != page && t.Url != "" && Address.Internal(t.Url)==null).ToArray()) _ = ShowPage(t);
             }
             else Switch(session.Space, session.Profile);
         };
@@ -209,7 +209,11 @@ partial class Browser : Form
         if (favorites.Visible) BuildFavorites();
         railLine.BackColor = Surface.Gray(dark ? 51 : 232);
         input.BackColor = paper; input.ForeColor = ink;
-        BackColor = paper;
+        BackColor = data.Cards ? Surface.Gray(dark?19:244) : paper;
+        foreach(Control bar in new Control[]{chrome,grip,head,foot,tabs}) bar.BackColor=BackColor;
+        railLine.BackColor=data.Cards?BackColor:railLine.BackColor;
+        head.Inset=data.Cards;
+        tabs.Cards=data.Cards;
         stage.BackgroundImage?.Dispose();
         stage.BackgroundImage = null;
         stage.BackgroundImageLayout = ImageLayout.Zoom;
@@ -220,7 +224,7 @@ partial class Browser : Form
         }
         else if (data.Wallpaper.StartsWith('#')) stage.BackColor = ColorTranslator.FromHtml(data.Wallpaper);
         foreach (var (p, l) in live) if (l.Core is { } c) Configure(p, c);
-        if (current != null) RefreshTabs();
+        if (current != null) { RefreshTabs(); if(own!=null)RenderOwn(); }
     }
 
     void LayoutFrame()
@@ -233,17 +237,19 @@ partial class Browser : Form
         chrome.Size = side ? new Size(column,h) : new Size(w,Px(40));
         SetFold(session.Folded && !full);
         favorites.Visible = data.BookmarksBar && !full;
-        if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; return; }
+        if (full) { matches.Hide(); address.Hide(); stage.Region=null; stage.Bounds = ClientRectangle; return; }
+        int pad=data.Cards?Px(8):0;
         int rail = side ? column : 0;
         int inset = side && session.RightSide ? 1 : 0;
         grip.Visible=side;
         if(side) grip.SetBounds(session.RightSide?0:rail-Px(5),0,Px(5),h);
         int top = side ? 0 : Px(40);
-        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32));
+        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32)+(side && data.Cards?Px(10):0));
         foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            tabs.SetBounds(inset, Px(42), rail - 1, Math.Max(1, h - Px(74)));
+            int start=Px(data.Cards?52:42);
+            tabs.SetBounds(inset, start, rail - (data.Cards?0:1), Math.Max(1, h-start-Px(32)));
             railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
         else
@@ -258,7 +264,18 @@ partial class Browser : Form
             top += Px(29);
             BuildFavorites();
         }
-        stage.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), h - top);
+        int left=rail>0 && !session.RightSide ? rail : pad;
+        int right=rail>0 && session.RightSide ? rail : pad;
+        if(top==0) top=pad;
+        stage.SetBounds(left,top,Math.Max(1,w-left-right),Math.Max(1,h-top-pad));
+        var oldRegion=stage.Region;
+        if(data.Cards)
+        {
+            using var path=Surface.Round(stage.ClientRectangle,Px(8));
+            stage.Region=new Region(path);
+        }
+        else stage.Region=null;
+        oldRegion?.Dispose();
         PositionAddress();
         if (current != null) RefreshTabs();
     }
@@ -273,7 +290,7 @@ partial class Browser : Form
         head.CanBack = active?.CanBack == true; head.CanForward = active?.CanForward == true;
         head.Loading = active?.Loading == true; head.Invalidate();
         var visible=session.Visible;
-        if(visible.Count==1 && IsEmpty(current))visible.Clear();
+        if(!data.Cards && visible.Count==1 && IsEmpty(current))visible.Clear();
         tabs.Display(visible, current, session.Side);
     }
 
@@ -296,11 +313,14 @@ partial class Browser : Form
         session.Profile = p.Profile; session.Space = p.Space;
         if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;
+        if(Address.Internal(p.Url)!=null || panes.Any(t=>Address.Internal(t.Url)!=null)) { panes.Clear(); panes.Add(p); }
+        ClearOwn();
         if (p.Url == "") { input.Clear(); FocusAddress(); }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");
         Changed();
-        if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
+        if(Address.Internal(p.Url)!=null)RenderOwn();
+        else if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
     void ClosePage(Page p,bool remember=true)
@@ -324,8 +344,8 @@ partial class Browser : Form
     }
     void Split(Page? other = null)
     {
-        if (panes.Count >= 4) return;
-        other ??= session.Visible.FirstOrDefault(t => !panes.Contains(t));
+        if (panes.Count >= 4 || Address.Internal(current.Url)!=null || other!=null && Address.Internal(other.Url)!=null) return;
+        other ??= session.Visible.FirstOrDefault(t => !panes.Contains(t) && Address.Internal(t.Url)==null);
         if (other == null)
         {
             other = new Page { Space = session.Space, Profile = session.Profile, Private = current.Private };

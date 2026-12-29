@@ -164,16 +164,9 @@ partial class Browser
         library.Bookmarks.RemoveAll(x => x.Url == current.Url);
         library.Bookmarks.Insert(0, new(name, current.Url, folder)); RefreshFavorites(); Program.Dirty = true;
     }
-    void Bookmarks() => Pick("Bookmarks", library.Bookmarks, x => x.ToString(), x => Go(x.Url), x => { library.Bookmarks.Remove(x); RefreshFavorites(); },
-        ("Add", Bookmark), ("Import", ImportLinks), ("Export", () => ExportLinks(library.Bookmarks)));
-    void History() => Pick("History", library.History, x => x.ToString(), x => Go(x.Url), x => library.History.Remove(x),
-        ("Clear", () => { if (Confirm("Limpar histórico deste perfil?")) { library.History.Clear(); Program.Dirty = true; } }
-    ),
-        ("Export", () => ExportLinks(library.History)));
-    void Downloads() => Pick("Downloads", library.Downloads, x => x.ToString(), x =>
-    {
-        if (File.Exists(x.Url)) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", x.Url } });
-    }, x => library.Downloads.Remove(x), ("In progress", () => web?.OpenDefaultDownloadDialog()), ("Clear list", () => { library.Downloads.Clear(); Program.Dirty=true; }));
+    void Bookmarks() => OpenOwn("search://bookmarks");
+    void History() => OpenOwn("search://history");
+    void Downloads() => OpenOwn("search://downloads");
     void ImportLinks()
     {
         using var d = new OpenFileDialog { Filter = "Favoritos HTML|*.html;*.htm" };
@@ -238,7 +231,7 @@ partial class Browser
     }
     async void Extensions()
     {
-        if (web is not { } c || current.Private) { MessageBox.Show("Abra uma página em uma aba normal."); return; }
+        if (ProfileView is not { } c || current.Private) { MessageBox.Show("Abra uma página em uma aba normal."); return; }
         var profile = c.Profile;
         var all = await profile.GetBrowserExtensionsAsync();
         Pick("Extensões · selecione para ativar/desativar", all, x => (x.IsEnabled ? "✓  " : "    ") + x.Name, async x => await x.EnableAsync(!x.IsEnabled),
@@ -275,6 +268,7 @@ partial class Browser
             if (Ask("Um domínio por linha · reabra o navegador para aplicar", string.Join(Environment.NewLine, data.Blocked), true) is string s)
                 data.Blocked = s.ToLowerInvariant().Split('\n').Select(x => x.Trim()).Where(x => Uri.CheckHostName(x) == UriHostNameType.Dns && x.Contains('.')).Distinct().ToList();
         });
+        Toggle(2,"Show pages as cards",data.Cards,()=>data.Cards=!data.Cards);
         Toggle(2, "Bookmarks bar", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
         Item(2, "Appearance · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));
         Item(3, "Choose a background image", () =>
@@ -292,7 +286,7 @@ partial class Browser
         Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
         Item(8, "Clear browsing data", async () =>
         {
-            if (web is { } c && !current.Private && Confirm("Excluir cookies, cache, senhas e histórico do perfil atual?"))
+            if (ProfileView is { } c && !current.Private && Confirm("Excluir cookies, cache, senhas e histórico do perfil atual?"))
             {
                 library.History.Clear(); library.Downloads.Clear(); await c.Profile.ClearBrowsingDataAsync();
             }
@@ -314,7 +308,9 @@ partial class Browser
         {
             if (Confirm("Registrar o Search para HTTP e HTTPS neste usuário e abrir os aplicativos padrão?")) Desktop.Register();
         });
-        Item(1, "Downloads folder", Folder);
+        Item(1, "Bring things over", () => Pick("Import", new[]{"Bookmarks from HTML","Search settings","Spaces"}, x=>x,x=>{if(x.StartsWith("Bookmarks"))ImportLinks();else TransferFile(x=="Spaces",false);}));
+        Item(1, "Save to", Folder);
+        Toggle(1,"Ask where to save each file",data.AskDownload,()=>data.AskDownload=!data.AskDownload);
         Item(8, "Site permissions", Permissions);
         Toggle(10, "New tab from any app · Ctrl+Alt+Space", data.GlobalKey, () => { data.GlobalKey = !data.GlobalKey; Program.Open[0].ActivateHotKey(); });
         Item(6, "Import and export Search data", () => Pick("JSON · Mac e Windows", new[] { "Importar espaços", "Exportar espaços", "Importar configurações", "Exportar configurações" }, x => x, x => TransferFile(x.EndsWith("espaços"), x.StartsWith("Exportar"))));

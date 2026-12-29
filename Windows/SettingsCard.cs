@@ -38,110 +38,146 @@ partial class Browser
         return f;
     }
 
-    void Settings()
+    static readonly string[] SectionIds=["whatsNew","general","appearance","themes","tabs","browsing","spaces","passwords","privacy","extensions","keyboard","about"];
+    void SettingsPage(Panel dialog)
     {
-        using var dialog = Card("Settings", 720, 540);
-        bool dark = paper.GetBrightness() < .5;
-        var rail = Surface.Gray(dark ? 34 : 247);
-        var muted = Surface.Gray(dark ? 148 : 140);
-        var line = Surface.Gray(dark ? 51 : 232);
-        var side = new Panel { BackColor = rail };
-        side.SetBounds(1, 1, Px(196) - 1, Px(540) - 2);
-        var divider = new Panel { BackColor = line };
-        divider.SetBounds(Px(196), 1, 1, Px(540) - 2);
-        var body = new Panel { AutoScroll = true };
-        body.SetBounds(Px(220), Px(60), Px(476), Px(456));
-        using var heading = new Font("Segoe UI", 12.75f, FontStyle.Bold);
-        using var bold = new Font("Segoe UI", 9.75f, FontStyle.Bold);
-        using var icons = new Font("Segoe MDL2 Assets", 9f);
-        var title = new Label { AutoSize = true, Font = heading, Location = new(Px(220), Px(18)), UseMnemonic = false };
-        var caption = new Label { Text = "Settings", Font = bold, AutoSize = true, Location = new(Px(18), Px(19)) };
-        var filter = new PromptBox { Prompt = "Find a setting", BorderStyle = BorderStyle.None, ForeColor = ink, BackColor = paper };
+        bool dark=paper.GetBrightness()<.5;
+        var rail=Surface.Gray(dark?34:248);
+        var muted=Surface.Gray(dark?148:140);
+        var line=Surface.Gray(dark?51:232);
+        var side=new Panel{BackColor=rail,AutoScroll=true};
+        var divider=new Panel{BackColor=line};
+        var body=new Panel{AutoScroll=true,BackColor=paper};
+        var heading=PageFont(dialog,17,true);
+        var bold=PageFont(dialog,13,true);
+        var detail=PageFont(dialog,11.5f);
+        var captionFont=PageFont(dialog,10.5f,true);
+        var icons=PageFont(dialog,12,false,"Segoe MDL2 Assets");
+        var bigIcon=PageFont(dialog,16,false,"Segoe MDL2 Assets");
+        var title=new Label{AutoSize=true,Font=heading,UseMnemonic=false};
+        var mark=new Label{AutoSize=true,Font=bigIcon};
+        var caption=new Label{Text="Settings",Font=bold,AutoSize=true,Location=new(Px(15),Px(20))};
+        var filter=new PromptBox{Prompt="Find a setting",BorderStyle=BorderStyle.None,ForeColor=ink,BackColor=paper};
         EditMenu(filter);
-        var field = new AddressSurface { BackColor = paper };
-        field.SetBounds(Px(8), Px(48), Px(180), Px(28)); filter.SetBounds(Px(10), Px(5), Px(160), filter.PreferredHeight);
-        field.Controls.Add(filter); side.Controls.AddRange([caption, field]);
-        dialog.Controls.AddRange([side, divider, body, title]);
-        Action? after = null;
+        var field=new AddressSurface{BackColor=paper};
+        field.SetBounds(Px(8),Px(50),Px(180),Px(28));filter.SetBounds(Px(29),Px(5),Px(118),filter.PreferredHeight);
+        field.Paint+=(_,e)=>{
+            TextRenderer.DrawText(e.Graphics,"\ue721",icons,new Point(Px(7),Px(7)),muted);
+            TextRenderer.DrawText(e.Graphics,"Ctrl F",captionFont,new Point(Px(142),Px(7)),muted);
+        };
+        field.Controls.Add(filter);side.Controls.AddRange([caption,field]);dialog.Controls.AddRange([side,divider,body,title,mark]);
+        var rows=new List<Button>();
+        void Fit()
+        {
+            if(dialog.IsDisposed)return;
+            int fullWidth=Math.Max(Px(570),dialog.ClientSize.Width);
+            int width=Math.Min(Px(632),fullWidth-Px(252));
+            int left=Px(196)+(fullWidth-Px(196)-width)/2;
+            int h=dialog.ClientSize.Height;
+            side.SetBounds(0,0,Px(196),h);
+            divider.SetBounds(Px(196),0,1,h);
+            mark.Location=new Point(left-Px(2),Px(45));
+            title.Location=new Point(left+Px(24),Px(40));
+            body.SetBounds(left,Px(80),width,Math.Max(Px(180),h-Px(98)));
+            foreach(var row in rows)row.Width=Math.Max(1,body.ClientSize.Width);
+        }
         void Build()
         {
-            body.SuspendLayout();
-            while (body.Controls.Count > 0) body.Controls[0].Dispose();
-            string term = filter.Text.Trim();
-            title.Text = term == "" ? Sections[settingsSection] : "Search results";
-            int y = 0, last = -1;
-            foreach (var item in Choices().Where(x => term == "" ? x.Section == settingsSection : (Sections[x.Section] + " " + x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase)))
+            body.SuspendLayout();rows.Clear();
+            while(body.Controls.Count>0)body.Controls[0].Dispose();
+            body.AutoScrollPosition=Point.Empty;
+            string term=filter.Text.Trim();
+            mark.Text=term==""?SectionIcons[settingsSection]:"\ue721";
+            title.Text=term==""?Sections[settingsSection]:"Search results";
+            int y=0;
+            var choices=Choices().Where(x=>term==""?x.Section==settingsSection:(Sections[x.Section]+" "+x.Title).Contains(term,StringComparison.CurrentCultureIgnoreCase));
+            string Group(Choice x)=>x.Section!=1?Sections[x.Section]:x.Title switch{"Save to" or "Ask where to save each file"=>"Downloads","Always on top"=>"Advanced",_=>"Your browser"};
+            foreach(var group in choices.GroupBy(Group))
             {
-                if (term != "" && last != item.Section)
+                var label=new Label{Text=group.Key.ToUpperInvariant(),Font=captionFont,AutoSize=true,ForeColor=muted,UseMnemonic=false,Location=new(Px(18),y)};
+                var symbol=new Label{Text=group.Key=="Downloads"?"\ue896":group.Key=="Advanced"?"\ue76c":"\ue774",Font=icons,AutoSize=true,ForeColor=muted,Location=new(0,y+Px(1))};
+                body.Controls.AddRange([symbol,label]);y+=Px(24);
+                var items=group.ToArray();
+                foreach(var item in items)
                 {
-                    var group = new Label { Text = Sections[item.Section], AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(4), y) };
-                    body.Controls.Add(group); y += Px(26); last = item.Section;
-                }
-                var row = Btn(item.Title, () =>
-                {
-                    if (item.On == null) { after = item.Run; dialog.Close(); return; }
-                    item.Run(); Program.Dirty = true;
-                    foreach (var b in Program.Open) b.Theme();
-                    Build();
-                });
-                row.TextAlign = ContentAlignment.MiddleLeft;
-                row.Padding = new Padding(Px(14), 0, Px(58), 0);
-                row.SetBounds(0, y, Px(454), Px(48));
-                row.Paint += (_, e) =>
-                {
-                    var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-                    using var outline = Surface.Round(new RectangleF(.5f, .5f, row.Width - 1, row.Height - 1), Px(11));
-                    using var pen = new Pen(line); g.DrawPath(pen, outline);
-                    if (item.On is bool on)
+                    var (captionText,description,actionText,glyph)=item.Title switch
                     {
-                        var r = new Rectangle(row.Width - Px(47), Px(15), Px(32), Px(18));
-                        Surface.Fill(g, r, Px(9), on ? ink : Surface.Gray(dark ? 76 : 215));
-                        using var dot = new SolidBrush(on ? paper : Color.White);
-                        g.FillEllipse(dot, r.Left + Px(on ? 16 : 2), r.Top + Px(2), Px(14), Px(14));
-                    }
-                    else TextRenderer.DrawText(g, "›", heading, new Point(row.Width - Px(26), Px(11)), muted);
-                };
-                body.Controls.Add(row); y += Px(54);
+                        "Set Search as default browser"=>("Open links from other apps","Make Search the browser Mail, Slack and the rest send links to","Make default","\ue71b"),
+                        "Bring things over"=>("Bring things over","Bookmarks, settings and spaces from another browser or a file","Bring Things Over…","\ue8b5"),
+                        "Save to"=>("Save to",library.DownloadFolder.Length>0?library.DownloadFolder:"Downloads","Change…","\ue8b7"),
+                        _=>(item.Title,"","",SectionIcons[item.Section])
+                    };
+                    var row=Btn("",()=>{
+                        item.Run(); Program.Dirty=true;
+                        foreach(var b in Program.Open.ToArray()) { b.Theme();b.LayoutFrame(); }
+                    });
+                    row.AccessibleName=captionText;
+                    row.TabStop=true;
+                    row.SetBounds(0,y,body.ClientSize.Width,Px(description==""?40:52));
+                    row.Paint+=(_,e)=>{
+                        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+                        using var pen=new Pen(line);
+                        bool first=item==items[0],last=item==items[^1];
+                        using var path=Surface.Round(new RectangleF(.5f,first?.5f:-Px(12),row.Width-1,row.Height-1+(first?0:Px(12))+(last?0:Px(12))),Px(11));
+                        g.DrawPath(pen,path);
+                        if(!last)g.DrawLine(pen,1,row.Height-1,row.Width-1,row.Height-1);
+                        int mid=row.Height/2;
+                        Surface.Fill(g,new Rectangle(Px(14),mid-Px(13),Px(26),Px(26)),Px(6),selected);
+                        var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
+                        TextRenderer.DrawText(g,glyph,icons,new Rectangle(Px(14),0,Px(26),row.Height),ink,flags|TextFormatFlags.HorizontalCenter);
+                        int width=actionText==""?Px(42):TextRenderer.MeasureText(actionText,detail).Width+Px(14);
+                        int remaining=Math.Max(Px(20),row.Width-width-Px(78));
+                        TextRenderer.DrawText(g,captionText,Font,new Rectangle(Px(52),description==""?0:-Px(8),remaining,row.Height),ink,flags);
+                        if(description!="")TextRenderer.DrawText(g,description,detail,new Rectangle(Px(52),Px(9),remaining,row.Height),muted,flags);
+                        if(item.On is bool on)
+                        {
+                            var r=new Rectangle(row.Width-Px(44),mid-Px(9),Px(30),Px(18));
+                            Surface.Fill(g,r,Px(9),on?ink:Surface.Gray(dark?76:215));
+                            using var dot=new SolidBrush(on?paper:Color.White);
+                            g.FillEllipse(dot,r.Left+Px(on?14:2),r.Top+Px(2),Px(14),Px(14));
+                        }
+                        else if(actionText!="")
+                        {
+                            var r=new Rectangle(row.Width-width-Px(14),mid-Px(12),width,Px(24));
+                            bool primary=actionText=="Make default";
+                            using var pill=Surface.Round(r,Px(12));
+                            if(primary)Surface.Fill(g,r,Px(12),ink);else g.DrawPath(pen,pill);
+                            TextRenderer.DrawText(g,actionText,detail,r,primary?paper:ink,flags|TextFormatFlags.HorizontalCenter);
+                        }
+                        else TextRenderer.DrawText(g,"›",heading,new Point(row.Width-Px(26),mid-Px(12)),muted);
+                    };
+                    body.Controls.Add(row);rows.Add(row);y+=row.Height;
+                }
+                y+=Px(20);
             }
-            if (y == 0) body.Controls.Add(new Label { Text = "No results", AutoSize = true, ForeColor = muted });
-            body.ResumeLayout(true); side.Invalidate(true);
+            if(y==0)body.Controls.Add(new Label{Text="No results",AutoSize=true,ForeColor=muted});
+            body.ResumeLayout(true);side.Invalidate(true);Fit();
         }
-        int top = 86;
-        for (int index = 0; index < Sections.Length; index++)
+        int top=90;
+        for(int index=0;index<Sections.Length;index++)
         {
-            int section = index;
-            if (index is 7 or 11)
+            int section=index;
+            if(index is 7 or 11)
             {
-                var rule = new Panel { BackColor = line }; rule.SetBounds(Px(18), Px(top + 6), Px(160), 1); side.Controls.Add(rule); top += 14;
+                var rule=new Panel{BackColor=line};rule.SetBounds(Px(18),Px(top+7),Px(160),1);side.Controls.Add(rule);top+=17;
             }
-            var b = Btn("", () => { settingsSection = section; filter.Clear(); Build(); });
-            b.AccessibleName = Sections[section]; b.BackColor = rail;
-            b.SetBounds(Px(8), Px(top), Px(180), Px(30));
-            b.Paint += (_, e) =>
-            {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                bool active = section == settingsSection && filter.Text.Length == 0;
-                if (active) Surface.Fill(e.Graphics, b.ClientRectangle, Px(8), paper);
-                var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
-                TextRenderer.DrawText(e.Graphics, SectionIcons[section], icons, new Rectangle(Px(10), 0, Px(18), b.Height), active ? ink : muted, flags);
-                TextRenderer.DrawText(e.Graphics, Sections[section], Font, new Rectangle(Px(34), 0, Px(145), b.Height), ink, flags);
+            var b=Btn("",()=>{
+                settingsSection=section;current.Url="search://settings/"+SectionIds[section];Program.Dirty=true;
+                if(filter.TextLength==0)Build();else filter.Clear();
+            });
+            b.AccessibleName=Sections[section];b.BackColor=rail;
+            b.SetBounds(Px(8),Px(top),Px(180),Px(30));
+            b.Paint+=(_,e)=>{
+                e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+                bool active=section==settingsSection && filter.Text.Length==0;
+                if(active)Surface.Fill(e.Graphics,b.ClientRectangle,Px(8),paper);
+                var flags=TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(e.Graphics,SectionIcons[section],icons,new Rectangle(Px(11),0,Px(18),b.Height),active?ink:muted,flags);
+                TextRenderer.DrawText(e.Graphics,Sections[section],active?bold:Font,new Rectangle(Px(35),0,Px(145),b.Height),active?ink:muted,flags);
             };
-            side.Controls.Add(b); top += 32;
+            side.Controls.Add(b);top+=32;
         }
-        filter.TextChanged += (_, _) => Build(); Build(); dialog.ActiveControl = filter;
-#if SMOKE
-        dialog.Shown+=(_,_)=>dialog.BeginInvoke(()=>{
-            using var picture=new Bitmap(dialog.Width,dialog.Height);
-            dialog.DrawToBitmap(picture,dialog.ClientRectangle);
-            picture.Save("settings.png",System.Drawing.Imaging.ImageFormat.Png);
-            dialog.Close();
-        });
-#endif
-        dialog.ShowDialog(this);
-        if (after != null)
-        {
-            after(); Program.Dirty = true;
-            foreach (var b in Program.Open) { b.Theme(); b.LayoutFrame(); }
-        }
+        dialog.Resize+=(_,_)=>Fit();
+        filter.TextChanged+=(_,_)=>Build();Fit();Build();filter.Focus();
     }
 }
