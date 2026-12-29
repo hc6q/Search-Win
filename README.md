@@ -2,7 +2,7 @@
 
 A small, quiet web browser for Windows. An independent port of [Search](https://searchbrowser.app), originally built for the Mac by [Office Commun](https://officecommun.com).
 
-**[Screenshots of the Windows build](https://github.com/hc6q/Search-Win/actions/runs/52588681231)** · Windows-UI artifact
+![Search-Win, with its tabs down the left and a page taking the rest of the window](.github/sidebar-page.png)
 
 **[Download for Windows →](https://github.com/hc6q/Search-Win/releases)** · Windows 10 or 11, x64 · free · experimental
 
@@ -32,6 +32,31 @@ This is an experimental Windows port, not an official release from Office Commun
 - **Bookmarks, history and downloads.** Searchable internal pages, available from the address field and keyboard.
 - **Extensions.** Install unpacked extensions or packages from the Chrome Web Store. Compatibility depends on the APIs supported by WebView2.
 - **Private tabs.** Each uses a separate InPrivate profile and is excluded from session restoration and application history.
+
+<details>
+<summary>More screenshots</summary>
+
+**Vertical tabs**
+
+![Search-Win with vertical tabs](.github/sidebar.png)
+
+**Compact sidebar**
+
+![Search-Win in icons-only mode](.github/sidebar-icons.png)
+
+**Dark appearance**
+
+![Search-Win in dark mode](.github/sidebar-dark.png)
+
+**Horizontal tabs**
+
+![Search-Win with horizontal tabs](.github/horizontal.png)
+
+**Settings**
+
+![Search-Win settings](.github/settings.png)
+
+</details>
 
 ## What it doesn't do
 
