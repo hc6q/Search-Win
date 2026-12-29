@@ -12,6 +12,40 @@ partial class Browser
     static extern bool IsChild(IntPtr parent,IntPtr child);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool PostMessage(IntPtr handle,uint message,IntPtr w,IntPtr l);
+    static void CheckTypography()
+    {
+        foreach (int dpi in new[] { 96, 120, 144, 192 })
+        {
+            int U(int n) => (int)Math.Round(n * dpi / 96d);
+            using var bitmap = new Bitmap(U(230), U(116));
+            bitmap.SetResolution(dpi,dpi);
+            using var g = Graphics.FromImage(bitmap);
+            g.Clear(Color.White);
+            using var text = Typography.Medium(9.75f);
+            using var title = Typography.Heading(12.75f);
+            using var tab = Typography.Medium(13f*dpi/96f,GraphicsUnit.Pixel);
+            if(!text.Name.StartsWith("Inter"))throw new Exception("Missing Inter Medium");
+            var labels = new[] { "Geral", "Privacidade e segurança", "Configurações", "Histórico de uma página com um título muito longo" };
+            for(int i=0;i<labels.Length;i++)
+            {
+                var box = new Rectangle(U(32),U(i*29),U(187),U(28));
+                Symbols.Draw(g, Symbols.Sections[i],new Rectangle(U(8),box.Top+U(6),U(16),U(16)),Color.Black);
+                InterfaceText.Draw(g,labels[i],i==0?title:i==2?tab:text,box,Color.Black,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding);
+                int soft=0,solid=0;
+                for(int y=box.Top;y<box.Bottom;y++)
+                for(int x=box.Left;x<bitmap.Width;x++)
+                {
+                    Color c=bitmap.GetPixel(x,y);
+                    if(x>=box.Right && c.R<255)throw new Exception("Overflow at "+dpi);
+                    if(!SystemInformation.HighContrast && (c.R!=c.G||c.G!=c.B))throw new Exception("Colored fringe at "+dpi);
+                    if(c.R<100)solid++;
+                    if(c.R>25 && c.R<230)soft++;
+                }
+                if(soft<10||solid<10)throw new Exception("Missing text coverage at "+dpi+" "+labels[i]);
+            }
+            bitmap.Save("panel-dpi-"+dpi+".png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
     public async Task Smoke()
     {
         async Task WaitFor(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
@@ -43,6 +77,7 @@ partial class Browser
             if(alpha[0]!=255||alpha[^1]>=10||!alpha.Any(a=>a>10&&a<245)||!alpha.SequenceEqual(alpha.OrderDescending()))throw new Exception("Corner coverage "+radius);
         }
         if(!Font.Name.StartsWith("Inter") || !input.Font.Name.StartsWith("Inter"))throw new Exception("Bundled Inter not active: "+Font.Name);
+        CheckTypography();
         var originalTheme=data.Theme;
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;

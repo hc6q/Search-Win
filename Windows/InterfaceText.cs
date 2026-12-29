@@ -5,6 +5,20 @@ namespace Search;
 // Leave edit controls, font linking, bidirectional runs and high contrast to GDI.
 static class InterfaceText
 {
+    // Use the same face, advances and layout mode for sizing and drawing.
+    public static int Width(Graphics g, string text, Font font)
+    {
+        if (NeedsFallback(text) || SystemInformation.HighContrast)
+            return TextRenderer.MeasureText(g, text, font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
+        var old = g.TextRenderingHint;
+        using var format = StringFormat.GenericTypographic;
+        try
+        {
+            g.TextRenderingHint = TextRenderingHint.AntiAlias;
+            return (int)Math.Ceiling(g.MeasureString(text, font, PointF.Empty, format).Width);
+        }
+        finally { g.TextRenderingHint = old; }
+    }
     public static void Draw(Graphics g, string? value, Font font, Rectangle box, Color ink, TextFormatFlags flags)
     {
         if (string.IsNullOrEmpty(value) || box.Width <= 0 || box.Height <= 0) return;
@@ -38,6 +52,17 @@ static class InterfaceText
 sealed class InterfaceLabel : Label
 {
     public InterfaceLabel() { DoubleBuffered = true; UseMnemonic = false; }
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        var size = base.GetPreferredSize(proposedSize);
+        if (!AutoSize || string.IsNullOrEmpty(Text)) return size;
+        // Layout can run before a control has a window handle.
+        using var probe = new Bitmap(1, 1);
+        probe.SetResolution(DeviceDpi, DeviceDpi);
+        using var graphics = Graphics.FromImage(probe);
+        int padding = (int)Math.Ceiling(9 * DeviceDpi / 96d);
+        return new Size(Math.Max(size.Width, InterfaceText.Width(graphics, Text, Font) + padding), size.Height);
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         var r = ClientRectangle;

@@ -247,8 +247,8 @@ sealed partial class TabStrip : Panel
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;
-            normalFont = Typography.Medium(13f*DeviceDpi/96, GraphicsUnit.Pixel);
-            smallFont = Typography.UI(9f*DeviceDpi/96, true, GraphicsUnit.Pixel);
+            normalFont = Typography.Medium(13f * DeviceDpi / 96, GraphicsUnit.Pixel);
+            smallFont = Typography.UI(9f * DeviceDpi / 96, true, GraphicsUnit.Pixel);
             symbolFont = new Font("Segoe MDL2 Assets", U(14), GraphicsUnit.Pixel);
         }
         var font = normalFont!; var small = smallFont!;

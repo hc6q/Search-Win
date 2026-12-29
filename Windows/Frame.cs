@@ -117,7 +117,7 @@ sealed class FrameBar : BufferedPanel
             var saved = g.Save();
             if (!Compact && w >= 180)
             {
-                Symbols.Draw(g, "bookmark", new Rectangle(15, 8, 16, 16), gray);
+                Symbols.DrawVector(g, "bookmark", new Rectangle(15, 8, 16, 16), gray);
                 g.TranslateTransform(38, 0);
             }
             for (int i = 0; i < 3; i++)

@@ -70,7 +70,7 @@ partial class Browser
             e.Graphics.DrawLine(pen, Px(20), Px(18), Px(23), Px(21));
         };
         Corners.Finish(field, 10);
-        var card = new AddressSurface { BackColor = paper };
+        var card = new AddressSurface { BackColor = paper, Radius = 11 };
         var empty = new InterfaceLabel { ForeColor = muted, TextAlign = ContentAlignment.MiddleLeft };
         var list = new ListBox { BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
         var rule = new Panel { BackColor = line };
@@ -78,12 +78,16 @@ partial class Browser
         var buttons = new List<Button>();
         var bring = new InterfaceLabel { Text = "Bring in from", ForeColor = muted, Font = count.Font, TextAlign = ContentAlignment.MiddleLeft, Visible = bookmarks };
         host.Controls.Add(bring);
-        var small = PageFont(host, 11.5f);
+        var small = Typography.Medium(8.625f);
+        var bodyFont = Typography.Medium(9.75f);
+        empty.Font = bodyFont;
+        host.Disposed += (_, _) => { small.Dispose(); bodyFont.Dispose(); };
         void Add(string text, Action action)
         {
             var b = new SettingButton(action) { Text = text, AccessibleName = text, BackColor = paper, ForeColor = ink };
             b.Font = small; b.AutoEllipsis = false; b.TabStop = true;
-            b.Size = new Size(TextRenderer.MeasureText(text, small).Width + Px(14), Px(24));
+            using var metrics = host.CreateGraphics();
+            b.Size = new Size(InterfaceText.Width(metrics, text, small) + Px(19), Px(24));
             b.Render += (_, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -101,13 +105,13 @@ partial class Browser
             if (host.IsDisposed) return;
             int width = Math.Clamp(host.ClientSize.Width - Px(100), Px(300), Px(620));
             int left = Math.Max(Px(12), (host.ClientSize.Width - width) / 2);
-            heading.Location = new Point(left - Px(4), Px(40));
+            heading.Location = new Point(left - Px(4), Px(44));
             field.SetBounds(left, Px(90), width, Px(32));
             search.SetBounds(Px(32), (field.Height - search.PreferredHeight) / 2, width - Px(44), search.PreferredHeight);
             int y = Px(downloads ? 90 : 136);
             int height = visible.Count == 0 ? Px(52) : Math.Min(Px(12) + list.ItemHeight * visible.Count, Math.Max(Px(64), host.ClientSize.Height - y - Px(100)));
             card.SetBounds(left, y, width, height);
-            empty.SetBounds(Px(12), Px(2), width - Px(24), height - Px(4));
+            empty.SetBounds(Px(14), Px(2), width - Px(24), height - Px(4));
             list.SetBounds(Px(6), Px(6), width - Px(12), height - Px(12));
             rule.SetBounds(left, card.Bottom + Px(18), width, 1);
             int x = left + width, bottom = rule.Bottom + Px(14);

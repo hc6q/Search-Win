@@ -21,7 +21,40 @@ static class Symbols
         "Appearance · Sistema" or "Appearance · Claro" or "Appearance · Escuro" => "half",
         _ => Sections[section]
     };
+    // Draw once at 4x, then cache the coverage at the requested device size.
+    // All browser windows paint on the same UI thread.
+    static readonly Dictionary<(string, int, int), Bitmap> icons = new();
     public static void Draw(Graphics g, string icon, Rectangle box, Color ink)
+    {
+        int size = Math.Min(box.Width, box.Height);
+        if (size < 1) return;
+        if (size > 48 || box.Width != box.Height) { DrawVector(g, icon, box, ink); return; }
+        var key = (icon, size, ink.ToArgb());
+        if (!icons.TryGetValue(key, out var result))
+        {
+            if (icons.Count >= 192)
+            {
+                foreach (var bitmap in icons.Values) bitmap.Dispose();
+                icons.Clear();
+            }
+            using var large = new Bitmap(size * 4, size * 4, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var canvas = Graphics.FromImage(large))
+            {
+                canvas.PixelOffsetMode = PixelOffsetMode.Half;
+                DrawVector(canvas, icon, new Rectangle(0, 0, large.Width, large.Height), ink);
+            }
+            result = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var canvas = Graphics.FromImage(result))
+            {
+                canvas.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                canvas.PixelOffsetMode = PixelOffsetMode.Half;
+                canvas.DrawImage(large, new Rectangle(0, 0, size, size), 0, 0, large.Width, large.Height, GraphicsUnit.Pixel);
+            }
+            icons.Add(key, result);
+        }
+        g.DrawImageUnscaled(result, box.Location);
+    }
+    public static void DrawVector(Graphics g, string icon, Rectangle box, Color ink)
     {
         if (box.Width < 1 || box.Height < 1) return;
         var state = g.Save();
@@ -29,7 +62,7 @@ static class Symbols
         float scale = Math.Min(box.Width, box.Height) / 24f;
         g.TranslateTransform(box.X + (box.Width - 24 * scale) / 2, box.Y + (box.Height - 24 * scale) / 2);
         g.ScaleTransform(scale, scale);
-        using var pen = new Pen(ink, 1.7f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        using var pen = new Pen(ink, 1.85f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         using var fill = new SolidBrush(ink);
         void Line(params float[] points) { var p = new PointF[points.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = new(points[i * 2], points[i * 2 + 1]); g.DrawLines(pen, p); }
         void Rect(float x, float y, float w, float h, float r = 2.5f) { using var path = Surface.Round(new(x, y, w, h), r); g.DrawPath(pen, path); }
@@ -41,9 +74,16 @@ static class Symbols
             case "folder": Line(2, 9, 22, 9); Line(2, 18, 2, 5, 9, 5, 11, 7, 21, 7, 22, 8, 22, 18, 21, 19, 3, 19, 2, 18); break;
             case "import": Line(12, 2, 12, 14); Line(8, 10, 12, 14, 16, 10); Line(6, 8, 4, 8, 2, 14, 2, 20, 22, 20, 22, 14, 20, 8, 18, 8); Line(2, 14, 7, 14, 9, 17, 15, 17, 17, 14, 22, 14); break;
             case "inset": Rect(2, 4, 20, 16); using (var card = Surface.Round(new(5, 7, 14, 10), 1.5f)) g.FillPath(fill, card); break;
-            case "link": g.RotateTransform(0); Line(8, 16, 16, 8); g.DrawBezier(pen, 10, 8, 18, -4, 28, 6, 16, 14); g.DrawBezier(pen, 8, 10, -4, 18, 6, 28, 14, 16); break;
+            case "link": Line(8, 16, 16, 8); g.DrawBezier(pen, 10, 8, 18, -4, 28, 6, 16, 14); g.DrawBezier(pen, 8, 10, -4, 18, 6, 28, 14, 16); break;
             case "sparkle":
-                for (int i = 0; i < 4; i++) { g.DrawBezier(pen, 12, 2, 13.7f, 10, 14, 10.5f, 22, 12); g.TranslateTransform(24, 0); g.RotateTransform(90); }
+                using (var star = new GraphicsPath())
+                {
+                    star.AddBezier(12, 2, 14, 10, 14, 10, 22, 12);
+                    star.AddBezier(22, 12, 14, 14, 14, 14, 12, 22);
+                    star.AddBezier(12, 22, 10, 14, 10, 14, 2, 12);
+                    star.AddBezier(2, 12, 10, 10, 10, 10, 12, 2);
+                    g.FillPath(fill, star); g.DrawPath(pen, star);
+                }
                 break;
             case "gearshape":
                 Circle(12, 12, 3.5f);

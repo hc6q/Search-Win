@@ -13,6 +13,12 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
 
+## Renderização na Alpha 12
+
+As abas, os menus e os painéis internos usam Inter com suavização em tons de cinza, incluindo o peso Medium. Os ícones pequenos são desenhados em resolução quatro vezes maior e reduzidos para a escala do monitor. O cache guarda até 192 variações. Campos de edição, alto contraste e textos que precisam de outras fontes mantêm a renderização nativa. O WebView2 continua a renderizar os sites.
+
+Os testes desenham amostras a 96, 120, 144 e 192 DPI em memória. A comparação com o Mac usa janelas de 1180 × 780 a 100% de escala. Símbolos, fontes, atalhos e controles do sistema ainda diferem.
+
 ## Aparência na Alpha 11
 
 Em **Settings → Appearance**, escolha o tema claro, escuro ou do sistema. A Alpha 11 removeu o Liquid Glass e a amostragem contínua de páginas. Os perfis antigos recebem a interface opaca automaticamente. O papel de parede da nova aba continua disponível.

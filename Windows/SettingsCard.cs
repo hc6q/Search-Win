@@ -47,12 +47,13 @@ partial class Browser
         var side = new BufferedPanel { BackColor = rail, AutoScroll = true };
         var divider = new Panel { BackColor = line };
         var body = new BufferedPanel { AutoScroll = true, BackColor = paper };
-        var heading = PageFont(dialog, 17, true);
+        var heading = PageFont(dialog, 16.5f, true);
         var bold = PageFont(dialog, 13, true);
         var medium = Typography.Medium(9.75f);
         dialog.Disposed += (_, _) => medium.Dispose();
-        var detail = PageFont(dialog, 11.5f);
-        var captionFont = PageFont(dialog, 10.5f, true);
+        var detail = Typography.Medium(8.625f);
+        dialog.Disposed += (_, _) => detail.Dispose();
+        var captionFont = PageFont(dialog, 11f, true);
 
         var title = new InterfaceLabel { BackColor = Color.Transparent, AutoSize = true, Font = heading, UseMnemonic = false };
         string filterIcon = Symbols.Sections[settingsSection];
@@ -62,11 +63,11 @@ partial class Browser
         var filter = new PromptBox { Prompt = "Find a setting", BorderStyle = BorderStyle.None, ForeColor = ink, BackColor = paper };
         ownSearch = filter; EditMenu(filter);
         var field = new AddressSurface { BackColor = paper };
-        field.SetBounds(Px(8), Px(50), Px(180), Px(28)); field.Radius = 8; filter.SetBounds(Px(27), Px(6), Px(118), filter.PreferredHeight);
+        field.SetBounds(Px(8), Px(50), Px(180), Px(28)); field.Radius = 8; filter.SetBounds(Px(27), Px(6), Px(105), filter.PreferredHeight);
         field.Paint += (_, e) =>
         {
             Symbols.Draw(e.Graphics, "search", new(Px(8), Px(7), Px(14), Px(14)), muted);
-            InterfaceText.Draw(e.Graphics, "Ctrl F", captionFont, new Rectangle(Px(135), 0, Px(34), field.Height), muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            InterfaceText.Draw(e.Graphics, "Ctrl F", captionFont, new Rectangle(Px(134), 0, Px(36), field.Height), muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         };
         field.Controls.Add(filter); side.Controls.AddRange([caption, field]); dialog.Controls.AddRange([side, divider, body, title, mark]);
         var rows = new List<Button>();
@@ -80,7 +81,7 @@ partial class Browser
             side.SetBounds(0, 0, Px(196), h);
             divider.SetBounds(Px(196), 0, 1, h);
             mark.Location = new Point(left - Px(2), Px(43));
-            title.Location = new Point(left + Px(25), Px(43));
+            title.Location = new Point(left + Px(26), Px(45));
             body.SetBounds(left, Px(80), width, Math.Max(Px(180), h - Px(98)));
             foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
         }
@@ -116,7 +117,7 @@ partial class Browser
                     var (captionText, description, actionText) = item.Title switch
                     {
                         "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default"),
-                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "     "),
+                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient),
                         "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…"),
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         _ => (item.Title, "", "")
@@ -129,7 +130,8 @@ partial class Browser
                     });
                     row.AccessibleName = captionText;
                     row.TabStop = true;
-                    row.SetBounds(0, y, body.ClientSize.Width, Px(item.Title == "Ask where to save each file" ? 28 : description == "" ? 40 : 52));
+                    int rowHeight = item.Title == "Ask where to save each file" ? 28 : description == "" ? 40 : 52;
+                    row.SetBounds(0, y, body.ClientSize.Width, Px(rowHeight) + (item != items[^1] ? 1 : 0));
                     row.Render += (_, e) =>
                     {
                         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -144,10 +146,12 @@ partial class Browser
                         if (item.Title != "Ask where to save each file") Surface.Fill(g, new Rectangle(Px(14), mid - Px(13), Px(26), Px(26)), Px(6), selected);
                         var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
                         if (item.Title != "Ask where to save each file") Symbols.Draw(g, Symbols.Row(item.Title, item.Section), new(Px(19), mid - Px(8), Px(16), Px(16)), ink);
-                        int width = actionText == "" ? Px(42) : TextRenderer.MeasureText(actionText, detail).Width + Px(14);
+                        bool mail = item.Title == "Email links open in";
+                        var actionFont = mail ? medium : detail;
+                        int width = actionText == "" ? Px(42) : InterfaceText.Width(g, actionText, actionFont) + Px(mail ? 46 : 20);
                         int remaining = Math.Max(Px(20), row.Width - width - Px(78));
-                        InterfaceText.Draw(g, captionText, medium, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
-                        if (description != "") InterfaceText.Draw(g, description, detail, new Rectangle(Px(52), Px(9), remaining, row.Height), muted, flags);
+                        InterfaceText.Draw(g, captionText, medium, new Rectangle(Px(53), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
+                        if (description != "") InterfaceText.Draw(g, description, detail, new Rectangle(Px(53), Px(8), remaining, row.Height), muted, flags);
                         if (item.On is bool on)
                         {
                             var r = new Rectangle(row.Width - Px(44), mid - Px(9), Px(30), Px(18));
@@ -168,7 +172,7 @@ partial class Browser
                                 foreach (int d in new[] { -1, 1 }) g.DrawLines(arrows, new Point[] { new(x - Px(3), mid + d * Px(2)), new(x, mid + d * Px(5)), new(x + Px(3), mid + d * Px(2)) });
                                 r.Width -= Px(16);
                             }
-                            InterfaceText.Draw(g, actionText.TrimEnd(), detail, r, primary ? paper : ink, flags | TextFormatFlags.HorizontalCenter);
+                            InterfaceText.Draw(g, actionText, actionFont, r, primary ? paper : ink, flags | TextFormatFlags.HorizontalCenter);
                         }
                         else Symbols.Draw(g, "next", new(row.Width - Px(26), mid - Px(6), Px(12), Px(12)), muted);
                     };
