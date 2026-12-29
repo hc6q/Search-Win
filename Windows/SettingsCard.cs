@@ -93,7 +93,7 @@ partial class Browser
             title.Text = term == "" ? Sections[settingsSection] : "Search results";
             int y = 0;
             var choices = Choices().Where(x => term == "" ? x.Section == settingsSection : (Sections[x.Section] + " " + x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase));
-            string Group(Choice x) => x.Section != 1 ? Sections[x.Section] : x.Title switch { "Save to" or "Ask where to save each file" => "Downloads", "Always on top" => "Advanced", _ => "Your browser" };
+            string Group(Choice x) => x.Section != 1 ? Sections[x.Section] : x.Title switch { "Save to" or "Ask where to save each file" or "Remember the last download folder" => "Downloads", "Always on top" or "Confirm before quitting" or "Preview Markdown files" or "Show screenshots in Downloads" => "Advanced", _ => "Your browser" };
             foreach (var group in choices.GroupBy(Group))
             {
                 var label = new Label { Text = group.Key.ToUpperInvariant(), Font = captionFont, AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(18), y) };

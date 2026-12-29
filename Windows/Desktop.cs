@@ -82,7 +82,7 @@ partial class Browser
     static void LoadDocument(CoreWebView2 c, Live l, string url)
     {
         l.Preview = false;
-        if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.IsFile && !u.IsUnc &&
+        if (Program.Data.PreviewMarkdown && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.IsFile && !u.IsUnc &&
             Path.GetExtension(u.LocalPath).ToLowerInvariant() is ".md" or ".markdown" &&
             File.Exists(u.LocalPath) && new FileInfo(u.LocalPath).Length < 500000)
         {

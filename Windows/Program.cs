@@ -187,7 +187,8 @@ partial class Browser : Form
         sleep.Start();
         FormClosing += (_, e) =>
         {
-            if (live.Values.Any(l => l.Downloads > 0) && !Confirm("Há downloads em andamento. Fechar mesmo assim?")) e.Cancel = true;
+            if (live.Values.Any(l => l.Downloads > 0)) e.Cancel = !Confirm("Downloads are still running. Close this window?");
+            else if (data.ConfirmQuit && Program.Open.Count == 1 && e.CloseReason == CloseReason.UserClosing) e.Cancel = !Confirm("Quit Search?");
         };
         FormClosed += (_, _) => { foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
         BindKeys();

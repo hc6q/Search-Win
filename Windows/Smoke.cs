@@ -166,7 +166,9 @@ partial class Browser
             foreach(string kind in new[]{"mouseMoved","mousePressed","mouseReleased"})
                 await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",buttons=kind=="mousePressed"?2:0,clickCount=1}));
         }
-        await WaitFor(()=>File.Exists("menu-page.png") && openPopups==0);
+        if(!File.Exists("menu-page.png"))await Task.Delay(2000);
+        if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
+        await WaitFor(()=>openPopups==0);
         if(await web.ExecuteScriptAsync("1+1")!="2")throw new Exception("Page menu deferral");
         data.BookmarksBar=true;
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));

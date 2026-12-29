@@ -187,8 +187,14 @@ partial class Browser
         if (web is not { } c) return;
         using var d = new SaveFileDialog { Filter = "PNG|*.png" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
+        var source = current;
         using var stream = File.Create(d.FileName);
         await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+        if (data.KeepScreenshots && !source.Private)
+        {
+            data.Profiles[source.Profile].Downloads.Insert(0, new(Path.GetFileName(d.FileName), d.FileName));
+            Program.Dirty = true;
+        }
     }
     async void Pdf()
     {
@@ -325,6 +331,10 @@ partial class Browser
         Item(8, "Site permissions", Permissions);
         Toggle(10, "New tab from any app · Ctrl+Alt+Space", data.GlobalKey, () => { data.GlobalKey = !data.GlobalKey; Program.Open[0].ActivateHotKey(); });
         Item(6, "Import and export Search data", () => Pick("JSON · Mac e Windows", new[] { "Importar espaços", "Exportar espaços", "Importar configurações", "Exportar configurações" }, x => x, x => TransferFile(x.EndsWith("espaços"), x.StartsWith("Exportar"))));
+        if (data.AskDownload) Toggle(1, "Remember the last download folder", data.RememberDownloadFolder, () => data.RememberDownloadFolder = !data.RememberDownloadFolder);
+        Toggle(1, "Confirm before quitting", data.ConfirmQuit, () => data.ConfirmQuit = !data.ConfirmQuit);
+        Toggle(1, "Preview Markdown files", data.PreviewMarkdown, () => data.PreviewMarkdown = !data.PreviewMarkdown);
+        Toggle(1, "Show screenshots in Downloads", data.KeepScreenshots, () => data.KeepScreenshots = !data.KeepScreenshots);
         Toggle(1, "Always on top", TopMost, () => TopMost = !TopMost);
         return items;
     }

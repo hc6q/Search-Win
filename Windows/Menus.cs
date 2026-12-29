@@ -244,26 +244,43 @@ partial class Browser
     {
         if (SystemInformation.HighContrast) return;
         var menu = Popup();
+        static bool Flag(Func<bool> getter, bool fallback)
+        {
+            try { return getter(); }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException) { return fallback; }
+        }
         void Populate(ToolStrip parent, IList<CoreWebView2ContextMenuItem> source)
         {
-            foreach (var command in source)
+            for (int i = 0; i < source.Count; i++)
             {
+                var command = source[i];
                 if (command.Kind == CoreWebView2ContextMenuItemKind.Separator) { Rule(parent); continue; }
-                string label = command.Label.Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&");
+                string label = (command.Label ?? command.Name ?? "").Replace("&&", "\u0001").Replace("&", "").Replace("\u0001", "&");
                 if (command.Kind == CoreWebView2ContextMenuItemKind.Submenu)
                 {
-                    var child = Branch(parent, label); child.OwnerItem!.Enabled = command.IsEnabled;
+                    var child = Branch(parent, label); child.OwnerItem!.Enabled = Flag(() => command.IsEnabled, true);
                     Populate(child, command.Children);
                 }
                 else
                 {
                     int id = command.CommandId;
-                    Entry(parent, label, () => request.SelectedCommandId = id, command.ShortcutKeyDescription ?? "", command.IsEnabled, command.IsChecked);
+                    bool tick = (command.Kind is CoreWebView2ContextMenuItemKind.CheckBox or CoreWebView2ContextMenuItemKind.Radio) && Flag(() => command.IsChecked, false);
+                    Entry(parent, label, () => request.SelectedCommandId = id, command.ShortcutKeyDescription ?? "", Flag(() => command.IsEnabled, true), tick);
                 }
             }
         }
-        Populate(menu, request.MenuItems);
+        try { Populate(menu, request.MenuItems); }
+        catch (Exception ex)
+        {
+            menu.Dispose();
+#if SMOKE
+            File.AppendAllText("trace.log","Menu construction: "+ex+"\n");
+#endif
+            System.Diagnostics.Debug.WriteLine(ex);
+            return; // Leave Handled false so WebView2 can show its built-in menu.
+        }
         if (menu.Items.Count == 0) { menu.Dispose(); return; }
+        Point location = view.PointToScreen(request.Location);
         var hold = request.GetDeferral(); request.Handled = true;
         bool done = false;
         void Finish()
@@ -282,7 +299,23 @@ partial class Browser
         };
 #endif
         menu.Closed += (_, _) => { if (IsHandleCreated) BeginInvoke(Finish); else Finish(); };
-        try { menu.Show(view, request.Location); }
-        catch { Finish(); throw; }
+        // Allow the WebView2 event to unwind before WinForms takes mouse capture.
+        BeginInvoke(() =>
+        {
+            if (done || view.IsDisposed || !view.Visible) { menu.Dispose(); Finish(); return; }
+            try
+            {
+                menu.Show(location);
+                if (!menu.Visible) Finish();
+            }
+            catch (Exception error)
+            {
+                menu.Dispose(); Finish();
+#if SMOKE
+                File.AppendAllText("trace.log","Menu display: "+error+"\n");
+#endif
+                System.Diagnostics.Debug.WriteLine(error);
+            }
+        });
     }
 }

@@ -215,9 +215,14 @@ partial class Browser
             {
                 if (data.AskDownload)
                 {
-                    using var pick = new SaveFileDialog { FileName = Path.GetFileName(e.ResultFilePath), InitialDirectory = Path.GetDirectoryName(e.ResultFilePath) };
+                    var folders = data.Profiles[p.Profile].LastDownloadFolders;
+                    var directory = Path.GetDirectoryName(e.ResultFilePath);
+                    bool remember = data.RememberDownloadFolder && !p.Private;
+                    if (remember && folders.TryGetValue(p.Space, out var previous) && Directory.Exists(previous)) directory = previous;
+                    using var pick = new SaveFileDialog { FileName = Path.GetFileName(e.ResultFilePath), InitialDirectory = directory, RestoreDirectory = true, AddToRecent = !p.Private };
                     if (pick.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
                     e.ResultFilePath = pick.FileName;
+                    if (remember && Path.GetDirectoryName(pick.FileName) is string destination) { folders[p.Space] = destination; Program.Dirty = true; }
                 }
                 l.Downloads++;
                 bool running = true;

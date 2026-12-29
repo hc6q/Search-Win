@@ -92,6 +92,7 @@ public class Site
 public class Library
 {
     public Dictionary<string, string> Routes { get; set; } = [];
+    public Dictionary<string, string> LastDownloadFolders { get; set; } = [];
     public string DownloadFolder { get; set; } = "";
     public List<Link> History { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
@@ -114,6 +115,10 @@ public class State
     public bool Shield { get; set; } = true;
     public bool Cards { get; set; } = true;
     public string MailClient { get; set; } = Webmail.Clients[0];
+    public bool PreviewMarkdown { get; set; } = true;
+    public bool KeepScreenshots { get; set; }
+    public bool ConfirmQuit { get; set; }
+    public bool RememberDownloadFolder { get; set; }
     public bool AskDownload { get; set; }
     public bool BookmarksBar { get; set; }
     public bool GlobalKey { get; set; }
