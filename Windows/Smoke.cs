@@ -6,6 +6,12 @@ partial class Browser
     // Isolated build for the Windows runner. No real user profile or external site.
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr WindowFromPoint(Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsChild(IntPtr parent,IntPtr child);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr handle,uint message,IntPtr w,IntPtr l);
     public async Task Smoke()
     {
         async Task WaitFor(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
@@ -139,8 +145,27 @@ partial class Browser
         await extension.RemoveAsync();
         if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(library.History.First().Url!=current.Url)throw new Exception("History");
-        foreach(string kind in new[]{"mousePressed","mouseReleased"})
-            await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",clickCount=1}));
+        Activate();active!.View.Focus();
+        await Task.Delay(150);
+        await web.ExecuteScriptAsync("document.addEventListener('contextmenu',()=>document.title='Context event',{once:true})");
+        foreach(string kind in new[]{"rawKeyDown","keyUp"})
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,key="F10",code="F10",windowsVirtualKeyCode=121,nativeVirtualKeyCode=121,modifiers=8}));
+        await Task.Delay(450);
+        if(!File.Exists("menu-page.png")){
+            var point=active.View.PointToScreen(new Point(45,45));
+            var handle=WindowFromPoint(point);
+            File.AppendAllText("trace.log",$"Right click in view {IsChild(active.View.Handle,handle)} title={web.DocumentTitle} default={web.Settings.AreDefaultContextMenusEnabled}\n");
+            if(IsChild(active.View.Handle,handle)){
+                PostMessage(handle,0x204,2,(45<<16)|45);
+                PostMessage(handle,0x205,0,(45<<16)|45);
+                PostMessage(handle,0x7b,handle,(point.Y<<16)|(point.X & 65535));
+            }
+        }
+        await Task.Delay(450);
+        if(!File.Exists("menu-page.png")){
+            foreach(string kind in new[]{"mouseMoved","mousePressed","mouseReleased"})
+                await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",buttons=kind=="mousePressed"?2:0,clickCount=1}));
+        }
         await WaitFor(()=>File.Exists("menu-page.png") && openPopups==0);
         if(await web.ExecuteScriptAsync("1+1")!="2")throw new Exception("Page menu deferral");
         data.BookmarksBar=true;

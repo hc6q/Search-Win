@@ -274,13 +274,12 @@ partial class Browser
         void Cancel(object? sender, EventArgs e) { menu.Close(); Finish(); }
         view.Disposed += Cancel;
 #if SMOKE
-        menu.Opened += (_,_)=>BeginInvoke(()=>{
-            if(!menu.Visible)return;
+        menu.Opened += (_,_)=>{
             using var shot=new Bitmap(menu.Width,menu.Height);
             menu.DrawToBitmap(shot,menu.ClientRectangle);
             shot.Save("menu-page.png",System.Drawing.Imaging.ImageFormat.Png);
-            menu.Close();
-        });
+            BeginInvoke(()=>menu.Close());
+        };
 #endif
         menu.Closed += (_, _) => { if (IsHandleCreated) BeginInvoke(Finish); else Finish(); };
         try { menu.Show(view, request.Location); }

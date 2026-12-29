@@ -177,6 +177,9 @@ partial class Browser
             };
             c.ContextMenuRequested += (_, e) =>
             {
+#if SMOKE
+                File.AppendAllText("trace.log","Context request "+e.MenuItems.Count+"\n");
+#endif
                 var target = e.ContextMenuTarget;
                 if (!target.HasLinkUri || !Address.Web(target.LinkUri)) { PageMenu(view, e); return; }
                 var url = target.LinkUri;
