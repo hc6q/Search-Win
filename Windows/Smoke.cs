@@ -268,6 +268,18 @@ partial class Browser
         var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions"));
         var extension=await web.Profile.AddBrowserExtensionAsync(package.DirectoryPath);
         if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
+        var pages=ExtensionPages.Read(extension.Id,package.DirectoryPath);
+        using(var window=new Form()){
+            window.Show(this);
+            var popup=await LoadExtensionPage(window,web.Profile.ProfileName,extension.Id,pages.Popup!);
+            var core=popup.CoreWebView2;
+            File.AppendAllText("trace.log","Panel "+core.Source+" "+core.DocumentTitle+" "+await core.ExecuteScriptAsync("typeof chrome.storage")+"\n");
+            await core.ExecuteScriptAsync("document.querySelector('button').click()");
+            await WaitFor(()=>core.DocumentTitle=="Saved");
+            core.Navigate(pages.Options!.AbsoluteUri);
+            await WaitFor(()=>core.DocumentTitle=="Verified");
+            window.Close();
+        }
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         await Task.Delay(300);
