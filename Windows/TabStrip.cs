@@ -48,19 +48,21 @@ sealed partial class TabStrip : Panel
         var cell = Cell(index);
         return new Rectangle(cell.Left, cell.Top, U(14), U(14));
     }
+    bool closeHot;
+    Rectangle CloseTarget(Rectangle cell) => new(cell.Right - U(24), cell.Top + (cell.Height - U(20)) / 2, U(20), U(20));
     bool OnClose(int index, Point point)
     {
         if (index < 0 || index >= pages.Count) return false;
         if (icons) return closeVisible && pages[index] == selected && CloseBox(index).Contains(point);
         if (index < pins) return false;
         var cell = Cell(index);
-        return new Rectangle(cell.Right - U(24), cell.Top + (cell.Height - U(20)) / 2, U(20), U(20)).Contains(point);
+        return CloseTarget(cell).Contains(point);
     }
     void HoverAt(int index)
     {
         var next = pages.ElementAtOrDefault(index);
         if (index == hoverIndex && hover == next && plusHover == (index == pages.Count)) return;
-        dwell.Stop(); closeVisible = false;
+        dwell.Stop(); closeVisible = false; closeHot = false;
 
         DirtyCell(hoverIndex); hoverIndex = index; DirtyCell(index);
         hover = next; plusHover = index == pages.Count;
@@ -251,7 +253,7 @@ sealed partial class TabStrip : Panel
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
         var muted = Surface.Gray(Dark ? 155 : 135);
-        var faint = Surface.Gray(Dark ? 94 : 201);
+        var faint = Surface.Gray(Dark ? 132 : 148);
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;
@@ -322,7 +324,7 @@ sealed partial class TabStrip : Panel
             {
                 if (!pin && !icons) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
                 string initial = p.Initial;
-                InterfaceText.Draw(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
+                InterfaceText.Draw(g, initial, icons || pin ? font : small, icons || pin ? cell : icon, icons ? color : pin ? Surface.Gray(Dark ? 163 : 132) : muted, flags | TextFormatFlags.HorizontalCenter);
             }
             if (icons)
             {
@@ -356,9 +358,10 @@ sealed partial class TabStrip : Panel
             InterfaceText.Draw(g, text, font, label, color, flags);
             if (hot && !plus)
             {
-                using var pen = new Pen(muted, Math.Max(1, U(1)));
-                int x = cell.Right - U(14), r = U(3);
-                g.DrawLine(pen, x - r, mid - r, x + r, mid + r); g.DrawLine(pen, x - r, mid + r, x + r, mid - r);
+                var target = CloseTarget(cell);
+                if (closeHot) Surface.Fill(g, target, U(6), Color.FromArgb(closeDown ? 48 : 24, ForeColor));
+                var inset = U(3);
+                Symbols.Draw(g, "stop", Rectangle.Inflate(target, -inset, -inset), closeHot ? ForeColor : muted);
             }
         }
         if (maximum > 0 && (hover != null || plusHover))
@@ -380,6 +383,7 @@ sealed partial class TabStrip : Panel
         int i = IndexAt(e.Location);
         pressed = pages.ElementAtOrDefault(i); plusDown = i == pages.Count;
         closeDown = e.Button == MouseButtons.Left && OnClose(i, e.Location);
+        if (closeDown) DirtyCell(i);
         if (wheelStart != 0) { StopMotion(); HoverAt(i); }
         if (e.Button == MouseButtons.Left) StartDrag(i, e.Location);
         if (i < 0 && e.Button == MouseButtons.Left) DragFrame?.Invoke();
@@ -388,8 +392,10 @@ sealed partial class TabStrip : Panel
     {
         base.OnMouseMove(e);
         if (e.Button == MouseButtons.Left && MoveDrag(e.Location)) return;
-        HoverAt(IndexAt(e.Location));
-
+        int index = IndexAt(e.Location);
+        HoverAt(index);
+        bool next = OnClose(index, e.Location);
+        if (next != closeHot) { closeHot = next; DirtyCell(index); }
     }
     protected override void OnMouseUp(MouseEventArgs e)
     {
@@ -399,7 +405,7 @@ sealed partial class TabStrip : Panel
         if (closeDown && e.Button == MouseButtons.Left)
         {
             var original = pressed;
-            pressed = null; closeDown = false;
+            pressed = null; closeDown = false; DirtyCell(hoverIndex);
             if (original != null && pages.ElementAtOrDefault(index) == original && OnClose(index, e.Location))
                 Choose?.Invoke(original, MouseButtons.Middle);
             return;
@@ -419,6 +425,12 @@ sealed partial class TabStrip : Panel
         Choose?.Invoke(p, e.Button);
     }
 #if SMOKE
+    public void TestCloseHover(int index){
+        if(index<0){OnMouseLeave(EventArgs.Empty);return;}
+        var cell=Cell(index);
+        OnMouseMove(new MouseEventArgs(MouseButtons.None,0,cell.Right-U(14),cell.Top+cell.Height/2,0));
+        if(!closeHot)throw new Exception("Close hover not visible");
+    }
     public void TestCancelClose(int index){
         var c=Cell(index);
         int y=c.Top+c.Height/2;

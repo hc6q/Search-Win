@@ -62,7 +62,8 @@ partial class Browser
         var caption = new InterfaceLabel { BackColor = Color.Transparent, Text = "Settings", Font = bold, AutoSize = true, Location = new(Px(15), Px(22)) };
         var filter = new PromptBox { Prompt = "Find a setting", BorderStyle = BorderStyle.None, ForeColor = ink, BackColor = paper };
         ownSearch = filter; EditMenu(filter);
-        var field = new AddressSurface { BackColor = paper };
+        var field = new AddressSurface { BackColor = paper, ShowFocusBorder = true };
+        field.MouseDown += (_, _) => filter.Focus();
         field.SetBounds(Px(8), Px(50), Px(180), Px(28)); field.Radius = 8; filter.SetBounds(Px(27), Px(6), Px(105), filter.PreferredHeight);
         field.Paint += (_, e) =>
         {
@@ -133,13 +134,16 @@ partial class Browser
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         _ => (item.Title, "", "")
                     };
+                    bool appearance = item.Title.StartsWith("Appearance · ", StringComparison.Ordinal);
+                    string value = appearance ? data.Theme switch { "Escuro" => "Dark", "Claro" => "Light", _ => "System" } : "";
+                    if (appearance) captionText = "Appearance";
                     var row = new SettingButton(() =>
                     {
                         if (item.Title == "Email links open in") { item.Run(); return; }
                         item.Run(); Program.Dirty = true;
                         foreach (var b in Program.Open.ToArray()) { b.Theme(); b.LayoutFrame(); }
                     });
-                    row.AccessibleName = captionText;
+                    row.AccessibleName = appearance ? captionText + " · " + value : captionText;
                     row.TabStop = true;
                     int rowHeight = item.Title == "Ask where to save each file" ? 28 : description == "" ? 40 : 52;
                     row.SetBounds(0, y, body.ClientSize.Width, Px(rowHeight) + (item != items[^1] ? 1 : 0));
@@ -159,15 +163,21 @@ partial class Browser
                         if (item.Title != "Ask where to save each file") Symbols.Draw(g, Symbols.Row(item.Title, item.Section), new(Px(19), mid - Px(8), Px(16), Px(16)), ink);
                         bool mail = item.Title == "Email links open in";
                         var actionFont = mail ? medium : detail;
-                        int width = actionText == "" ? Px(42) : InterfaceText.Width(g, actionText, actionFont) + Px(mail ? 46 : 20);
+                        int width = appearance ? Px(90) : actionText == "" ? Px(42) : InterfaceText.Width(g, actionText, actionFont) + Px(mail ? 46 : 20);
                         int remaining = Math.Max(Px(20), row.Width - width - Px(78));
                         InterfaceText.Draw(g, captionText, medium, new Rectangle(Px(53), description == "" ? 0 : -Px(9), remaining, row.Height), ink, flags);
                         if (description != "") InterfaceText.Draw(g, description, detail, new Rectangle(Px(53), Px(8), remaining, row.Height), muted, flags);
+                        if (appearance) InterfaceText.Draw(g, value, medium, new Rectangle(row.Width - Px(124), 0, Px(91), row.Height), muted, flags | TextFormatFlags.Right);
                         if (item.On is bool on)
                         {
                             var r = new Rectangle(row.Width - Px(44), mid - Px(9), Px(30), Px(18));
-                            Surface.Fill(g, r, Px(9), on ? ink : Surface.Gray(dark ? 76 : 215));
-                            using var dot = new SolidBrush(on ? paper : dark ? Surface.Gray(29) : Color.White);
+                            Surface.Fill(g, r, Px(9), on ? ink : Surface.Gray(dark ? 84 : 207));
+                            if (!dark)
+                            {
+                                using var shadow = new SolidBrush(Color.FromArgb(32, Color.Black));
+                                g.FillEllipse(shadow, r.Left + Px(on ? 14 : 2), r.Top + Px(3), Px(14), Px(14));
+                            }
+                            using var dot = new SolidBrush(on ? paper : dark ? Surface.Gray(35) : Color.White);
                             g.FillEllipse(dot, r.Left + Px(on ? 14 : 2), r.Top + Px(2), Px(14), Px(14));
                         }
                         else if (actionText != "")

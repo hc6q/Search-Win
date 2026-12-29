@@ -180,6 +180,7 @@ partial class Browser
         tabs.TestCancelClose(4);
         if(!session.Tabs.SequenceEqual(beforeCancel)) throw new Exception("Cancelled close changed tabs");
         CaptureFrame("sidebar");
+        tabs.TestCloseHover(5);CaptureFrame("sidebar-hover");tabs.TestCloseHover(-1);
         await CheckDrag("sidebar-drag");
         compactButton.PerformClick();
         if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
@@ -220,7 +221,7 @@ partial class Browser
         data.Theme=oldLook;Theme();
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");
         session.Side=false;LayoutFrame();
-        CaptureFrame("horizontal");await CheckDrag("sidebar-drag-top");
+        CaptureFrame("horizontal");tabs.TestCloseHover(5);CaptureFrame("sidebar-hover-top");tabs.TestCloseHover(-1);await CheckDrag("sidebar-drag-top");
         session.Folded=true;LayoutFrame();
         if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded strip");
         session.Side=true;LayoutFrame();

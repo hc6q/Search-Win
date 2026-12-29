@@ -5,6 +5,9 @@ namespace Search;
 sealed class AddressSurface : Panel
 {
     public int Radius = 14;
+    public bool ShowFocusBorder;
+    protected override void OnEnter(EventArgs e) { base.OnEnter(e); if (ShowFocusBorder) Invalidate(); }
+    protected override void OnLeave(EventArgs e) { base.OnLeave(e); if (ShowFocusBorder) Invalidate(); }
     public AddressSurface() { DoubleBuffered = true; ResizeRedraw = true; }
     protected override void OnPaintBackground(PaintEventArgs e)
     {
@@ -31,7 +34,10 @@ sealed class AddressSurface : Panel
         base.OnPaint(e);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), Radius * DeviceDpi / 96f);
-        using var pen = new Pen(Surface.Gray(BackColor.GetBrightness() < .5 ? 65 : 230), DeviceDpi / 96f);
+        bool focused = ShowFocusBorder && ContainsFocus;
+        bool dark = BackColor.GetBrightness() < .5;
+        var color = focused ? (SystemInformation.HighContrast ? SystemColors.Highlight : Surface.Gray(dark ? 127 : 158)) : Surface.Gray(dark ? 65 : 230);
+        using var pen = new Pen(color, (focused ? 1.35f : 1f) * DeviceDpi / 96f);
         e.Graphics.DrawPath(pen, path);
     }
 }
