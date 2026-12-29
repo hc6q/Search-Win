@@ -4,6 +4,8 @@ namespace Search;
 partial class Browser
 {
     // Isolated build for the Windows runner. No real user profile or external site.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     public async Task Smoke()
     {
         async Task WaitFor(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
@@ -16,6 +18,87 @@ partial class Browser
             }
         }
         if (live.Count != 0) throw new Exception("Blank tab created a renderer");
+        void CaptureFrame(string name){
+            using var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height);
+            using (var surface=Graphics.FromImage(bitmap))surface.Clear(BackColor);
+            DrawToBitmap(bitmap,ClientRectangle);
+            if(own!=null)own.DrawToBitmap(bitmap,stage.Bounds);
+            // WM_PRINT paints child controls back-to-front differently from the desktop.
+            if(address.Visible)address.DrawToBitmap(bitmap,address.Bounds);
+            bitmap.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        // The hosted test desktop can be 1024 wide. Request the reference bounds
+        // without an interactive sizing pass limiting the window to the work area.
+        if(!SetWindowPos(Handle,IntPtr.Zero,0,0,Px(1180),Px(780),0x414))throw new Exception("Window placement");
+        RoundWindow();
+        var originalTheme=data.Theme;
+        data.Theme="Claro";Theme();LayoutFrame();
+        var empty=current;
+        CaptureFrame("blank");
+        if(stage.Left!=Px(232)||stage.Top!=Px(8)||tabs.Top!=Px(52))throw new Exception("Card layout");
+        foreach(bool dark in new[]{false,true})
+        {
+            data.Theme=dark?"Escuro":"Claro";Theme();
+            void Single(string name, Action? show=null)
+            {
+                session.Tabs.Clear();empty=new Page();session.Tabs.Add(empty);SelectPage(empty);
+                show?.Invoke();
+                CaptureFrame(dark?"panel-"+name.ToLowerInvariant()+"-dark":name=="settings"?name:"panel-"+name);
+            }
+            if(dark)Single("blank");
+            Single("settings",Settings);
+            Single("History",History);
+            Single("Bookmarks",Bookmarks);
+            Single("Downloads",Downloads);
+            Settings();History();Bookmarks();Downloads();
+            if(live.Count!=0 || session.Tabs.Count!=4 || own==null)throw new Exception("Internal tabs");
+        }
+        data.Theme="Claro";data.Cards=false;
+        session.Tabs.Clear();empty=new Page();session.Tabs.Add(empty);SelectPage(empty);Theme();LayoutFrame();
+        session.Tabs.Clear();
+        foreach(string letter in new[]{"X","N","F","S"})session.Tabs.Add(new Page{Title=letter,Pinned=true});
+        foreach(string title in new[]{"Office Commun","Mac Studio — Apple","driceroland · GitHub","Are.na"})session.Tabs.Add(new Page{Title=title});
+        current=session.Tabs[4];
+        current.Url="https://office.example/";
+        editing=false;
+        address.Hide();
+        RefreshTabs();
+        CaptureFrame("sidebar");
+        void CaptureMenu(ContextMenuStrip popup,string name,string select){
+            popup.Show(this,new Point(60,55));
+            var item=popup.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text==select);
+            item.Select();popup.Update();
+            using var image=new Bitmap(popup.Width,popup.Height);
+            popup.DrawToBitmap(image,popup.ClientRectangle);
+            image.Save("menu-"+name+".png",System.Drawing.Imaging.ImageFormat.Png);
+            popup.Close();
+        }
+        CaptureMenu(AppMenu(),"app","View");
+        CaptureMenu(ColumnMenu(),"column","New Tab");
+        var tabMenu=Popup();PopulateTabMenu(tabMenu,current);
+        CaptureMenu(tabMenu,"tab","Duplicate");
+        var oldLook=data.Theme;
+        data.Theme="Escuro";Theme();
+        CaptureFrame("sidebar-dark"); CaptureMenu(AppMenu(),"dark","Tabs");
+        data.Theme=oldLook;Theme();
+        if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");
+        session.Side=false;LayoutFrame();
+        CaptureFrame("horizontal");
+        session.Folded=true;LayoutFrame();
+        if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded strip");
+        session.Side=true;LayoutFrame();
+        if(stage.Bounds!=ClientRectangle || chrome.Visible)throw new Exception("Folded column");
+        shownFraction=1;PositionFold();
+        if(!chrome.Visible || chrome.Left!=0 || stage.Left!=0)throw new Exception("Floating column");
+        session.Folded=false;LayoutFrame();
+        session.RightSide=true;session.SideWidth=288;LayoutFrame();
+        if(stage.Left!=0 || stage.Right!=chrome.Left || chrome.Width!=Px(288))throw new Exception("Right column layout");
+        CaptureFrame("sidebar-right");
+        session.RightSide=false;session.SideWidth=232;LayoutFrame();
+        data.Theme=originalTheme;data.Cards=true;Theme();
+        session.Tabs.Clear();session.Tabs.Add(empty);
+        SelectPage(empty);LayoutFrame();
+        if(!address.Visible || address.Width!=Px(560))throw new Exception("Address metrics");
         string file = Path.Combine(Program.Root,"article.html");
         File.WriteAllText(file,"<title>Search test</title><article>"+string.Concat(Enumerable.Repeat("<p>"+new string('a',400)+"</p>",5))+"</article>");
         var url = new Uri(file).AbsoluteUri;
@@ -23,19 +106,52 @@ partial class Browser
         await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
         if (await web!.ExecuteScriptAsync(Resource("reader.js"))!="\"read\"") throw new Exception("Reader");
         string site=Directory.CreateDirectory(Path.Combine(Program.Root,"fixture")).FullName;
-        File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><p class='ad-slot'>ad</p><p id='banner'>banner</p><main>article</main>");
+        File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><p class='ad-slot'>ad</p><p id='banner'>banner</p><main style='height:5000px'>article</main>");
         web.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
         library.For("fixture.test").Hidden.Add("#banner");
         await InstallStyles(current,web);
+        var fixture=CrxFixture.Make();
+        var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions"));
+        var extension=await web.Profile.AddBrowserExtensionAsync(package.DirectoryPath);
+        if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         if(await web.ExecuteScriptAsync("[...document.querySelectorAll('p')].every(x=>getComputedStyle(x).display==='none') && document.querySelector('main').offsetHeight>0")!="true")throw new Exception("Filter CSS");
+        for(int retry=0;await web.ExecuteScriptAsync("document.documentElement.dataset.searchFixture === 'on'")!="true";retry++){
+            if(retry==100)throw new Exception("Extension content script");
+            await Task.Delay(50);
+        }
+        await web.ExecuteScriptAsync("scrollTo(0,640)");
+        await WaitFor(()=>Math.Abs(current.ScrollY-640)<2);
+        if(Snapshot().Tabs.Single().ScrollY<638)throw new Exception("Scroll snapshot");
+        await web.ExecuteScriptAsync("scrollTo(0,0)");
+        await WaitFor(()=>current.ScrollY==0);
+        current.ScrollY=480;
+        var reloaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        web.NavigationCompleted+=(_,result)=>reloaded.TrySetResult(result.IsSuccess);
+        web.Reload();
+        if(!await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(20)))throw new Exception("Reload");
+        for(int retry=0;await web.ExecuteScriptAsync("Math.abs(scrollY-480)<2")!="true";retry++){
+            if(retry==100)throw new Exception("Scroll restore");
+            await Task.Delay(50);
+        }
+        await extension.EnableAsync(false);
+        await extension.RemoveAsync();
+        if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(library.History.First().Url!=current.Url)throw new Exception("History");
+        foreach(string kind in new[]{"mousePressed","mouseReleased"})
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",clickCount=1}));
+        await WaitFor(()=>File.Exists("menu-page.png") && openPopups==0);
+        if(await web.ExecuteScriptAsync("1+1")!="2")throw new Exception("Page menu deferral");
         data.BookmarksBar=true;
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
         LayoutFrame();
         if(favorites.Items.Count!=2)throw new Exception("Bookmarks");
         var first=current;
+        History();CaptureFrame("panel-populated");
+        if(own==null || live.Count!=1)throw new Exception("History renderer");
+        ClosePage(current);
+        if(current!=first || own!=null)throw new Exception("Restore site after history");
         string md=Path.Combine(Program.Root,"test.md");
         File.WriteAllText(md,"# Markdown test\n\n<script>document.title='fail'</script>");
         Navigate(new Uri(md).AbsoluteUri);
@@ -43,9 +159,22 @@ partial class Browser
         if(await web!.ExecuteScriptAsync("document.querySelector('h1').textContent")!="\"Markdown test\"") throw new Exception("Markdown");
         Navigate(url);
         await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
+        New(url);
+        await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
+        var second=current;
+        var regularWatch=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<40;i++){ SelectPage(i%2==0?first:second); tabs.Update(); }
+        double regularMean=regularWatch.Elapsed.TotalMilliseconds/40;
+        if (live.Count!=2 || live[first].View.Visible || !live[second].View.Visible) throw new Exception("Renderer visibility");
+        ClosePage(second);
         New(url,true);
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
+        var privateTab=current;
+        var switchWatch=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }
+        double switchMean=switchWatch.Elapsed.TotalMilliseconds/40;
+        if(live.Count!=2 || current!=privateTab) throw new Exception("Warm tabs");
         Split(first);
         if (panes.Count!=2 || !live.Values.All(l=>l.View.Visible)) throw new Exception("Split");
         ClosePage(panes.First(p=>p.Private));
@@ -59,6 +188,7 @@ partial class Browser
         watch.Restart();
         for(int i=0;i<100;i++){ Cycle(1); tabs.Update(); }
         result+=$"; select and paint mean {watch.Elapsed.TotalMilliseconds/100:F2} ms";
+        result+=$"; regular warm switch {regularMean:F2} ms; regular/private warm switch {switchMean:F2} ms";
         File.WriteAllText("timings.log",result);
         session.Tabs.RemoveRange(1,1000);
         SelectPage(first);

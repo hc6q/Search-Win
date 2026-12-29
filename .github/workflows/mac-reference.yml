@@ -1,0 +1,61 @@
+name: Search reference panels
+on:
+  push:
+    branches: [windows]
+    paths: [.github/workflows/mac-reference.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The runner Swift compiler times out inferring the 200-line view chain.
+      # Only the runner checkout changes. Preserve modifier order and view types.
+      - name: Split the reference expression at modifier boundaries
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          app=Path("Sources/Search/App.swift")
+          lines=app.read_text().splitlines(True)
+          assert lines[1509].strip()=="window_"
+          lines[1509]="        let stage1 = window_\n"
+          for index, boundary in enumerate([1533,1562,1592,1629,1671,1707],1):
+              assert lines[boundary-1].startswith("            .")
+              prefix=f"let stage{index+1} = " if index<6 else ""
+              lines[boundary-1]=f"        {prefix}stage{index}\n"+lines[boundary-1]
+          app.write_text("".join(lines))
+          PYTHON
+      - run: bash build.sh debug
+      - name: Render the original app in an isolated test profile
+        run: |
+          PYTHONPATH=Tests python3 - <<'PY'
+          import time, pathlib, split_view as sv
+          sv.use("window-reference")
+          out=pathlib.Path("reference").resolve()
+          out.mkdir()
+          sv.setup()
+          try:
+              sv.launch()
+              sv.cmd({"do":"window"})
+              sv.cmd({"do":"ui","welcome":False,"sidebar":True})
+              for look in ["light","dark"]:
+                  sv.cmd({"do":"ui","look":look})
+                  for section in ["blank","settings","history","bookmarks","downloads"]:
+                      if section!="blank": sv.cmd({"do":"ui",section:True})
+                      time.sleep(1)
+                      sv.cmd({"do":"picture","path":str(out/f"{section}-{look}.png"),"page":False})
+                      if section!="blank": sv.cmd({"do":"ui",section:False})
+                      time.sleep(.35)
+          finally:
+              sv.quit()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-reference
+          path: reference/*.png

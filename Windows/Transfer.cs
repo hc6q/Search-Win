@@ -8,7 +8,7 @@ public static class Transfer
 {
     public static string Spaces(IEnumerable<Page> pages)
     {
-        var profiles = pages.Where(p => !p.Private && Address.Web(p.Url)).GroupBy(p => p.Profile).Select(profile => new
+        var profiles = pages.Where(p => !p.Private && !p.Draft && Address.Web(p.Url)).GroupBy(p => p.Profile).Select(profile => new
         {
             name = profile.Key,
             everySpace = Array.Empty<object>(),

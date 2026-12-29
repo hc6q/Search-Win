@@ -37,7 +37,7 @@ partial class Browser
     }
     async void Permissions()
     {
-        if (web is not { } c) { MessageBox.Show("Abra uma página neste perfil primeiro."); return; }
+        if (ProfileView is not { } c) { MessageBox.Show("Abra uma página neste perfil primeiro."); return; }
         var profile = c.Profile;
         var entries = await profile.GetNonDefaultPermissionSettingsAsync();
         Pick("Permissões · selecione para voltar a perguntar", entries,
@@ -49,7 +49,7 @@ partial class Browser
     {
         using var d = new SaveFileDialog { FileName = "Search.html", Filter = "HTML|*.html" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
-        var links = session.Visible.Where(t => !t.Private && Address.Web(t.Url)).Select(t => new Link(t.Label, t.Url, t.Group));
+        var links = session.Visible.Where(t => !t.Private && !t.Draft && Address.Web(t.Url)).Select(t => new Link(t.Label, t.Url, t.Group));
         File.WriteAllText(d.FileName, BookmarkFile.Render(links));
     }
     void ImportSpace()

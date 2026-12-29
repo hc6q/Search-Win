@@ -63,11 +63,37 @@ partial class Browser
             {
                 if (Command(e.KeyData, out var action)) { e.Handled = true; e.SuppressKeyPress = true; BeginInvoke(action); }
             };
+            int restoreY = 0;
+            void Mail(string uri, bool gesture)
+            {
+                if (!gesture || p != current || Webmail.Compose(uri, data.MailClient) is not string target) return;
+                BeginInvoke(() =>
+                {
+                    if (p != current) return;
+                    if (target.StartsWith("mailto:"))
+                    {
+                        if (!Confirm("Open this email link in your mail app?")) return;
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true }); }
+                        catch (System.ComponentModel.Win32Exception ex) { MessageBox.Show(this, ex.Message, "Search"); }
+                    }
+                    else
+                    {
+                        var draft = new Page { Url = target, Private = p.Private, Space = p.Space, Profile = p.Profile, Draft = true };
+                        session.Tabs.Add(draft); SelectPage(draft);
+                    }
+                });
+            }
+            c.LaunchingExternalUriScheme += (_, e) =>
+            {
+                if (!e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) return;
+                e.Cancel = true; Mail(e.Uri, e.IsUserInitiated);
+            };
             c.NavigationStarting += (_, e) =>
             {
 #if SMOKE
                 File.AppendAllText("trace.log","Start "+e.Uri[..Math.Min(85,e.Uri.Length)]+"\n");
 #endif
+                if (e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; Mail(e.Uri, e.IsUserInitiated); return; }
                 if (l.Preview && l.StartingPreview && (e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)))
                 {
                     l.StartingPreview = false;
@@ -81,13 +107,22 @@ partial class Browser
                     return;
                 }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
+                restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Loading = true; l.Reading = false;
-                if (p == current) reload.Text = "×";
+                if (p == current) { head.Loading = true; head.Invalidate(); }
+            };
+            c.HistoryChanged += (_, _) =>
+            {
+                l.CanBack = c.CanGoBack;
+                l.CanForward = c.CanGoForward;
+                if (p != current) return;
+                head.CanBack = l.CanBack; head.CanForward = l.CanForward; head.Invalidate();
             };
             c.SourceChanged += (_, _) =>
             {
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
+                if (p.Url != c.Source) p.ScrollY = 0;
                 p.Url = c.Source;
                 if (current == p && !input.Focused) input.Text = p.Url;
                 Program.Dirty = true;
@@ -99,6 +134,24 @@ partial class Browser
                 if (sites.TryGetValue(Address.Host(c.Source), out var rules) && rules.Script.Length > 0)
                     _ = c.ExecuteScriptAsync("if(location.hostname===" + JsonSerializer.Serialize(Address.Host(c.Source)) + "){(()=>{\n" + rules.Script + "\n})()}");
             };
+            c.FaviconChanged += async (_, _) =>
+            {
+                try
+                {
+                    using var png = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+                    if (png == null || view.IsDisposed) return;
+                    var old = l.Favicon;
+                    l.Favicon = null;
+                    old?.Dispose();
+                    if (png.Length is > 0 and < 1048576)
+                    {
+                        using var icon = Image.FromStream(png);
+                        l.Favicon = new Bitmap(icon, 32, 32);
+                    }
+                    tabs.Invalidate();
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException or NotSupportedException) { }
+            };
             c.DocumentTitleChanged += (_, _) => { p.Title = c.DocumentTitle; Changed(); };
             c.NavigationCompleted += (_, e) =>
             {
@@ -106,10 +159,17 @@ partial class Browser
                 File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
 #endif
                 l.Loading = false;
-                if (e.IsSuccess && !p.Private && Address.Web(c.Source))
+                if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
+                    if (restoreY > 0 && p.Url == c.Source)
+                    {
+                        int target = restoreY;
+                        restoreY = 0;
+                        _ = c.ExecuteScriptAsync($"requestAnimationFrame(()=>requestAnimationFrame(()=>{{ if(scrollY===0 && location.href==={JsonSerializer.Serialize(p.Url)}) window.scrollTo(0,{target}); }}))");
+                    }
                     var list = data.Profiles[p.Profile].History;
-                    list.RemoveAll(x => x.Url == c.Source);
+                    var visited = c.Source;
+                    list.RemoveAll(x => x.Url == visited);
                     list.Insert(0, new(c.DocumentTitle, c.Source, DateTime.Now.ToString("g")));
                     if (list.Count > 5000) list.RemoveRange(5000, list.Count - 5000);
                 }
@@ -118,7 +178,7 @@ partial class Browser
             c.ContextMenuRequested += (_, e) =>
             {
                 var target = e.ContextMenuTarget;
-                if (!target.HasLinkUri || !Address.Web(target.LinkUri)) return;
+                if (!target.HasLinkUri || !Address.Web(target.LinkUri)) { PageMenu(view, e); return; }
                 var url = target.LinkUri;
                 void Add(string title, Action action)
                 {
@@ -126,21 +186,23 @@ partial class Browser
                     item.CustomItemSelected += (_, _) => BeginInvoke(action);
                     e.MenuItems.Add(item);
                 }
-                Add("Copiar link limpo", () => Copy(Address.Clean(url)));
-                Add("Abrir em aba privada", () => New(url, true));
-                if (panes.Count < 4) Add("Abrir ao lado", () =>
+                Add("Copy Clean Link", () => Copy(Address.Clean(url)));
+                Add("Open Link in Private Tab", () => New(url, true));
+                if (panes.Count < 4) Add("Open Link in Split View", () =>
                 {
                     var tab = new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private };
                     session.Tabs.Add(tab); Split(tab);
                 });
-                Add("Abrir em segundo plano", () =>
+                Add("Open Link in Background", () =>
                 {
                     session.Tabs.Add(new Page { Profile = p.Profile, Space = p.Space, Url = url, Private = p.Private }); Changed();
                 });
+                PageMenu(view, e);
             };
             c.NewWindowRequested += (_, e) =>
             {
                 e.Handled = true;
+                if (e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { Mail(e.Uri, e.IsUserInitiated); return; }
                 if (p == current && (e.IsUserInitiated || Rules(p).Popups) && Address.Web(e.Uri))
                 {
                     var url = e.Uri; BeginInvoke(() => { if (p.Private) New(url, true); else OpenLink(url); });
@@ -148,6 +210,12 @@ partial class Browser
             };
             c.DownloadStarting += (_, e) =>
             {
+                if (data.AskDownload)
+                {
+                    using var pick = new SaveFileDialog { FileName = Path.GetFileName(e.ResultFilePath), InitialDirectory = Path.GetDirectoryName(e.ResultFilePath) };
+                    if (pick.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
+                    e.ResultFilePath = pick.FileName;
+                }
                 l.Downloads++;
                 bool running = true;
                 var op = e.DownloadOperation;
@@ -179,6 +247,15 @@ partial class Browser
             };
             c.WebMessageReceived += (_, e) =>
             {
+                const string prefix = "\"search-scroll:";
+                var payload = e.WebMessageAsJson;
+                if (!p.Private && !l.Loading && !l.Reading && e.Source == p.Url && e.Source == c.Source && payload.Length < 48
+                   && payload.StartsWith(prefix, StringComparison.Ordinal) && payload.EndsWith('"')
+                   && int.TryParse(payload.AsSpan(prefix.Length..^1), out int y) && y is >= 0 and <= 40000000)
+                {
+                    if (p.ScrollY != y) { p.ScrollY = y; Program.Dirty = true; }
+                    return;
+                }
                 if (picking != p || p != current || e.Source != c.Source || e.WebMessageAsJson.Length > 1024) return;
                 string? css;
                 try { css = JsonSerializer.Deserialize<string>(e.WebMessageAsJson); } catch { return; }
@@ -188,6 +265,7 @@ partial class Browser
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
             InstallShield(p, c, env);
+            if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("scroll.js"));
             await InstallStyles(p, c);
             if (view.IsDisposed) return;
             LoadDocument(c, l, p.Url);
@@ -205,14 +283,17 @@ partial class Browser
         Uri.TryCreate(s, UriKind.Absolute, out var url) && url.IsFile && !url.IsUnc;
     void Go(string raw)
     {
+        if (Address.Internal(raw.Trim()) != null) { OpenOwn(raw.Trim()); return; }
         var url = Address.Resolve(raw, data.Engine);
         if (url == "" || !Address.Web(url)) { System.Media.SystemSounds.Beep.Play(); return; }
         Navigate(url);
     }
     void Navigate(string url)
     {
+        if (Address.Internal(current.Url) != null) { ClearOwn(); current.Title = ""; }
         matches.Hide(); input.Text = url;
-        current.Url = url;
+        if (current.Url != url) current.ScrollY = 0;
+        current.Url = url; DismissAddress();
         if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);
         Changed();

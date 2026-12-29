@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Model.cs" />
+    <Compile Include="../Webmail.cs" />
     <Compile Include="../Transfer.cs" />
+    <Compile Include="../StorePackage.cs" />
   </ItemGroup>
 </Project>

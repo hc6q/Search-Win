@@ -1,0 +1,200 @@
+using System.Drawing.Drawing2D;
+
+namespace Search;
+
+partial class Browser
+{
+    sealed record Choice(int Section, string Title, Action Run, bool? On = null);
+    int settingsSection = 1;
+    bool advancedOpen;
+    static readonly string[] Sections = ["What's New", "General", "Appearance", "Themes", "Tabs", "Browsing", "Spaces & Pins", "Passwords", "Privacy", "Extensions", "Keyboard & Mouse", "About"];
+    static readonly string[] SectionIcons = ["\ue734", "\ue713", "\ue790", "\ueb9f", "\ue8a7", "\ue774", "\ue8f1", "\ue72e", "\ue72e", "\ue74c", "\ue765", "\ue946"];
+    Form Card(string name, int width, int height)
+    {
+        var f = new Form
+        {
+            Text = name,
+            StartPosition = FormStartPosition.CenterParent,
+            Font = Font,
+            ShowInTaskbar = false,
+            FormBorderStyle = FormBorderStyle.None,
+            KeyPreview = true,
+            ForeColor = ink,
+            BackColor = paper,
+            ClientSize = new(Px(width), Px(height))
+        };
+        using var path = Surface.Round(f.ClientRectangle, Px(16));
+        f.Region = new Region(path);
+        f.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var border = Surface.Round(new RectangleF(.5f, .5f, f.ClientSize.Width - 1, f.ClientSize.Height - 1), Px(16));
+            using var pen = new Pen(Surface.Gray(paper.GetBrightness() < .5 ? 61 : 226));
+            e.Graphics.DrawPath(pen, border);
+        };
+        f.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) f.Close(); };
+        var close = Btn("×", f.Close, "Close");
+        close.SetBounds(f.ClientSize.Width - Px(38), Px(9), Px(26), Px(26));
+        f.Controls.Add(close);
+        return f;
+    }
+
+    static readonly string[] SectionIds = ["whatsNew", "general", "appearance", "themes", "tabs", "browsing", "spaces", "passwords", "privacy", "extensions", "keyboard", "about"];
+    void SettingsPage(Panel dialog)
+    {
+        bool dark = paper.GetBrightness() < .5;
+        var rail = Surface.Gray(dark ? 34 : 248);
+        var muted = Surface.Gray(dark ? 148 : 140);
+        var line = Surface.Gray(dark ? 51 : 232);
+        var side = new Panel { BackColor = rail, AutoScroll = true };
+        var divider = new Panel { BackColor = line };
+        var body = new Panel { AutoScroll = true, BackColor = paper };
+        var heading = PageFont(dialog, 17, true);
+        var bold = PageFont(dialog, 13, true);
+        var detail = PageFont(dialog, 11.5f);
+        var captionFont = PageFont(dialog, 10.5f, true);
+        var icons = PageFont(dialog, 12, false, "Segoe MDL2 Assets");
+        var bigIcon = PageFont(dialog, 16, false, "Segoe MDL2 Assets");
+        var title = new Label { AutoSize = true, Font = heading, UseMnemonic = false };
+        var mark = new Label { AutoSize = true, Font = bigIcon };
+        var caption = new Label { Text = "Settings", Font = bold, AutoSize = true, Location = new(Px(15), Px(20)) };
+        var filter = new PromptBox { Prompt = "Find a setting", BorderStyle = BorderStyle.None, ForeColor = ink, BackColor = paper };
+        ownSearch = filter; EditMenu(filter);
+        var field = new AddressSurface { BackColor = paper };
+        field.SetBounds(Px(8), Px(50), Px(180), Px(28)); filter.SetBounds(Px(29), Px(5), Px(118), filter.PreferredHeight);
+        field.Paint += (_, e) =>
+        {
+            TextRenderer.DrawText(e.Graphics, "\ue721", icons, new Point(Px(7), Px(7)), muted);
+            TextRenderer.DrawText(e.Graphics, "Ctrl F", captionFont, new Point(Px(142), Px(7)), muted);
+        };
+        field.Controls.Add(filter); side.Controls.AddRange([caption, field]); dialog.Controls.AddRange([side, divider, body, title, mark]);
+        var rows = new List<Button>();
+        void Fit()
+        {
+            if (dialog.IsDisposed) return;
+            int fullWidth = Math.Max(Px(570), dialog.ClientSize.Width);
+            int width = Math.Min(Px(632), fullWidth - Px(252));
+            int left = Px(196) + (fullWidth - Px(196) - width) / 2;
+            int h = dialog.ClientSize.Height;
+            side.SetBounds(0, 0, Px(196), h);
+            divider.SetBounds(Px(196), 0, 1, h);
+            mark.Location = new Point(left - Px(2), Px(45));
+            title.Location = new Point(left + Px(24), Px(40));
+            body.SetBounds(left, Px(80), width, Math.Max(Px(180), h - Px(98)));
+            foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
+        }
+        void Build()
+        {
+            body.SuspendLayout(); rows.Clear();
+            while (body.Controls.Count > 0) body.Controls[0].Dispose();
+            body.AutoScrollPosition = Point.Empty;
+            string term = filter.Text.Trim();
+            mark.Text = term == "" ? SectionIcons[settingsSection] : "\ue721";
+            title.Text = term == "" ? Sections[settingsSection] : "Search results";
+            int y = 0;
+            var choices = Choices().Where(x => term == "" ? x.Section == settingsSection : (Sections[x.Section] + " " + x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase));
+            string Group(Choice x) => x.Section != 1 ? Sections[x.Section] : x.Title switch { "Save to" or "Ask where to save each file" => "Downloads", "Always on top" => "Advanced", _ => "Your browser" };
+            foreach (var group in choices.GroupBy(Group))
+            {
+                var label = new Label { Text = group.Key.ToUpperInvariant(), Font = captionFont, AutoSize = true, ForeColor = muted, UseMnemonic = false, Location = new(Px(18), y) };
+                var symbol = new Label { Text = group.Key == "Downloads" ? "\ue896" : group.Key == "Advanced" ? "\ue76c" : "\ue774", Font = icons, AutoSize = true, ForeColor = muted, Location = new(0, y + Px(1)) };
+                body.Controls.AddRange([symbol, label]); y += Px(24);
+                if (group.Key == "Advanced" && term == "")
+                {
+                    symbol.Text = advancedOpen ? "\ue70d" : "\ue76c";
+                    label.Text += "  " + group.Count();
+                    label.Cursor = symbol.Cursor = Cursors.Hand;
+                    void Reveal(object? sender, EventArgs args) { advancedOpen = !advancedOpen; Build(); }
+                    label.Click += Reveal; symbol.Click += Reveal;
+                    if (!advancedOpen) continue;
+                }
+                var items = group.ToArray();
+                foreach (var item in items)
+                {
+                    var (captionText, description, actionText, glyph) = item.Title switch
+                    {
+                        "Set Search as default browser" => ("Open links from other apps", "Make Search the browser Mail, Slack and the rest send links to", "Make default", "\ue71b"),
+                        "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient + "    ⌄", "\ue715"),
+                        "Bring things over" => ("Bring things over", "Bookmarks, settings and spaces from another browser or a file", "Bring Things Over…", "\ue8b5"),
+                        "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…", "\ue8b7"),
+                        _ => (item.Title, "", "", SectionIcons[item.Section])
+                    };
+                    var row = Btn("", () =>
+                    {
+                        if (item.Title == "Email links open in") { item.Run(); return; }
+                        item.Run(); Program.Dirty = true;
+                        foreach (var b in Program.Open.ToArray()) { b.Theme(); b.LayoutFrame(); }
+                    });
+                    row.AccessibleName = captionText;
+                    row.TabStop = true;
+                    row.SetBounds(0, y, body.ClientSize.Width, Px(item.Title == "Ask where to save each file" ? 28 : description == "" ? 40 : 52));
+                    row.Paint += (_, e) =>
+                    {
+                        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+                        using var pen = new Pen(line);
+                        bool first = item == items[0], last = item == items[^1];
+                        using var path = Surface.Round(new RectangleF(.5f, first ? .5f : -Px(12), row.Width - 1, row.Height - 1 + (first ? 0 : Px(12)) + (last ? 0 : Px(12))), Px(11));
+                        g.DrawPath(pen, path);
+                        if (!last) g.DrawLine(pen, 1, row.Height - 1, row.Width - 1, row.Height - 1);
+                        int mid = row.Height / 2;
+                        if (item.Title != "Ask where to save each file") Surface.Fill(g, new Rectangle(Px(14), mid - Px(13), Px(26), Px(26)), Px(6), selected);
+                        var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+                        if (item.Title != "Ask where to save each file") TextRenderer.DrawText(g, glyph, icons, new Rectangle(Px(14), 0, Px(26), row.Height), ink, flags | TextFormatFlags.HorizontalCenter);
+                        int width = actionText == "" ? Px(42) : TextRenderer.MeasureText(actionText, detail).Width + Px(14);
+                        int remaining = Math.Max(Px(20), row.Width - width - Px(78));
+                        TextRenderer.DrawText(g, captionText, Font, new Rectangle(Px(52), description == "" ? 0 : -Px(8), remaining, row.Height), ink, flags);
+                        if (description != "") TextRenderer.DrawText(g, description, detail, new Rectangle(Px(52), Px(9), remaining, row.Height), muted, flags);
+                        if (item.On is bool on)
+                        {
+                            var r = new Rectangle(row.Width - Px(44), mid - Px(9), Px(30), Px(18));
+                            Surface.Fill(g, r, Px(9), on ? ink : Surface.Gray(dark ? 76 : 215));
+                            using var dot = new SolidBrush(on ? paper : Color.White);
+                            g.FillEllipse(dot, r.Left + Px(on ? 14 : 2), r.Top + Px(2), Px(14), Px(14));
+                        }
+                        else if (actionText != "")
+                        {
+                            var r = new Rectangle(row.Width - width - Px(14), mid - Px(12), width, Px(24));
+                            bool primary = actionText == "Make default";
+                            using var pill = Surface.Round(r, Px(12));
+                            if (primary) Surface.Fill(g, r, Px(12), ink); else if (item.Title == "Email links open in") Surface.Fill(g, r, Px(6), selected); else g.DrawPath(pen, pill);
+                            TextRenderer.DrawText(g, actionText, detail, r, primary ? paper : ink, flags | TextFormatFlags.HorizontalCenter);
+                        }
+                        else TextRenderer.DrawText(g, "›", heading, new Point(row.Width - Px(26), mid - Px(12)), muted);
+                    };
+                    body.Controls.Add(row); rows.Add(row); y += row.Height;
+                }
+                y += Px(20);
+            }
+            if (y == 0) body.Controls.Add(new Label { Text = "No results", AutoSize = true, ForeColor = muted });
+            body.ResumeLayout(true); side.Invalidate(true); Fit();
+        }
+        int top = 90;
+        for (int index = 0; index < Sections.Length; index++)
+        {
+            int section = index;
+            if (index is 7 or 11)
+            {
+                var rule = new Panel { BackColor = line }; rule.SetBounds(Px(18), Px(top + 7), Px(160), 1); side.Controls.Add(rule); top += 17;
+            }
+            var b = Btn("", () =>
+            {
+                settingsSection = section; current.Url = "search://settings/" + SectionIds[section]; Program.Dirty = true;
+                if (filter.TextLength == 0) Build(); else filter.Clear();
+            });
+            b.AccessibleName = Sections[section]; b.BackColor = rail;
+            b.SetBounds(Px(8), Px(top), Px(180), Px(30));
+            b.Paint += (_, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                bool active = section == settingsSection && filter.Text.Length == 0;
+                if (active) Surface.Fill(e.Graphics, b.ClientRectangle, Px(8), paper);
+                var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(e.Graphics, SectionIcons[section], icons, new Rectangle(Px(11), 0, Px(18), b.Height), active ? ink : muted, flags);
+                TextRenderer.DrawText(e.Graphics, Sections[section], active ? bold : Font, new Rectangle(Px(35), 0, Px(145), b.Height), active ? ink : muted, flags);
+            };
+            side.Controls.Add(b); top += 32;
+        }
+        dialog.Resize += (_, _) => Fit();
+        filter.TextChanged += (_, _) => Build(); Fit(); Build(); filter.Focus();
+    }
+}

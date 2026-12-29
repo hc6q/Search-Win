@@ -19,10 +19,12 @@ public class Page
     public string Space { get; set; } = "Principal";
     public string Group { get; set; } = "";
     public string Profile { get; set; } = "Default";
+    public int ScrollY { get; set; }
     public double Zoom { get; set; } = 1;
     public bool Private;
+    public bool Draft;
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "Nova aba";
+    public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
     public string Host => Address.Host(Url);
     public Page Copy() => (Page)MemberwiseClone();
@@ -32,19 +34,47 @@ public class Session
 {
     public List<Page> Tabs { get; set; } = [];
     public List<int> SplitTabs { get; set; } = [];
+    public List<double> Dividers { get; set; } = [];
+    public static bool ValidDividers(IReadOnlyList<double> cuts, int count)
+    {
+        if (count is < 2 or > 4 || cuts.Count != count - 1) return false;
+        double prior = 0;
+        foreach (double cut in cuts)
+        {
+            if (!double.IsFinite(cut) || cut < prior + .08999 || cut > .91001) return false;
+            prior = cut;
+        }
+        return true;
+    }
     public int Selected { get; set; }
     public string Space { get; set; } = "Principal";
     public string Profile { get; set; } = "Default";
     public bool Side { get; set; } = true;
     public bool Folded { get; set; }
+    public bool RightSide { get; set; }
+    public int SideWidth { get; set; } = 232;
     [System.Text.Json.Serialization.JsonIgnore]
-    public List<Page> Visible => Tabs.Where(t => t.Space == Space && t.Profile == Profile).OrderByDescending(t => t.Pinned).ToList();
-    public Session Snapshot(Page? current, IEnumerable<Page>? panes = null)
+    public List<Page> Visible
+    {
+        get
+        {
+            // Stable partition without sorting or allocating an index for every tab.
+            var result = new List<Page>(Math.Min(Tabs.Count, 128));
+            foreach (var page in Tabs)
+                if (page.Pinned && page.Profile == Profile && page.Space == Space) result.Add(page);
+            foreach (var page in Tabs)
+                if (!page.Pinned && page.Profile == Profile && page.Space == Space) result.Add(page);
+            return result;
+        }
+    }
+    public Session Snapshot(Page? current, IEnumerable<Page>? panes = null, IReadOnlyList<double>? cuts = null)
     {
         var copy = (Session)MemberwiseClone();
-        copy.Tabs = Tabs.Where(t => !t.Private).ToList();
+        copy.Tabs = Tabs.Where(t => !t.Private && !t.Draft).ToList();
         copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
-        copy.Selected = Math.Max(0, copy.Tabs.IndexOf(current!));
+        copy.Dividers = cuts != null && ValidDividers(cuts, copy.SplitTabs.Count) ? [.. cuts] : [];
+        int selected = copy.Tabs.IndexOf(current!);
+        copy.Selected = selected >= 0 ? selected : copy.SplitTabs.FirstOrDefault();
         return copy;
     }
 }
@@ -82,6 +112,9 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool Cards { get; set; } = true;
+    public string MailClient { get; set; } = Webmail.Clients[0];
+    public bool AskDownload { get; set; }
     public bool BookmarksBar { get; set; }
     public bool GlobalKey { get; set; }
     public bool Suggestions { get; set; }
@@ -110,6 +143,19 @@ public static class Address
         "https://kagi.com/search?q=%s",
         "https://search.brave.com/search?q=%s",
         "https://www.qwant.com/?q=%s"];
+    public static string? Internal(string url)
+    {
+        if (!url.StartsWith("search://", StringComparison.OrdinalIgnoreCase) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var parsed) || parsed.UserInfo != "" || !parsed.IsDefaultPort) return null;
+        return parsed.Host switch
+        {
+            "settings" => "Settings",
+            "bookmarks" => "Bookmarks",
+            "history" => "History",
+            "downloads" => "Downloads",
+            _ => null
+        };
+    }
     public static bool Web(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u)
         && u.Scheme is "https" or "http" && u.UserInfo.Length == 0 && !s.Contains('\\');
     public static string Host(string s) => Web(s) ? new Uri(s).IdnHost : "";

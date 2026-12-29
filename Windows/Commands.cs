@@ -14,7 +14,7 @@ partial class Browser
     void FocusAddress()
     {
         if (full) FullScreen();
-        input.Focus(); input.SelectAll(); LayoutFrame();
+        editing = true; PositionAddress(); input.Focus(); input.SelectAll();
     }
     async void Suggest()
     {
@@ -57,7 +57,7 @@ partial class Browser
     void InputKeys(object? sender, KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Enter) Accept();
-        else if (e.KeyCode == Keys.Escape) { matches.Hide(); input.Text = current.Url; active?.View.Focus(); }
+        else if (e.KeyCode == Keys.Escape) { DismissAddress(); active?.View.Focus(); }
         else if (matches.Visible && e.KeyCode is Keys.Up or Keys.Down)
             matches.SelectedIndex = Math.Clamp(matches.SelectedIndex + (e.KeyCode == Keys.Up ? -1 : 1), -1, matches.Items.Count - 1);
         else return;
@@ -165,6 +165,7 @@ partial class Browser
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == (Keys.Control | Keys.F) && own != null) { ownSearch?.Focus(); ownSearch?.SelectAll(); return true; }
         if (!Command(keyData, out var action)) return base.ProcessCmdKey(ref msg, keyData);
         action(); return true;
     }
@@ -180,7 +181,7 @@ partial class Browser
         full = !full;
         if (full) previous = WindowState;
         WindowState = FormWindowState.Normal;
-        FormBorderStyle = full ? FormBorderStyle.None : FormBorderStyle.Sizable;
+        MaximizedBounds = full ? Screen.FromControl(this).Bounds : Screen.FromControl(this).WorkingArea;
         WindowState = full ? FormWindowState.Maximized : previous;
         LayoutFrame();
     }
@@ -189,62 +190,101 @@ partial class Browser
         using var dlg = new OpenFileDialog();
         if (dlg.ShowDialog(this) == DialogResult.OK && !new Uri(dlg.FileName).IsUnc) Navigate(new Uri(dlg.FileName).AbsoluteUri);
     }
-    void MenuList()
-    {
-        var m = new ContextMenuStrip();
-        void Item(string name, Action action) => m.Items.Add(name, null, (_, _) => action());
-        Item("Abas e comandos…", () => Pick("Comandos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x => x.Value.action()));
-        Item("Nova janela", () => Program.Window());
-        Item("Nova aba privada", () => New("", true));
-        Item("Opções da aba", () => TabMenu(current));
-        Item("Adicionar painel", () => Split());
-        Item("Espaços e perfis", Spaces);
-        Item("Opções deste site", SiteMenu);
-        m.Items.Add(new ToolStripSeparator());
-        Item("Favoritos", Bookmarks); Item("Histórico", History); Item("Downloads", Downloads);
-        Item("Adicionar favorito", Bookmark);
-        Item("Modo de leitura", Reader);
-        Item("Capturar página", Screenshot);
-        Item("Salvar PDF", Pdf);
-        Item("Extensões", Extensions);
-        Item("Configurações", Settings);
-        m.Show(menu, 0, menu.Height);
-    }
     void TabMenu(Page p)
     {
-        var m = new ContextMenuStrip();
-        void Item(string name, Action action) => m.Items.Add(name, null, (_, _) => { action(); Changed(); });
-        Item(p.Pinned ? "Desafixar" : "Fixar", () => { p.Pinned = !p.Pinned; p.Home = p.Pinned ? p.Url : ""; });
-        if (p.Pinned && p.Home != "" && p.Home != p.Url) Item("Voltar à página fixada", () => { SelectPage(p); Navigate(p.Home); });
-        Item(p.Muted ? "Ativar áudio" : "Silenciar", () => { p.Muted = !p.Muted; if (live.GetValueOrDefault(p)?.Core is { } c) c.IsMuted = p.Muted; });
-        Item("Renomear", () => p.Alias = Ask("Nome da aba", p.Alias) ?? p.Alias);
-        Item("Grupo", () => p.Group = Ask("Grupo da aba", p.Group) ?? p.Group);
-        Item("Mover para espaço", () => { if (Ask("Espaço", p.Space) is { Length: > 0 } name) { p.Space = name; panes.Clear(); SelectPage(p); } });
-        Item("Duplicar", () => New(p.Url, p.Private));
-        Item("Copiar link limpo", () => Copy(Address.Clean(p.Url)));
-        Item("Adicionar à divisão", () => Split(p));
-        Item("Separar painéis", () => { panes.Clear(); SelectPage(p); });
-        Item("Fechar outras", () => { SelectPage(p); foreach (var t in session.Visible.Where(t => t != p && !t.Pinned)) ClosePage(t); });
-        Item("Fechar", () => ClosePage(p));
-        m.Show(Cursor.Position);
+        var menu = Popup();
+        PopulateTabMenu(menu, p);
+        menu.Show(Cursor.Position);
+    }
+    void PopulateTabMenu(ToolStrip menu, Page p)
+    {
+        void Item(string title, Action action, bool enabled = true) => Entry(menu, title, () =>
+        {
+            if (!session.Tabs.Contains(p)) return;
+            action(); Changed();
+        }, enabled: enabled);
+        bool page = p.Url != "";
+        if (!p.Pinned)
+        {
+            var group = Branch(menu, "Move to Group");
+            Entry(group, "New Group…", () => { if (Ask("New Group", p.Group) is { Length: > 0 } name) { p.Group = name; Changed(); } });
+            foreach (string g in session.Visible.Select(t => t.Group).Where(g => g != "").Distinct())
+                Entry(group, g, () => { p.Group = g; Changed(); }, check: p.Group == g);
+            if (p.Group != "") { Rule(group); Entry(group, "Remove from Group", () => { p.Group = ""; Changed(); }); }
+            if (!p.Private) Item("Pin", () => { p.Pinned = true; p.Home = p.Url; }, page);
+        }
+        else
+        {
+            if (p.Home != "" && p.Home != p.Url) Item("Back to Pinned Page", () => { SelectPage(p); Navigate(p.Home); });
+            Item("Replace Pinned Page with Current URL", () => p.Home = p.Url, p.Home != p.Url);
+            Item("Unpin", () => { p.Pinned = false; p.Home = ""; });
+        }
+        var move = Branch(menu, "Move to Space");
+        void MovePage(string name) { p.Space = name; panes.Clear(); SelectPage(p); }
+        foreach (string name in SpaceNames().Where(n => n != p.Space)) Entry(move, name, () => MovePage(name));
+        Rule(move);
+        Entry(move, "New Space…", () => { if (Ask("New Space") is { Length: > 0 } name) MovePage(name); });
+        if (panes.Contains(p) && panes.Count > 1)
+        {
+            Item("Swap Pages", () => { int i = panes.IndexOf(p), j = (i + 1) % panes.Count; (panes[i], panes[j]) = (panes[j], panes[i]); Arrange(); });
+            if (panes.Count > 2) Item("Remove from Split View", () => { panes.Remove(p); SelectPage(panes[0]); });
+            Item("Separate Split Tabs", () => { panes.Clear(); SelectPage(p); });
+        }
+        else Item(panes.Count > 1 ? "Add to Split View" : "Open in Split View", () => Split(p == current ? null : p), panes.Count < 4);
+        if (!p.Private && !p.Pinned) Item("Move to New Window", () =>
+        {
+            Program.Window(new Session { Tabs = [p.Copy()], Profile = p.Profile, Space = p.Space, Side = session.Side });
+            ClosePage(p, false);
+        }, page && (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
+        Rule(menu);
+        Item("Rename…", () => p.Alias = Ask("Rename", p.Label) ?? p.Alias);
+        Item("Duplicate", () => New(p.Url, p.Private), page);
+        Item("Bookmark This Tab", () => { SelectPage(p); Bookmark(); }, Address.Web(p.Url));
+        Item("Site Information…", () => { SelectPage(p); SiteMenu(); }, live.GetValueOrDefault(p)?.Core != null && p.Host != "");
+        Item("Copy Address", () => Copy(p.Url), page);
+        Item("Copy as Markdown Link", () => Copy("[" + p.Label.Replace("]", "\\]") + "](" + p.Url.Replace(")", "%29") + ")"), page);
+        Item("Copy Clean Link", () => Copy(Address.Clean(p.Url)), page);
+        Item(p.Muted ? "Unmute Tab" : "Mute Tab", () => { p.Muted = !p.Muted; if (live.GetValueOrDefault(p)?.Core is { } core) core.IsMuted = p.Muted; });
+        if (live.TryGetValue(p, out var l) && l.Core is { } c)
+        {
+            Item("Put to Sleep", async () =>
+            {
+                if (panes.Contains(p) || l.View.IsDisposed) return;
+                try { l.Suspended = await c.TrySuspendAsync(); if (l.Suspended && panes.Contains(p) && !l.View.IsDisposed) { c.Resume(); l.Suspended = false; } }
+                catch (InvalidOperationException) { }
+            }, !panes.Contains(p) && !l.Loading && !l.Suspended && l.Downloads == 0 && !c.IsDocumentPlayingAudio);
+        }
+        Rule(menu);
+        Item("Close Tab", () => ClosePage(p));
+        var order = session.Visible;
+        int at = order.IndexOf(p);
+        void CloseRange(string label, IEnumerable<Page> range)
+        {
+            Page[] targets = range.Where(t => t != p && !t.Pinned).ToArray();
+            Item(label, () => { SelectPage(p); foreach (var t in targets) ClosePage(t); }, targets.Length > 0);
+        }
+        CloseRange("Close Other Tabs", order);
+        CloseRange(session.Side ? "Close Tabs Above" : "Close Tabs to the Left", order.Take(at));
+        CloseRange(session.Side ? "Close Tabs Below" : "Close Tabs to the Right", order.Skip(at + 1));
+        CommandItem(menu, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
     }
     IEnumerable<string> SpaceNames() => session.Tabs.Where(p => p.Profile == session.Profile).Select(p => p.Space).Distinct();
-    void NewSpace() { if (Ask("Novo espaço") is { Length: > 0 } s) Switch(s, session.Profile); }
-    void Spaces()
+    void NewSpace() { if (Ask("New Space") is { Length: > 0 } s) Switch(s, session.Profile); }
+    void Spaces() { var m = Popup(); PopulateSpaces(m); m.Show(Cursor.Position); }
+    void PopulateSpaces(ToolStrip m)
     {
-        var m = new ContextMenuStrip();
-        foreach (var name in SpaceNames()) m.Items.Add("◇   " + name, null, (_, _) => Switch(name, session.Profile));
-        m.Items.Add("Exportar espaço", null, (_, _) => ExportSpace());
-        m.Items.Add("Importar espaço", null, (_, _) => ImportSpace());
-        m.Items.Add("+ Espaço", null, (_, _) => NewSpace());
-        m.Items.Add(new ToolStripSeparator());
-        foreach (var name in data.Profiles.Keys) m.Items.Add("●   " + name, null, (_, _) => Switch(session.Tabs.FirstOrDefault(t => t.Profile == name)?.Space ?? "Principal", name));
-        m.Items.Add("+ Perfil", null, (_, _) =>
+        foreach (var name in SpaceNames()) Entry(m, name, () => Switch(name, session.Profile), check: name == session.Space);
+        Rule(m);
+        Entry(m, "New Space…", NewSpace);
+        Entry(m, "Export Space…", ExportSpace);
+        Entry(m, "Import Space…", ImportSpace);
+        Rule(m);
+        foreach (var name in data.Profiles.Keys) Entry(m, name, () => Switch(session.Tabs.FirstOrDefault(t => t.Profile == name)?.Space ?? "Principal", name), check: name == session.Profile);
+        Entry(m, "New Profile…", () =>
         {
-            if (Ask("Perfil · letras, números, _ ou -") is not string name || !Regex.IsMatch(name, "^[a-zA-Z0-9_-]{1,48}$") ||
-                data.Profiles.Keys.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
+            if (Ask("Profile · letters, numbers, _ or -") is not string name || !Regex.IsMatch(name, "^[a-zA-Z0-9_-]{1,48}$") ||
+               data.Profiles.Keys.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
             data.Profiles.Add(name, new()); Switch("Principal", name);
         });
-        m.Show(Cursor.Position);
     }
 }

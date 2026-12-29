@@ -1,41 +1,169 @@
+using System.Drawing.Drawing2D;
 namespace Search;
 
-// One HWND for the whole strip. Session restore never creates a control per tab.
+static class Surface
+{
+    public static Color Gray(int value) => Color.FromArgb(value, value, value);
+    public static GraphicsPath Round(RectangleF r, float radius)
+    {
+        float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+        var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure(); return path;
+    }
+    public static void Fill(Graphics g, Rectangle r, float radius, Color color)
+    {
+        using var shape = Round(r, radius);
+        using var brush = new SolidBrush(color);
+        g.FillPath(brush, shape);
+    }
+}
+
+// Design.swift, Side.swift: draw only visible tiles and rows in one native window.
 sealed class TabStrip : Panel
 {
     List<Page> pages = [];
     Page? selected, hover, pressed;
-    Point origin;
-    bool vertical;
-    int extent;
+    public bool Cards;
+    public bool RightColumn;
+    bool vertical, plusHover, plusDown, closeDown;
+    int pins, columns, rowsTop, extent, offset, maximum;
     readonly ToolTip tooltip = new();
     public event Action<Page, MouseButtons>? Choose;
     public event Action<Page, Page>? Reorder;
     public event Action<Page>? Divide;
+    public event Action? AddPage, DragFrame, EmptyMenu;
+    public Func<Page, Image?>? IconFor;
+    int U(int value) => (int)Math.Round(value * DeviceDpi / 96d);
+    bool Dark => BackColor.GetBrightness() < .5;
     public TabStrip()
     {
-        AutoScroll = true; DoubleBuffered = true; ResizeRedraw = true;
-        MouseLeave += (_, _) => { hover = null; Invalidate(); };
+        pulse.Tick += (_, _) => Animate();
+        AutoScroll = false; DoubleBuffered = true; ResizeRedraw = true;
+        MouseLeave += (_, _) => { hover = null; plusHover = false; Invalidate(); };
         Scroll += (_, _) => Invalidate();
     }
-    int Offset => vertical ? -AutoScrollPosition.Y : -AutoScrollPosition.X;
-    int Length => vertical ? ClientSize.Height : ClientSize.Width;
-    Page? At(Point pt)
+    int Offset => offset;
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 15 };
+    Rectangle origin, destination, highlight;
+    long started, wheelStart;
+    int wheelFrom, wheelTarget;
+    bool Motion => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession;
+    void StopMotion()
     {
-        if (extent <= 0 || !ClientRectangle.Contains(pt)) return null;
-        return pages.ElementAtOrDefault(((vertical ? pt.Y : pt.X) + Offset) / extent);
+        pulse.Stop();
+        highlight = Rectangle.Empty;
+        wheelStart = 0;
+    }
+    void Animate()
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (wheelStart != 0)
+        {
+            double t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(wheelStart, now).TotalSeconds / .145);
+            offset = wheelTarget + (int)Math.Round((wheelFrom - wheelTarget) * Math.Pow(1 - t, 3));
+            if (t >= 1) wheelStart = 0;
+            var point = PointToClient(Cursor.Position);
+            int index = IndexAt(point);
+            hover = pages.ElementAtOrDefault(index);
+            plusHover = index == pages.Count;
+            Invalidate();
+        }
+        if (!highlight.IsEmpty)
+        {
+            // Design.Motion.glideSpring. Solve the damped spring at the actual frame time.
+            const double damping = .82;
+            double t = System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalSeconds;
+            double omega = 2 * Math.PI / .34, w = omega * Math.Sqrt(1 - damping * damping);
+            double remaining = Math.Exp(-damping * omega * t) * (Math.Cos(w * t) + damping * omega / w * Math.Sin(w * t));
+            int Blend(int a, int b) => b + (int)Math.Round((a - b) * remaining);
+            var old = highlight;
+            highlight = new(Blend(origin.X, destination.X), Blend(origin.Y, destination.Y), destination.Width, destination.Height);
+            var dirty = Rectangle.Union(old, highlight);
+            if (t >= .35) { dirty = Rectangle.Union(dirty, destination); highlight = Rectangle.Empty; }
+            dirty.Inflate(2, 2);
+            Invalidate(dirty);
+        }
+        if (wheelStart == 0 && highlight.IsEmpty) pulse.Stop();
+    }
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        int goal = Math.Clamp((wheelStart == 0 ? offset : wheelTarget) - e.Delta * U(90) / 120, 0, maximum);
+        StopMotion();
+        tooltip.SetToolTip(this, "");
+        if (Motion && Math.Abs(e.Delta) >= 120 && goal != offset)
+        {
+            wheelFrom = offset; wheelTarget = goal;
+            wheelStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            pulse.Start();
+        }
+        else offset = goal;
+        Invalidate();
+        base.OnMouseWheel(e);
+    }
+    int Length => vertical ? ClientSize.Height : ClientSize.Width;
+    Rectangle Cell(int i)
+    {
+        if (!vertical)
+        {
+            int x = i < pins ? i * U(38) : pins * U(38) + (i - pins) * extent;
+            return new(x - Offset, U(3), i < pins ? U(34) : i == pages.Count ? U(30) : extent - U(2), U(28));
+        }
+        if (i < pins) return new(U(10) + i % columns * U(38), i / columns * U(38) - Offset, U(34), U(34));
+        return new(U(10), rowsTop + (i - pins) * extent - Offset, ClientSize.Width - U(20), U(28));
+    }
+    int IndexAt(Point pt)
+    {
+        if (extent == 0 || !ClientRectangle.Contains(pt)) return -1;
+        int along = (vertical ? pt.Y : pt.X) + Offset;
+        int i;
+        if (vertical && along < rowsTop)
+        {
+            int col = (pt.X - U(10)) / U(38);
+            if (col >= columns) return -1;
+            i = along / U(38) * columns + col;
+            if (i >= pins) return -1;
+        }
+        else if (!vertical && along < pins * U(38)) i = along / U(38);
+        else i = pins + (along - rowsTop) / extent;
+        return i <= pages.Count && Cell(i).Contains(pt) ? i : -1;
     }
     public void Display(List<Page> items, Page current, bool side)
     {
         bool reveal = selected != current || vertical != side;
+        var previous = selected;
+        int oldOffset = offset;
+        int oldIndex = reveal && previous != null && vertical == side && pages.Count == items.Count ? pages.IndexOf(previous) : -1;
+        var from = oldIndex < 0 ? Rectangle.Empty : highlight.IsEmpty ? Cell(oldIndex) : highlight;
+        bool resized = vertical != side || pages.Count != items.Count;
         pages = items; selected = current; vertical = side;
-        extent = (side ? 34 : 178) * DeviceDpi / 96;
-        AutoScrollMinSize = side ? new(0, extent * pages.Count) : new(extent * pages.Count, 0);
-        if (reveal && Length > 0)
+        pins = items.TakeWhile(p => p.Pinned).Count();
+        extent = side ? U(30) : Math.Clamp((ClientSize.Width - pins * U(38) - U(32)) / Math.Max(1, items.Count - pins), U(84), U(188));
+        columns = Math.Max(1, (Width - U(20) + U(4)) / U(38));
+        rowsTop = side ? (pins == 0 ? 0 : ((pins + columns - 1) / columns) * U(38) + U(6)) : pins * U(38);
+        int length = rowsTop + extent * (items.Count - pins) + (side ? U(30) : U(32));
+        maximum = Math.Max(0, length - Length);
+        offset = Math.Clamp(offset, 0, maximum);
+        if (reveal && Length > 0 && items.IndexOf(current) is int index && index >= 0)
         {
-            int pos = extent * items.IndexOf(current);
-            int offset = pos < Offset ? pos : Math.Max(Offset, pos + extent - Length);
-            AutoScrollPosition = side ? new(0, offset) : new(offset, 0);
+            var cell = Cell(index);
+            int low = side ? cell.Top : cell.Left, high = side ? cell.Bottom : cell.Right;
+            int target = Offset + (low < 0 ? low : Math.Max(0, high - Length));
+            offset = Math.Clamp(target, 0, maximum);
+        }
+        if (reveal || resized || offset != oldOffset || (!highlight.IsEmpty && (items.IndexOf(current) is int pos && (pos < 0 || Cell(pos) != destination)))) StopMotion();
+        if (oldIndex >= pins && items[oldIndex] == previous && offset == oldOffset && from.IntersectsWith(ClientRectangle) && Motion)
+        {
+            int to = items.IndexOf(current);
+            if (to >= pins && from.Size == Cell(to).Size)
+            {
+                origin = highlight = from; destination = Cell(to);
+                started = System.Diagnostics.Stopwatch.GetTimestamp();
+                pulse.Start();
+            }
         }
         Invalidate();
     }
@@ -43,62 +171,122 @@ sealed class TabStrip : Panel
     {
         base.OnPaint(e);
         if (extent <= 0) return;
-        using var fill = new SolidBrush(ForeColor.GetBrightness() > .5 ? Color.FromArgb(60, 60, 63) : Color.FromArgb(236, 236, 238));
-        int pad = 6 * DeviceDpi / 96;
-        for (int i = Offset / extent; i < pages.Count && i * extent < Offset + Length; i++)
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
+        var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
+        var muted = Surface.Gray(Dark ? 148 : 140);
+        var faint = Surface.Gray(Dark ? 82 : 212);
+        using var font = new Font("Segoe UI Semibold", U(13), FontStyle.Regular, GraphicsUnit.Pixel);
+        using var small = new Font("Segoe UI", U(8), FontStyle.Bold, GraphicsUnit.Pixel);
+        const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+        if (!highlight.IsEmpty) Surface.Fill(g, highlight, U(9), wash);
+        void Draw(int i)
         {
-            int start = i * extent - Offset;
-            var bounds = vertical ? new Rectangle(pad, start + 1, ClientSize.Width - 2 * pad, extent - 2)
-                : new Rectangle(start + 1, 1, extent - 2, 34 * DeviceDpi / 96 - 2);
-            Page p = pages[i];
-            if (p == selected || p == hover) e.Graphics.FillRectangle(fill, bounds);
-            bounds.Inflate(-pad, 0);
-            var text = (p.Private ? "◈ " : "") + (p.Pinned ? "◆ " : "") + (p.Muted ? "♪× " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
-            if (p == hover)
+            var cell = Cell(i);
+            if (!cell.IntersectsWith(e.ClipRectangle)) return;
+            bool plus = i == pages.Count, pin = i < pins;
+            var p = plus ? null : pages[i];
+            bool active = p != null && p == selected, hot = plus ? plusHover : hover == p;
+            if (pin || active && highlight.IsEmpty || hot && !active && !cell.IntersectsWith(highlight)) Surface.Fill(g, cell, U(9), active ? wash : pin && hot ? wash : hoverFill);
+            int mid = cell.Y + cell.Height / 2;
+            int cx = pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);
+            var color = active ? ForeColor : plus && !hot ? faint : muted;
+            var icon = new Rectangle(cx - U(7), mid - U(7), U(15), U(15));
+            if (plus)
             {
-                var close = bounds; close.X = bounds.Right - pad * 3; close.Width = pad * 3;
-                TextRenderer.DrawText(e.Graphics, "×", Font, close, ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                bounds.Width -= pad * 4;
+                using var pen = new Pen(color, Math.Max(1, U(1)));
+                g.DrawLine(pen, cx - U(4), mid, cx + U(4), mid);
+                g.DrawLine(pen, cx, mid - U(4), cx, mid + U(4));
             }
-            TextRenderer.DrawText(e.Graphics, text, Font, bounds, ForeColor, TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+            else if (Address.Internal(p!.Url) is string internalTitle)
+            {
+                using var symbol = new Font("Segoe MDL2 Assets", U(12), GraphicsUnit.Pixel);
+                string glyph = internalTitle switch { "Settings" => "\ue713", "Bookmarks" => "\ue82d", "History" => "\ue81c", _ => "\ue896" };
+                TextRenderer.DrawText(g, glyph, symbol, icon, color, flags | TextFormatFlags.HorizontalCenter);
+            }
+            else if (Cards && p.Url == "" && p.Title == "" && !p.Private) { }
+            else if (p.Private)
+            {
+                TextRenderer.DrawText(g, "◈", font, icon, color, flags | TextFormatFlags.HorizontalCenter);
+            }
+            else if (IconFor?.Invoke(p) is Image image)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(image, icon);
+            }
+            else
+            {
+                if (!pin) Surface.Fill(g, icon, U(3), Surface.Gray(Dark ? 53 : 241));
+                string domain = p.Host;
+                if (domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) domain = domain[4..];
+                string name = domain.Length > 0 ? domain : p.Label.TrimStart();
+                string initial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
+                TextRenderer.DrawText(g, initial, pin ? font : small, pin ? cell : icon, pin ? Surface.Gray(Dark ? 145 : 193) : muted, flags | TextFormatFlags.HorizontalCenter);
+            }
+            if (pin || plus && !vertical) return;
+            int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
+            var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (hot && !plus ? 25 : 10)), cell.Height);
+            string text = plus ? "New tab" : (p!.Muted ? "♪×  " : "") + (p.Group == "" ? "" : p.Group + "  /  ") + p.Label;
+            TextRenderer.DrawText(g, text, font, label, color, flags);
+            if (hot && !plus)
+            {
+                using var pen = new Pen(muted, Math.Max(1, U(1)));
+                int x = cell.Right - U(14), r = U(3);
+                g.DrawLine(pen, x - r, mid - r, x + r, mid + r); g.DrawLine(pen, x - r, mid + r, x + r, mid - r);
+            }
         }
+        if (maximum > 0 && (hover != null || plusHover))
+        {
+            int size = Math.Max(U(20), Length * Length / (Length + maximum));
+            int start = (int)((Length - size) * (double)offset / maximum);
+            Surface.Fill(g, vertical ? new Rectangle(RightColumn ? U(6) : Width - U(8), start, U(3), size) : new Rectangle(start, Height - U(3), size, U(2)), U(1), faint);
+        }
+        int firstPin = Offset / U(38) * (vertical ? columns : 1);
+        int lastPin = Math.Min(pins, ((Offset + Length) / U(38) + 1) * (vertical ? columns : 1));
+        for (int i = firstPin; i < lastPin; i++) Draw(i);
+        int first = pins + Math.Max(0, (Offset - rowsTop) / extent);
+        for (int i = first; i <= pages.Count && (i - pins) * extent + rowsTop < Offset + Length; i++) Draw(i);
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        origin = e.Location; pressed = At(origin);
+        int i = IndexAt(e.Location);
+        pressed = pages.ElementAtOrDefault(i); plusDown = i == pages.Count;
+        closeDown = i >= pins && i < pages.Count && e.X > Cell(i).Right - U(24);
+        if (i < 0 && e.Button == MouseButtons.Left) DragFrame?.Invoke();
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        var p = At(e.Location);
-        if (p == hover) return;
-        hover = p;
+        int index = IndexAt(e.Location);
+        var p = pages.ElementAtOrDefault(index);
+        if (p == hover && plusHover == (index == pages.Count)) return;
+        hover = p; plusHover = index == pages.Count;
         tooltip.SetToolTip(this, p == null ? "" : p.Label + "\n" + p.Url);
         Invalidate();
     }
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        int index = IndexAt(e.Location);
+        if (e.Button == MouseButtons.Right && pressed == null) { EmptyMenu?.Invoke(); return; }
+        if (plusDown && index == pages.Count && e.Button == MouseButtons.Left) AddPage?.Invoke();
+        plusDown = false;
         if (pressed is not Page source) return;
         pressed = null;
-        var p = At(e.Location);
+        var p = pages.ElementAtOrDefault(index);
         if (p == null)
         {
-            if (e.Button == MouseButtons.Left && (vertical ? e.X > Width : e.Y > Height)) Divide?.Invoke(source);
+            if (e.Button == MouseButtons.Left && (vertical ? (RightColumn ? e.X < 0 : e.X > Width) : e.Y > Height)) Divide?.Invoke(source);
             return;
         }
-        if (p != source)
-        {
-            if (e.Button == MouseButtons.Left) Reorder?.Invoke(source, p);
-            return;
-        }
-        int right = vertical ? ClientSize.Width : (pages.IndexOf(p) + 1) * extent - Offset;
-        Choose?.Invoke(p, e.Button == MouseButtons.Left && e.X > right - 32 * DeviceDpi / 96 ? MouseButtons.Middle : e.Button);
+        if (p != source) { if (e.Button == MouseButtons.Left) Reorder?.Invoke(source, p); return; }
+        Choose?.Invoke(p, e.Button == MouseButtons.Left && closeDown ? MouseButtons.Middle : e.Button);
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) tooltip.Dispose();
+        if (disposing) { pulse.Dispose(); tooltip.Dispose(); }
         base.Dispose(disposing);
     }
 }
