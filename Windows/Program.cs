@@ -100,6 +100,8 @@ sealed class Live
 {
     public required WebView2 View;
     public Bitmap? Favicon;
+    public Color[]? Palette;
+    public int Navigation;
     public DateTime Last = DateTime.UtcNow;
     public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
@@ -162,7 +164,9 @@ partial class Browser : Form
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         SetFrame();
+        SetupToolbar();
         InstallCompact();
+        InstallStoreButton();
         EditMenu(input);
         input.Enter += (_, _) => input.SelectAll();
 
@@ -185,7 +189,7 @@ partial class Browser : Form
         tabs.Reorder += (from, to) =>
         {
             int destination = session.Tabs.IndexOf(to);
-            session.Tabs.Remove(from); from.Pinned = to.Pinned;
+            session.Tabs.Remove(from); from.Pinned = to.Pinned; from.PinRow = to.PinRow;
             session.Tabs.Insert(destination, from); Changed();
         };
         stage.Resize += (_, _) => Arrange();
@@ -263,6 +267,7 @@ partial class Browser : Form
         tabs.RightColumn = side && session.RightSide;
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
+        if (full) toolbar.Visible = false;
         favorites.Visible = data.BookmarksBar && !full;
         if (full) { matches.Hide(); address.Hide(); stage.Region = null; stage.Bounds = ClientRectangle; return; }
         int pad = data.Cards ? Px(8) : 0;
@@ -291,6 +296,8 @@ partial class Browser : Form
             railLine.SetBounds(0, top - 1, w, 1);
         }
         if (session.Folded) { rail = 0; top = 0; }
+        ToolbarLayout(side && !session.RightSide ? rail : pad, top, w - rail - (rail == 0 ? 2 : 1) * pad);
+        if (data.Toolbar) top += Px(40);
         if (data.BookmarksBar)
         {
             favorites.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), Px(29));
@@ -321,6 +328,8 @@ partial class Browser : Form
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;
+        UpdateGlass();
+        ToolbarState();
         var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
         if ((head.CanBack, head.CanForward, head.Loading) != state)
         {
@@ -344,10 +353,34 @@ partial class Browser : Form
         if (session.Visible.FirstOrDefault() is Page next) SelectPage(next);
         else New();
     }
+    readonly List<Page> visitedTabs = [];
+    int visitIndex = -1;
+    int VisitTarget(int direction)
+    {
+        for (int i = visitIndex + direction; i >= 0 && i < visitedTabs.Count; i += direction)
+        {
+            var p = visitedTabs[i];
+            if (p != current && p.Profile == session.Profile && p.Space == session.Space && session.Tabs.Contains(p)) return i;
+        }
+        return -1;
+    }
+    void Visit(int direction)
+    {
+        int i = VisitTarget(direction);
+        if (i < 0) return;
+        visitIndex = i; SelectPage(visitedTabs[i]);
+    }
     void SelectPage(Page p) => SelectPage(p, null);
     void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
+        if (!p.Private && (visitIndex < 0 || visitedTabs[visitIndex] != p))
+        {
+            visitedTabs.RemoveRange(visitIndex + 1, visitedTabs.Count - visitIndex - 1);
+            visitedTabs.Add(p);
+            if (visitedTabs.Count > 128) visitedTabs.RemoveAt(0);
+            visitIndex = visitedTabs.Count - 1;
+        }
         session.Profile = p.Profile; session.Space = p.Space;
         if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;
@@ -421,6 +454,7 @@ partial class Browser : Form
             }
         }
 
+        storeButton.Hide();
         int left = 0;
         for (int i = 0; i < panes.Count; i++)
         {
@@ -428,6 +462,13 @@ partial class Browser : Form
             if (live.TryGetValue(panes[i], out var l))
             {
                 var bounds = new Rectangle(left, 0, Math.Max(1, right - left), stage.Height);
+                if (panes[i] == current && !current.Private && !full && StorePackage.ParseId(current.Url) != null && l.Core != null)
+                {
+                    int height = Px(38);
+                    storeButton.SetBounds(left, 0, bounds.Width, height);
+                    storeButton.Show();
+                    bounds.Y = height; bounds.Height = Math.Max(1, bounds.Height - height);
+                }
                 if (l.View.Bounds != bounds) l.View.Bounds = bounds;
                 if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
                 if (!l.View.Visible)

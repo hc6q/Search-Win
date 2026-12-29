@@ -95,6 +95,13 @@ partial class Browser
             image.Save("menu-"+name+".png",System.Drawing.Imaging.ImageFormat.Png);
             popup.Close();
         }
+        data.Toolbar=true;LayoutFrame();
+        if(!toolbar.Visible || toolbar.Bottom>stage.Top || keysBar[3].Width<Px(60))throw new Exception("Toolbar layout");
+        var listedPin=new Page{Title="Design",PinLetter="D",Pinned=true,PinRow=true,Group="Work"};
+        session.Tabs.Add(listedPin);RefreshTabs();
+        CaptureFrame("sidebar-glass-toolbar");
+        session.Tabs.Remove(listedPin);RefreshTabs();
+        data.Toolbar=false;LayoutFrame();
         CaptureMenu(AppMenu(),"app","View");
         CaptureMenu(ColumnMenu(),"column","New Tab");
         var tabMenu=Popup();PopulateTabMenu(tabMenu,current);
@@ -137,9 +144,14 @@ partial class Browser
         var url = new Uri(file).AbsoluteUri;
         Navigate(url);
         await WaitFor(()=>web?.DocumentTitle=="Search test" && !active!.Loading);
+        var previousListingUrl=current.Url;
+        current.Url="https://chromewebstore.google.com/detail/test/"+new string('a',32); Arrange();
+        if(!storeButton.Visible || active!.View.Top!=Px(38))throw new Exception("Missing store action");
+        current.Url=previousListingUrl; Arrange();
+        if(storeButton.Visible || active!.View.Top!=0)throw new Exception("Store action remained visible");
         if (await web!.ExecuteScriptAsync(Resource("reader.js"))!="\"read\"") throw new Exception("Reader");
         string site=Directory.CreateDirectory(Path.Combine(Program.Root,"fixture")).FullName;
-        File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><p class='ad-slot'>ad</p><p id='banner'>banner</p><main style='height:5000px'>article</main>");
+        File.WriteAllText(Path.Combine(site,"index.html"),"<title>Local test</title><style>body{background:linear-gradient(155deg,#3858d8,#ff8652 16%,#c2ecff 26%,white)}</style><p class='ad-slot'>ad</p><p id='banner'>banner</p><main style='height:5000px'>article</main>");
         web.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
         library.For("fixture.test").Hidden.Add("#banner");
         await InstallStyles(current,web);
@@ -149,6 +161,11 @@ partial class Browser
         if(extension.Id!=fixture.Id || !extension.IsEnabled)throw new Exception("Store extension identity");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
+        await WaitFor(()=>active?.Palette?.Length==144);
+        CaptureFrame("sidebar-glass-page");
+        data.LiquidGlass=false;RefreshTabs();
+        if(tabs.Field!=null || tabs.GlassEnabled)throw new Exception("Glass opt-out");
+        data.LiquidGlass=true;RefreshTabs();
         if(await web.ExecuteScriptAsync("[...document.querySelectorAll('p')].every(x=>getComputedStyle(x).display==='none') && document.querySelector('main').offsetHeight>0")!="true")throw new Exception("Filter CSS");
         for(int retry=0;await web.ExecuteScriptAsync("document.documentElement.dataset.searchFixture === 'on'")!="true";retry++){
             if(retry==100)throw new Exception("Extension content script");

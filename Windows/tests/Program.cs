@@ -77,6 +77,11 @@ finally { File.Delete(path); }
 var json = Transfer.Spaces([p1, p2, secret]);
 Check(!json.Contains("private") && Transfer.ReadSpaces(json).Count == 2, "portable spaces");
 Check(Transfer.ReadSpaces(json).First().Pinned, "pin transfer");
+var rowPin = new Page{Pinned=true,PinRow=true,Group="Folder",Url="https://row.example"};
+var ordered=new Session{Tabs=[rowPin,p1,p2]};
+Check(ordered.Visible[0]==p2 && ordered.Visible[1]==rowPin,"square pins before row pins");
+var rowRestored=Transfer.ReadSpaces(Transfer.Spaces([rowPin])).Single();
+Check(rowRestored.PinRow && rowRestored.Group=="Folder","listed pin folder transfer");
 var siteIcon=new Page{Title="Fallback",Url="https://www.example.org"};
 Check(siteIcon.Initial=="E","Site icon uses host");
 siteIcon.Url="https://another.example";Check(siteIcon.Initial=="A","Invalidate icon on navigation");

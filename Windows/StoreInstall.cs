@@ -4,6 +4,20 @@ namespace Search;
 
 partial class Browser
 {
+    readonly Button storeButton = new() { Text = "Adicionar extensão ao Search", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(25, 94, 195), ForeColor = Color.White, Visible = false, Cursor = Cursors.Hand };
+    void InstallStoreButton()
+    {
+        storeButton.FlatAppearance.BorderSize = 0;
+        stage.Controls.Add(storeButton);
+        storeButton.Click += (_, _) => { if (web is { } core) RequestStoreInstall(current, core, core.Source, false); };
+    }
+    void RequestStoreInstall(Page page, CoreWebView2 core, string source, bool fromSite)
+    {
+        // Never accept a package ID, URL or profile from a page message.
+        if (page != current || page.Private || core != web || core.Source != source || StorePackage.ParseId(source) is not string id) return;
+        if (fromSite && !Confirm("Baixar a extensão " + id + " da Chrome Web Store para revisar as permissões?")) return;
+        if (current == page && web == core && core.Source == source) _ = InstallFromStore(core.Profile, source);
+    }
     static readonly HashSet<string> Installing = [];
     async Task InstallFromStore(CoreWebView2Profile profile, string? listing = null)
     {

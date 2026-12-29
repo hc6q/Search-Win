@@ -55,6 +55,8 @@ A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, anim
 
 ### Extensões da loja
 
+Na página de uma extensão da Chrome Web Store, clique em **Adicionar extensão ao Search** acima do site, mesmo se o botão da loja estiver desativado. Em português, **Usar no Chrome** também abre o instalador do Search. Use uma aba fora do modo privado.
+
 Abra uma página comum e escolha **Menu → Extensões → Loja Chrome**. Cole o endereço HTTPS da página do item na loja ou o ID da extensão. Ao abrir a página da extensão, você também pode escolher **Menu → Instalar extensão desta página**. Confira o ID, o perfil, a versão e os acessos solicitados antes de confirmar.
 
 O download é feito pelo serviço de atualização do Google somente após a solicitação. O Search verifica o pacote CRX3 e a identidade do editor, lê o manifesto e mantém a pasta extraída em `%LOCALAPPDATA%\SearchWin\Extensions`. Uma assinatura válida identifica a origem do pacote e não garante que a extensão seja confiável. O limite é 64 MiB para download e 256 MiB extraídos. A instalação depende da disponibilidade do pacote e do suporte do WebView2 às APIs usadas. As extensões da loja ainda não são atualizadas automaticamente.
@@ -99,3 +101,11 @@ dotnet publish Search.csproj -c Release --no-self-contained -o dist-light
 O teste de interface em `.github/workflows/windows.yml` compila uma variante Debug com a constante SMOKE, usa um perfil temporário e arquivos locais e exige WebView2. O pacote de distribuição é Release. Para os testes JavaScript, execute `python tests/scripts.py` com Playwright e Chromium no PATH. Para regenerar o leitor e os filtros, use `python extract.py`. O ícone é compilado por `sh icon.sh` com Inkscape e ImageMagick a partir de `Icon/icon.swift`.
 
 As medições da lista usam 1.000 abas vazias e uma página local. O teste de troca de abas carregadas alterna 40 vezes entre documentos locais e mede a seleção e a pintura da barra. A apresentação do conteúdo pelo compositor não entra no tempo. O teste de leitura JSON mede apenas o modelo em memória após a leitura do arquivo. Para uma comparação com o original ainda são necessários testes pareados de inicialização fria e quente, navegação nas mesmas páginas, memória com conteúdo real, reprodução de mídia, consumo em repouso e troca de abas carregadas. A equivalência de desempenho não foi demonstrada.
+
+### Vidro e barra de ferramentas
+
+Em **Menu → View → Liquid Glass** você pode desativar o efeito. A implementação independente em GDI+ usa como referência o [material do Lumen](https://github.com/SlayThat/Lumen_Browser/blob/6b8f6c9/src/ui/glass.js). Após carregar uma página web ativa comum, o WebView2 gera uma imagem temporária em memória. O Search mantém apenas 12 × 12 cores para pintar a lateral, com reflexos nas bordas e nos controles. Não grava a imagem, não captura a área de trabalho e exclui abas privadas. O alto contraste desativa o efeito. A amostra não acompanha vídeos ou rolagem em tempo real.
+
+**Menu → View → Show Toolbar** exibe a barra sobre a página, inclusive com as abas recolhidas. Clique no domínio para editar o endereço. Em janelas estreitas, use o menu para acessar os comandos que não couberem.
+
+A opção **Pin Tab as Row** mantém o título visível na lateral expandida. No menu de uma aba fixada, use **Show Pin as Square**, **Change Letter…** ou **Move to Folder**. O comando **New Folder…** no espaço vazio da lateral fixa a página atual como primeira linha da pasta. O menu contextual da lateral lista as pastas e seus atalhos. Pastas dinâmicas e hierarquias de pastas ainda não estão disponíveis.

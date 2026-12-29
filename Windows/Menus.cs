@@ -6,7 +6,7 @@ namespace Search;
 
 // Keep the platform's menu tracking, keyboard navigation and accessibility tree.
 // Each popup draws the same inset selection, checks and separators as the parent.
-sealed class MenuSurface(bool dark) : ToolStripRenderer
+sealed class MenuSurface(bool dark, bool frost = false, Color? accent = null) : ToolStripRenderer
 {
     readonly Color ground = Surface.Gray(dark ? 43 : 248);
     readonly Color outline = Surface.Gray(dark ? 80 : 204);
@@ -18,7 +18,10 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     Color Ink(ToolStripItem? item) => Lit(item) ? Color.White : item?.Enabled == false ? Surface.Gray(dark ? 119 : 169) : text;
     protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
     {
-        e.Graphics.Clear(e.ToolStrip is MenuStrip ? e.ToolStrip.BackColor : ground);
+        var r = e.ToolStrip.ClientRectangle;
+        if (!frost || r.Width < 2 || r.Height < 2) { e.Graphics.Clear(e.ToolStrip is MenuStrip ? e.ToolStrip.BackColor : ground); return; }
+        using var shade = new LinearGradientBrush(r, Glass.Mix(ground, accent ?? Color.LightSteelBlue, .14), ground, 72f);
+        e.Graphics.FillRectangle(shade, r);
     }
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
     {
@@ -36,7 +39,7 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         var r = new Rectangle(Point.Empty, e.Item.Size);
         if (e.ToolStrip is ToolStripDropDown drop) r.Width = Math.Min(r.Width, drop.ClientSize.Width - e.Item.Bounds.Left);
         r.Inflate(-U(e.ToolStrip, 4), 0);
-        if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), focus);
+        if (frost) Glass.Lens(g, r, U(e.ToolStrip, 7), focus, true); else if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), focus);
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
@@ -75,7 +78,7 @@ partial class Browser
         menu.DropShadowEnabled = true;
         menu.ShowItemToolTips = false;
         if (SystemInformation.HighContrast) return;
-        menu.Renderer = new MenuSurface(paper.GetBrightness() < .5);
+        menu.Renderer = new MenuSurface(paper.GetBrightness() < .5, Frost, tabs.Field?[0]);
         menu.Padding = new Padding(0, Px(5), 0, Px(5));
         menu.SizeChanged += (_, _) =>
         {
@@ -167,7 +170,19 @@ partial class Browser
         CommandItem(menu, "Open Location…", "Endereço");
         CommandItem(menu, "Switch Tab…", "Localizar aba");
         Entry(menu, "All Commands…", () => Pick("Commands", commands.ToList(), x => x.Value.name + "    " + ShortcutLabel(x.Key), x => x.Value.action()));
+        var edit = Branch(menu, "Edit");
+        CommandItem(edit, "Copy Address", "Copiar endereço", current.Url != "");
+        Entry(edit, "Copy Clean Link", () => Copy(Address.Clean(current.Url)), enabled: Address.Web(current.Url));
+        CommandItem(edit, "Paste and Go", "Colar e abrir");
+        Rule(edit);
+        CommandItem(edit, "Find on Page…", "Buscar na página", web != null || own != null);
+        CommandItem(edit, "Find Next", "Resultado seguinte", web != null);
+        CommandItem(edit, "Find Previous", "Resultado anterior", web != null);
         var view = Branch(menu, "View");
+        Entry(view, "Show Toolbar", () => ChangeLook(() => data.Toolbar = !data.Toolbar), check: data.Toolbar);
+        Entry(view, "Liquid Glass", () => ChangeLook(() => data.LiquidGlass = !data.LiquidGlass), check: Frost, enabled: !SystemInformation.HighContrast);
+        Entry(view, "Toggle Dark Mode", () => ChangeLook(() => data.Theme = paper.GetBrightness() < .5 ? "Claro" : "Escuro"));
+        Rule(view);
         CommandItem(view, session.Folded ? "Show Sidebar" : "Hide Sidebar", "Ocultar ou mostrar abas");
         CommandItem(view, session.Side ? "Show Tabs Across the Top" : session.RightSide ? "Show Tabs on the Right" : "Show Tabs on the Left", "Alternar posição das abas");
         if (session.Side) CommandItem(view, Compact ? "Show Tab Titles" : "Icons Only", "Icons Only");
@@ -180,15 +195,48 @@ partial class Browser
         CommandItem(view, "Full Screen", "Tela cheia");
         Rule(view);
         CommandItem(view, "Developer Tools", "Ferramentas de desenvolvedor", web != null);
+        Rule(view);
+        Entry(view, "Edit Site Style…", () => { var r = Rules(current); if (Ask("CSS · " + current.Host, r.Css, true) is string css) { r.Css = css; UpdateRules(); } }, enabled: web != null && current.Host != "");
+        CommandItem(view, "Reload Page", "Recarregar", web != null);
+        CommandItem(view, "Reload Page From Origin", "Recarregar sem cache", web != null);
+        CommandItem(view, "Hidden on This Site…", "Elementos ocultos", web != null);
         var tabsMenu = Branch(menu, "Tabs");
+        CommandItem(tabsMenu, "Back", "Voltar", active?.CanBack == true);
+        CommandItem(tabsMenu, "Forward", "Avançar", active?.CanForward == true);
+        CommandItem(tabsMenu, "Next Tab", "Próxima aba");
+        CommandItem(tabsMenu, "Previous Tab", "Aba anterior");
+        Entry(tabsMenu, "Previous Visited Tab", () => Visit(-1), enabled: !current.Private && VisitTarget(-1) >= 0);
+        Entry(tabsMenu, "Next Visited Tab", () => Visit(1), enabled: !current.Private && VisitTarget(1) >= 0);
+        CommandItem(tabsMenu, "Search Tabs…", "Localizar aba");
+        if (panes.Count > 1)
+        {
+            CommandItem(tabsMenu, "Focus Left Page", "Painel anterior");
+            CommandItem(tabsMenu, "Focus Right Page", "Próximo painel");
+        }
+        Rule(tabsMenu);
         PopulateTabMenu(tabsMenu, current);
         var spaces = Branch(menu, "Spaces & Profiles");
         PopulateSpaces(spaces);
         Rule(menu);
-        CommandItem(menu, "Bookmarks", "Favoritos");
-        CommandItem(menu, "History", "Histórico");
+        var marks = Branch(menu, "Bookmarks");
+        CommandItem(marks, "Show Bookmarks…", "Favoritos");
+        CommandItem(marks, "Bookmark This Tab", "Adicionar favorito", Address.Web(current.Url));
+        Entry(marks, "Bookmark All Tabs…", BookmarkSpace, enabled: session.Visible.Any(p => !p.Private && !p.Draft && Address.Web(p.Url)));
+        if (library.Bookmarks.Count > 0) Rule(marks);
+        foreach (var link in library.Bookmarks.Take(12)) Entry(marks, link.Title, () => New(link.Url, current.Private));
+        var past = Branch(menu, "History");
+        CommandItem(past, "Show History…", "Histórico");
+        CommandItem(past, "Downloads…", "Downloads");
+        CommandItem(past, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
+        Entry(past, "Clear History…", () => { if (Confirm("Apagar o histórico local deste perfil?")) { library.History.Clear(); Program.Dirty = true; if (own != null) RenderOwn(); } }, enabled: !current.Private && library.History.Count > 0);
+        if (!current.Private && library.History.Count > 0)
+        {
+            Rule(past);
+            foreach (var link in library.History.Take(10)) Entry(past, link.Title.Length > 0 ? link.Title : link.Url, () => New(link.Url));
+        }
+
         CommandItem(menu, "Downloads", "Downloads");
-        CommandItem(menu, "Bookmark This Tab", "Adicionar favorito", Address.Web(current.Url));
+
         Rule(menu);
         Entry(menu, "Site Information…", SiteMenu, enabled: web != null && current.Host != "");
         CommandItem(menu, active?.Reading == true ? "Exit Reader" : "Show Reader", "Leitura", web != null);
@@ -196,6 +244,18 @@ partial class Browser
         CommandItem(menu, "Hide Something…", "Ocultar elemento", web != null);
         var file = Branch(menu, "File");
         CommandItem(file, "Open File…", "Abrir arquivo");
+        var bring = Branch(file, "Bring Things Over…");
+        Entry(bring, "Bookmarks…", ImportLinks);
+        Entry(bring, "Spaces…", () => TransferFile(true, false));
+        Entry(bring, "Settings…", () => TransferFile(false, false));
+        Entry(file, "Export Spaces…", () => TransferFile(true, true));
+        Entry(file, "Export Bookmarks…", () => ExportLinks(library.Bookmarks));
+        Entry(file, "Export History…", () => ExportLinks(library.History), enabled: !current.Private);
+        Rule(file);
+        CommandItem(file, "Close Tab", "Fechar aba");
+        CommandItem(file, "Close Window", "Fechar janela");
+        Rule(file);
+        Entry(file, "Save Page As…", async () => { if (web is { } c) try { await c.ShowSaveAsUIAsync(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }, enabled: web != null);
         Entry(file, "Take Screenshot…", Screenshot, enabled: web != null);
         Entry(file, "Export as PDF…", Pdf, enabled: web != null);
         CommandItem(file, "Print…", "Imprimir", web != null);
@@ -206,9 +266,28 @@ partial class Browser
             var profile = storeView.Profile;
             Entry(menu, "Add Extension…", () => _ = InstallFromStore(profile, listing));
         }
+        var window = Branch(menu, "Window");
+        Entry(window, "Keep Window on Top", () => TopMost = !TopMost, check: TopMost);
+        Entry(window, "Minimize", () => WindowAction(1));
+        Entry(window, "Zoom", () => WindowAction(2));
+        Rule(window);
+        foreach (var b in Program.Open.ToArray()) Entry(window, b.Text, () => { if (b.IsDisposed) return; if (b.WindowState == FormWindowState.Minimized) b.WindowState = FormWindowState.Normal; b.Activate(); }, check: b == this);
+        var help = Branch(menu, "Search");
+        Entry(help, "About Search", () => { settingsSection = 11; Settings(); });
+        Entry(help, "What's New…", () => { settingsSection = 0; Settings(); });
+        Entry(help, "Passwords…", () => { settingsSection = 7; Settings(); });
+        Entry(help, "Quit Search", () => { if (!data.ConfirmQuit || Confirm("Quit Search?")) Application.Exit(); });
         Entry(menu, "Extensions…", Extensions);
         CommandItem(menu, "Settings…", "Configurações");
         return menu;
+    }
+    void BookmarkSpace()
+    {
+        if (Ask("Bookmark All Tabs", session.Space) is not string folder) return;
+        var links = session.Visible.Where(p => !p.Private && !p.Draft && Address.Web(p.Url)).DistinctBy(p => p.Url).Select(p => new Link(p.Label, p.Url, folder)).ToList();
+        var urls = links.Select(l => l.Url).ToHashSet();
+        library.Bookmarks.RemoveAll(b => urls.Contains(b.Url) && b.Group == folder);
+        library.Bookmarks.InsertRange(0, links); Program.Dirty = true; RefreshFavorites();
     }
     void MenuList()
     {
@@ -221,6 +300,15 @@ partial class Browser
         var menu = Popup();
         CommandItem(menu, "New Tab", "Nova aba");
         CommandItem(menu, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
+        if (session.Side)
+        {
+            Entry(menu, "New Folder…", () => PinFolder(current), enabled: !current.Private && Address.Web(current.Url));
+            foreach (var folder in PinFolders())
+            {
+                var folderMenu = Branch(menu, folder);
+                foreach (var p in session.Visible.Where(t => t.Pinned && t.Group == folder)) Entry(folderMenu, p.Label, () => SelectPage(p));
+            }
+        }
         try
         {
             string s = Clipboard.GetText().Trim();

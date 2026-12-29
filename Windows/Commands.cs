@@ -198,6 +198,13 @@ partial class Browser
         PopulateTabMenu(menu, p);
         menu.Show(Cursor.Position);
     }
+    IEnumerable<string> PinFolders() => session.Visible.Where(t => t.Pinned && t.Group != "").Select(t => t.Group).Distinct();
+    void PinFolder(Page p)
+    {
+        if (Ask("New Folder", p.Group)?.Trim() is not { Length: > 0 } name) return;
+        if (!p.Pinned) p.Home = p.Url;
+        p.PinRow = p.Pinned = true; p.Group = name; Changed();
+    }
     void PopulateTabMenu(ToolStrip menu, Page p)
     {
         void Item(string title, Action action, bool enabled = true) => Entry(menu, title, () =>
@@ -213,13 +220,27 @@ partial class Browser
             foreach (string g in session.Visible.Select(t => t.Group).Where(g => g != "").Distinct())
                 Entry(group, g, () => { p.Group = g; Changed(); }, check: p.Group == g);
             if (p.Group != "") { Rule(group); Entry(group, "Remove from Group", () => { p.Group = ""; Changed(); }); }
-            if (!p.Private) Item("Pin", () => { p.Pinned = true; p.Home = p.Url; }, page);
+            if (!p.Private)
+            {
+                Item("Pin Tab", () => { p.Pinned = true; p.PinRow = false; p.Home = p.Url; }, page);
+                Item("Pin Tab as Row", () => { p.Pinned = p.PinRow = true; p.Home = p.Url; }, page);
+            }
         }
         else
         {
             if (p.Home != "" && p.Home != p.Url) Item("Back to Pinned Page", () => { SelectPage(p); Navigate(p.Home); });
             Item("Replace Pinned Page with Current URL", () => p.Home = p.Url, p.Home != p.Url);
-            Item("Unpin", () => { p.Pinned = false; p.Home = ""; });
+            Item(p.PinRow ? "Show Pin as Square" : "Show Pin as Row", () => p.PinRow = !p.PinRow);
+            Item("Change Letter…", () =>
+            {
+                if (Ask("Change Letter", p.PinLetter) is string letter)
+                    p.PinLetter = System.Globalization.StringInfo.GetNextTextElement(letter.Trim());
+            });
+            var folders = Branch(menu, "Move to Folder");
+            Entry(folders, "New Folder…", () => PinFolder(p));
+            foreach (var folder in PinFolders()) Entry(folders, folder, () => { p.Group = folder; p.PinRow = true; Changed(); }, check: p.Group == folder);
+            if (p.Group != "") Entry(folders, "Remove from Folder", () => { p.Group = ""; Changed(); });
+            Item("Unpin", () => { p.Pinned = p.PinRow = false; p.Home = ""; p.PinLetter = ""; });
         }
         var move = Branch(menu, "Move to Space");
         void MovePage(string name) { p.Space = name; panes.Clear(); SelectPage(p); }
@@ -240,6 +261,12 @@ partial class Browser
         }, page && (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
         Rule(menu);
         Item("Rename…", () => p.Alias = Ask("Rename", p.Label) ?? p.Alias);
+        Item("Open in Small Window", () =>
+        {
+            Program.Window(new Session { Tabs = [new Page { Url = p.Url, Profile = p.Profile, Space = p.Space, Private = p.Private }], Profile = p.Profile, Space = p.Space, Side = true, SideIcons = true });
+            var small = Program.Open.Last();
+            small.ClientSize = new Size(small.Px(680), small.Px(490));
+        }, Address.Web(p.Url));
         Item("Duplicate", () => New(p.Url, p.Private), page);
         Item("Bookmark This Tab", () => { SelectPage(p); Bookmark(); }, Address.Web(p.Url));
         Item("Site Information…", () => { SelectPage(p); SiteMenu(); }, live.GetValueOrDefault(p)?.Core != null && p.Host != "");

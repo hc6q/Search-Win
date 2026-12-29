@@ -178,6 +178,24 @@ public sealed record StorePackage(string Id, string DirectoryPath, string Name, 
             var obj = JsonNode.Parse(File.ReadAllBytes(file)) as JsonObject ?? throw new InvalidDataException("Manifesto inválido.");
             if (obj.ContainsKey("theme")) throw new InvalidDataException("O Search não aceita temas do Chrome.");
             string name = obj["name"]?.GetValue<string>() ?? "";
+            if (Regex.Match(name, @"^__MSG_([a-zA-Z0-9_@]+)__$") is { Success: true } keyMatch)
+            {
+                var locale = obj["default_locale"]?.GetValue<string>() ?? "en";
+                if (Regex.IsMatch(locale, @"^[a-zA-Z0-9_-]+$"))
+                {
+                    var messages = Path.Combine(dir, "_locales", locale, "messages.json");
+                    if (File.Exists(messages) && new FileInfo(messages).Length <= MB)
+                    {
+                        try
+                        {
+                            var localized = JsonNode.Parse(File.ReadAllBytes(messages))?[keyMatch.Groups[1].Value]?["message"]?.GetValue<string>();
+                            if (!string.IsNullOrWhiteSpace(localized)) name = localized;
+                        }
+                        catch (JsonException) { }
+                        catch (InvalidOperationException) { }
+                    }
+                }
+            }
             string version = obj["version"]?.GetValue<string>() ?? "";
             Require(name.Length > 0 && version.Length > 0);
             // WebView2 installs a folder. Preserve the identity of the verified package.

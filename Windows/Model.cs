@@ -29,6 +29,8 @@ public class Page
     public string Title { get; set; } = "";
     public string Alias { get; set; } = "";
     public string Home { get; set; } = "";
+    public bool PinRow { get; set; }
+    public string PinLetter { get; set; } = "";
     public bool Pinned { get; set; }
     public bool Muted { get; set; }
     public string Space { get; set; } = "Principal";
@@ -97,7 +99,9 @@ public class Session
             // Stable partition without sorting or allocating an index for every tab.
             var result = new List<Page>(Math.Min(Tabs.Count, 128));
             foreach (var page in Tabs)
-                if (page.Pinned && page.Profile == Profile && page.Space == Space) result.Add(page);
+                if (page.Pinned && !page.PinRow && page.Profile == Profile && page.Space == Space) result.Add(page);
+            foreach (var page in Tabs)
+                if (page.Pinned && page.PinRow && page.Profile == Profile && page.Space == Space) result.Add(page);
             foreach (var page in Tabs)
                 if (!page.Pinned && page.Profile == Profile && page.Space == Space) result.Add(page);
             return result;
@@ -149,6 +153,8 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool LiquidGlass { get; set; } = true;
+    public bool Toolbar { get; set; }
     public bool Cards { get; set; } = true;
     public string MailClient { get; set; } = Webmail.Clients[0];
     public bool PreviewMarkdown { get; set; } = true;
