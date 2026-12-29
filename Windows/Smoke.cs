@@ -86,7 +86,7 @@ partial class Browser
         compactButton.PerformClick();
         if(!Compact || chrome.Width!=Px(52) || stage.Left!=Px(52) || !Snapshot().SideIcons)throw new Exception("Compact sidebar");
         CheckToggle();
-        CaptureFrame("sidebar-icons");
+        EndMorph();CaptureFrame("sidebar-icons");
         data.Theme="Escuro";Theme();CaptureFrame("sidebar-icons-dark");
         data.Theme="Claro";Theme();
         compactButton.PerformClick();
@@ -143,7 +143,7 @@ partial class Browser
         data.Theme="Claro";data.Cards=true;Theme();LayoutFrame();CheckToggle();
         CaptureFrame("sidebar-expanded");
         if(!Command(Keys.Control|Keys.Alt|Keys.S,out var toggle))throw new Exception("Missing icon shortcut");
-        toggle();CheckToggle();CaptureFrame("sidebar-compact");
+        toggle();CheckToggle();EndMorph();CaptureFrame("sidebar-compact");
         compactButton.PerformClick();CheckToggle();
         data.Theme=originalTheme;Theme();
         session.Tabs.Clear();session.Tabs.Add(empty);
@@ -178,6 +178,9 @@ partial class Browser
             using var shot=Image.FromStream(png);
             if(shot.Height<5000)throw new Exception("Full page capture");
         }
+        data.MemoryHint=true;
+        if(!(await HeapSize(current)).Contains("MB"))throw new Exception("Tab memory hint");
+        data.MemoryHint=false;
         var savedField=active!.Palette;
         data.Toolbar=true;LayoutFrame();
         var tile=new Page{Title="Reading",Pinned=true};

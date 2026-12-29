@@ -27,6 +27,7 @@ partial class Browser
         int gap = Px(8), cols = tiles.Width >= Px(400) ? 4 : 2;
         int w = (tiles.Width - (cols - 1) * gap - (Px(58) * ((sites.Length + cols - 1) / cols) > h ? SystemInformation.VerticalScrollBarWidth : 0)) / cols;
         while (tiles.Controls.Count > sites.Length) tiles.Controls[tiles.Controls.Count - 1].Dispose();
+        Color[] shades = [Color.FromArgb(100, 164, 246), Color.FromArgb(139, 123, 232), Color.FromArgb(69, 183, 173), Color.FromArgb(212, 135, 169)];
         for (int i = 0; i < sites.Length; i++)
         {
             if (i == tiles.Controls.Count)
@@ -46,6 +47,7 @@ partial class Browser
             var button = (ToolKey)tiles.Controls[i];
             var link = sites[i]; button.Tag = link; button.Text = link.Title == "" ? Address.Host(link.Url) : link.Title;
             button.AccessibleName = button.Text; tip.SetToolTip(button, link.Url);
+            button.Reflection = shades[i % 4];
             button.Frost = Frost; button.BackColor = tiles.BackColor; button.ForeColor = ink;
             button.SetBounds(i % cols * (w + gap), i / cols * Px(58) + tiles.AutoScrollPosition.Y, w, Px(50));
         }

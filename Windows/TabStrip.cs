@@ -70,6 +70,7 @@ sealed partial class TabStrip : Panel
             if (detail != "" && detail != title) title += "\n" + detail;
         }
         tooltip.SetToolTip(this, title);
+        hintVersion++; if (hover != null && !hover.Private && Program.Data.MemoryHint) Hint(hover, title, hintVersion);
     }
     bool vertical, plusHover, plusDown, closeDown;
     int pins, columns, rowsTop, extent, offset, maximum;

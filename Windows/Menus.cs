@@ -180,6 +180,8 @@ partial class Browser
         CommandItem(edit, "Find Previous", "Resultado anterior", web != null);
         var view = Branch(menu, "View");
         PanelMenu(view); GroupCommands(view);
+        MediaMenu(view);
+        Entry(view, "Show JavaScript Memory on Hover", () => { data.MemoryHint = !data.MemoryHint; Program.Dirty = true; }, check: data.MemoryHint);
         if (web != null && current.Host != "")
         {
             var rule = Rules(current);

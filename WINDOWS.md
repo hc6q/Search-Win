@@ -75,16 +75,16 @@ A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara 
 
 | Área do original | Implementação Windows e diferenças |
 |---|---|
-| Address, Engine, EngineSuggest, AddressCommands | Oito mecanismos, modelo HTTPS personalizado, sugestões locais e três provedores online, alguns comandos. Faltam os atalhos por site e parte da busca aproximada. |
-| Browser, TabBar, Pins, Spaces, Split, Profiles | Janelas, abas verticais e horizontais, fixação e retorno à origem, rótulos de grupo, espaços, perfis, regras de destino, até quatro colunas. Faltam as pastas dinâmicas, a gestão completa de grupos, a prévia sobreposta e a personalização visual dos espaços. |
+| Address, Engine, EngineSuggest, AddressCommands | Oito mecanismos, modelo HTTPS personalizado, sugestões locais e três provedores online, alguns comandos. Atalhos de pesquisa por site. A busca aproximada ainda é parcial. |
+| Browser, TabBar, Pins, Spaces, Split, Profiles | Janelas, abas verticais e horizontais, fixação e retorno à origem, rótulos de grupo, espaços, perfis, regras de destino, até quatro colunas. Pastas RSS/Atom nos menus e grupos recolhíveis. Faltam a prévia sobreposta e a personalização visual dos espaços. |
 | Sleep, Session, KeptScroll | Criação sob demanda e suspensão do WebView2. Preserva abas e proporções dos painéis normais. Restaura a rolagem vertical em páginas HTTP(S) quando a URL coincide e o site ainda está no topo. Páginas com carregamento tardio ou rolagem em contêineres internos podem divergir. Não restaura a pilha de navegação ou rascunhos. Não reproduz a política de pressão de memória do Mac. |
 | Shield, Hidden, SiteStyles, UserScripts | Listas básicas de domínios e seletores extraídas do Swift, exceções, regras CSS e scripts por domínio. Faltam a linguagem avançada de filtros, assinaturas, tratamento específico de serviços de mídia e equivalência de bloqueio em frames. |
 | Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |
 | History, Bookmarks, Downloads, Import | Pesquisa de histórico e favoritos, barra de favoritos, histórico até 5.000 endereços por perfil, downloads gerenciados pelo motor, transferência HTML e JSON parcial. Sem migração direta dos perfis de Chrome, Arc, Firefox ou Safari. |
 | Passwords, Passkeys, MessageCodeTarget, Cards | Opções de senha e formulários do WebView2. Sem cofre próprio, migração de senhas, interface de passkeys equivalente, códigos do Mensagens ou cartões personalizados. |
 | Extensions, Crx, ExtensionShims | Instalar pasta ou pacote CRX3 da loja com verificação da assinatura, ativar, desativar e remover por perfil. Sem APIs suplementares do Search, gerenciamento completo de popups e integração nativa de extensões. |
-| Player, NativePiP, Screenshots, Inspector | Picture-in-picture do motor, captura da área visível, impressão, PDF e DevTools do WebView2. Faltam controles avançados de mídia, captura longa e pacotes especiais de inspeção. |
-| Themes, HomeGrid, Shortcuts, HotKey | Aparência clara, escura e do sistema, cor e imagem próprias, atalhos editáveis e atalho global opcional. Faltam galerias, murais, grade de início e gestos equivalentes. |
+| Player, NativePiP, Screenshots, Inspector | Picture-in-picture do motor, captura da área visível ou de página inteira, impressão, PDF e DevTools do WebView2. Faltam controles avançados de mídia e pacotes especiais de inspeção. |
+| Themes, HomeGrid, Shortcuts, HotKey | Aparência clara, escura e do sistema, cor e imagem próprias, atalhos editáveis e atalho global opcional. Grade Home de favoritos. Faltam galerias, murais e gestos equivalentes. |
 | Windows, AppSites, Proxy, Scripting, Updater | Registro opcional de navegador e encaminhamento de links entre processos. Sem aplicativos independentes por site, controle de proxy por perfil, automação AppleScript/MCP equivalente, instalador assinado ou atualizador do Search. |
 | AI, ICloudSync, Handoff | AI está desativada no original por `AI.shipped = false`. A versão Windows não integra o complemento, iCloud ou Handoff. |
 
@@ -104,8 +104,27 @@ As medições da lista usam 1.000 abas vazias e uma página local. O teste de tr
 
 ### Vidro e barra de ferramentas
 
-Em **Menu → View → Liquid Glass** você pode desativar o efeito. A implementação independente em GDI+ usa como referência o [material do Lumen](https://github.com/SlayThat/Lumen_Browser/blob/6b8f6c9/src/ui/glass.js). Após carregar uma página web ativa comum, o WebView2 gera uma imagem temporária em memória. O Search mantém apenas 12 × 12 cores para pintar a lateral, com reflexos nas bordas e nos controles. Não grava a imagem, não captura a área de trabalho e exclui abas privadas. O alto contraste desativa o efeito. A amostra não acompanha vídeos ou rolagem em tempo real.
+Em **Menu → View → Liquid Glass** você pode desativar o efeito. A implementação independente em GDI+ usa como referência o [material do Lumen](https://github.com/SlayThat/Lumen_Browser/blob/6b8f6c9/src/ui/glass.js). Após carregar uma página web ativa comum, o WebView2 gera uma imagem temporária em memória. O Search mantém apenas 32 × 32 cores para pintar a lateral, com reflexos nas bordas e nos controles. Não grava a imagem, não captura a área de trabalho e exclui abas privadas. O alto contraste desativa o efeito. A amostra é atualizada após o fim da rolagem, com limitação de frequência. Não acompanha vídeos quadro a quadro.
 
 **Menu → View → Show Toolbar** exibe a barra sobre a página, inclusive com as abas recolhidas. Clique no domínio para editar o endereço. Em janelas estreitas, use o menu para acessar os comandos que não couberem.
 
-A opção **Pin Tab as Row** mantém o título visível na lateral expandida. No menu de uma aba fixada, use **Show Pin as Square**, **Change Letter…** ou **Move to Folder**. O comando **New Folder…** no espaço vazio da lateral fixa a página atual como primeira linha da pasta. O menu contextual da lateral lista as pastas e seus atalhos. Pastas dinâmicas e hierarquias de pastas ainda não estão disponíveis.
+A opção **Pin Tab as Row** mantém o título visível na lateral expandida. No menu de uma aba fixada, use **Show Pin as Square**, **Change Letter…** ou **Move to Folder**. O comando **New Folder…** no espaço vazio da lateral fixa a página atual como primeira linha da pasta. O menu contextual da lateral lista as pastas e seus atalhos. A organização em vários níveis ainda não está disponível.
+
+
+### Alpha 8
+
+A lente da aba ativa refrata as cores da lateral. A seleção muda de forma durante o deslocamento e o reflexo acompanha o ponteiro. O Windows controla a disponibilidade das animações. A transição de largura reutiliza uma imagem temporária dos controles da lateral para que a página seja redimensionada uma vez.
+
+| Onde | O que faz |
+|---|---|
+| Bookmarks → Add This Page to New Tabs | Mostra os favoritos da pasta Home abaixo da barra em abas novas comuns. Comece a digitar para escondê-los. |
+| Bookmarks → New Live Folder… | Informe um feed RSS ou Atom HTTPS. O menu mostra até 12 posts por pasta no espaço atual. Sem cookies, limite de 2 MB, atualização manual, na abertura e a cada 30 minutos. Desative em Settings → Spaces & Pins para interromper atualizações automáticas. |
+| View → Side Panel | Mantém uma aba de site ao lado de outras no mesmo espaço e perfil. Arraste o divisor para ajustar a largura. Os atalhos salvos ficam no perfil. Não inclui os painéis de extensões. |
+| View → Tab Groups | Recolhe, expande, renomeia ou desfaz grupos. A lista de grupos recolhidos vale durante a sessão. |
+| View → Darken This Site | Inverte cores por domínio e compensa a inversão em imagens e vídeos. Sites já escuros ou com fundos personalizados podem exigir que a opção fique desligada. |
+| Settings → Browsing → Site search shortcuts | Cadastre uma palavra e uma URL HTTPS que contenha %s. Digite a palavra, um espaço e a busca no endereço. |
+| File → Capture Full Page… | Salva PNG com até 16 mil pixels CSS por lado e 32 milhões de pixels CSS no total. Conteúdo carregado somente ao rolar pode ficar incompleto. |
+| History → Archived Tabs… | Pesquisa abas arquivadas manualmente ou pela política opcional. São até 500 por perfil durante 30 dias. Limpar o histórico também limpa o arquivo. |
+| Settings → Tabs → Close inactive restored tabs | Desligado por padrão. Somente abas HTTP(S) restauradas sem visualizador carregado são elegíveis. Exclui abas privadas, visíveis, fixadas, nomeadas, agrupadas, rascunhos e sites marcados para ficar ativos. |
+| View → Show JavaScript Memory on Hover | Mede a memória JavaScript em uso, sem carregar abas suspensas. Não representa o processo inteiro. |
+| View → Media | Reprodução, volume mudo, saltos e velocidade do primeiro áudio ou vídeo ativo da página principal. Conteúdo em frames de outros sites não é controlado. |

@@ -5,6 +5,12 @@ sealed class ToolKey : Button
 {
     public bool Frost, LocationKey;
     bool hot, down;
+    int pointer;
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (Frost && LocationKey && Math.Abs(pointer - e.X) > 2) { pointer = e.X; Invalidate(); }
+    }
     readonly System.Windows.Forms.Timer motion = new() { Interval = 12 };
     float amount, from, goal;
     long since;
@@ -50,6 +56,15 @@ sealed class ToolKey : Button
             using var border = new Pen(glow, 1.4f);
             using var shape = Surface.Round(Rectangle.Inflate(r, -1, -1), r.Height / 2);
             g.DrawPath(border, shape);
+            if (LocationKey)
+            {
+                var save = g.Save(); g.SetClip(shape, CombineMode.Intersect);
+                using var orb = new GraphicsPath();
+                orb.AddEllipse(pointer - r.Height * 2, -r.Height, r.Height * 4, r.Height * 2);
+                using var highlight = new PathGradientBrush(orb) { CenterColor = Color.FromArgb((int)((dark ? 85 : 205) * amount), Color.White), SurroundColors = [Color.Transparent] };
+                g.FillPath(highlight, orb);
+                g.Restore(save);
+            }
         }
         if (LocationKey) r.Inflate(-Height / 2, 0);
         TextRenderer.DrawText(g, Text, Font, r, Enabled ? ForeColor : SystemColors.GrayText, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);

@@ -174,6 +174,7 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool Shield { get; set; } = true;
+    public bool MemoryHint { get; set; }
     public bool HomeGrid { get; set; } = true;
     public bool LiveFolders { get; set; } = true;
     public bool LiquidGlass { get; set; } = true;

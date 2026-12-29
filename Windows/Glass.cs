@@ -54,7 +54,7 @@ partial class Browser
         var epoch = l.Navigation;
         try
         {
-            await Task.Delay(refresh ? 130 : 240);
+            await Task.Delay(refresh ? (int)Math.Clamp(700 - (Environment.TickCount64 - l.LastSample), 130, 700) : 240);
             if (IsDisposed || l != active || epoch != l.Navigation || !Frost || !l.View.Visible) return;
             using var buffer = new MemoryStream();
             await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, buffer);
@@ -71,6 +71,7 @@ partial class Browser
         var field = Frost && !current.Private ? active?.Palette : null;
         if (tabs.Field != field || tabs.GlassEnabled != Frost)
         {
+            address.Light = Frost ? field?[16] ?? Color.FromArgb(128, 164, 222) : null; address.Invalidate();
             foreach (var key in keysBar)
             {
                 key.Reflection = field?[Math.Clamp((key.Left + key.Width / 2) * 32 / Math.Max(1, toolbar.Width), 0, 31)]; key.Invalidate();

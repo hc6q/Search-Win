@@ -181,6 +181,7 @@ partial class Browser : Form
         matches.MouseClick += (_, _) => Accept();
         matches.Hide();
         tabs.Folded = FoldedGroup;
+        tabs.Details = HeapSize;
         tabs.Choose += (p, button) =>
         {
             if (button == MouseButtons.Middle) ClosePage(p);

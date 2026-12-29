@@ -281,7 +281,7 @@ partial class Browser
                     if (p.ScrollY != y)
                     {
                         p.ScrollY = y; Program.Dirty = true;
-                        if (p == current && l.Palette != null && Environment.TickCount64 - l.LastSample > 650) SampleGlass(l, true);
+                        if (p == current && l.Palette != null) SampleGlass(l, true);
                     }
                     return;
                 }

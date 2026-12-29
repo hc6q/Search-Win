@@ -4,6 +4,7 @@ namespace Search;
 
 sealed class AddressSurface : Panel
 {
+    public Color? Light;
     public AddressSurface() { DoubleBuffered = true; ResizeRedraw = true; }
     protected override void OnSizeChanged(EventArgs e)
     {
@@ -17,6 +18,15 @@ sealed class AddressSurface : Panel
         base.OnPaint(e);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), 14 * DeviceDpi / 96f);
+        if (Light is Color light && Height > 4 && Width > 4)
+        {
+            bool dark = BackColor.GetBrightness() < .5;
+            using var lens = new LinearGradientBrush(ClientRectangle, BackColor, light, 90f);
+            lens.InterpolationColors = new ColorBlend { Positions = [0, .22f, .78f, 1], Colors = [Glass.Mix(BackColor, light, .26), BackColor, BackColor, Glass.Mix(BackColor, light, .32)] };
+            e.Graphics.FillPath(lens, path);
+            using var gleam = new Pen(Color.FromArgb(dark ? 75 : 215, Color.White), DeviceDpi / 96f);
+            e.Graphics.DrawArc(gleam, 1, 1, Height * .54f, Height * .54f, 180, 90);
+        }
         using var pen = new Pen(Surface.Gray(BackColor.GetBrightness() < .5 ? 65 : 230), DeviceDpi / 96f);
         e.Graphics.DrawPath(pen, path);
     }
