@@ -97,7 +97,10 @@ partial class Browser
         }
         data.Toolbar=true;LayoutFrame();
         if(!toolbar.Visible || toolbar.Bottom>stage.Top || keysBar[3].Width<Px(60))throw new Exception("Toolbar layout");
+        var listedPin=new Page{Title="Design",PinLetter="D",Pinned=true,PinRow=true,Group="Work"};
+        session.Tabs.Add(listedPin);RefreshTabs();
         CaptureFrame("sidebar-glass-toolbar");
+        session.Tabs.Remove(listedPin);RefreshTabs();
         data.Toolbar=false;LayoutFrame();
         CaptureMenu(AppMenu(),"app","View");
         CaptureMenu(ColumnMenu(),"column","New Tab");

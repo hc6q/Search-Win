@@ -189,7 +189,7 @@ partial class Browser : Form
         tabs.Reorder += (from, to) =>
         {
             int destination = session.Tabs.IndexOf(to);
-            session.Tabs.Remove(from); from.Pinned = to.Pinned;
+            session.Tabs.Remove(from); from.Pinned = to.Pinned; from.PinRow = to.PinRow;
             session.Tabs.Insert(destination, from); Changed();
         };
         stage.Resize += (_, _) => Arrange();
@@ -353,10 +353,34 @@ partial class Browser : Form
         if (session.Visible.FirstOrDefault() is Page next) SelectPage(next);
         else New();
     }
+    readonly List<Page> visitedTabs = [];
+    int visitIndex = -1;
+    int VisitTarget(int direction)
+    {
+        for (int i = visitIndex + direction; i >= 0 && i < visitedTabs.Count; i += direction)
+        {
+            var p = visitedTabs[i];
+            if (p != current && p.Profile == session.Profile && p.Space == session.Space && session.Tabs.Contains(p)) return i;
+        }
+        return -1;
+    }
+    void Visit(int direction)
+    {
+        int i = VisitTarget(direction);
+        if (i < 0) return;
+        visitIndex = i; SelectPage(visitedTabs[i]);
+    }
     void SelectPage(Page p) => SelectPage(p, null);
     void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
+        if (!p.Private && (visitIndex < 0 || visitedTabs[visitIndex] != p))
+        {
+            visitedTabs.RemoveRange(visitIndex + 1, visitedTabs.Count - visitIndex - 1);
+            visitedTabs.Add(p);
+            if (visitedTabs.Count > 128) visitedTabs.RemoveAt(0);
+            visitIndex = visitedTabs.Count - 1;
+        }
         session.Profile = p.Profile; session.Space = p.Space;
         if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;

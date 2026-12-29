@@ -19,10 +19,12 @@ static class Glass
         fill.InterpolationColors = new ColorBlend
         {
             Positions = [0, .09f, .54f, .88f, 1],
-            Colors = [Mix(tint, Color.White, dark ? .26 : .72), Mix(tint, Color.White, dark ? .08 : .38), tint, Mix(tint, Color.Black, .045), Mix(tint, Color.White, .18)]
+            Colors = [Mix(tint, Color.White, dark ? .13 : .55), Mix(tint, Color.White, dark ? .045 : .27), tint, Mix(tint, Color.Black, .045), Mix(tint, Color.White, .18)]
         };
+        fill.WrapMode = WrapMode.TileFlipXY;
         g.FillPath(fill, path);
-        using var rim = new LinearGradientBrush(r, Color.FromArgb(190, Color.White), Color.FromArgb(45, Color.Black), 90f);
+        using var rim = new LinearGradientBrush(r, Color.FromArgb(dark ? 80 : 160, Color.White), Color.FromArgb(26, Color.Black), 90f);
+        rim.WrapMode = WrapMode.TileFlipXY;
         using var edge = new Pen(rim, 1);
         g.DrawPath(edge, path);
     }
@@ -106,6 +108,7 @@ partial class TabStrip
         var ice = Dark ? Color.FromArgb(55, 68, 91) : Color.FromArgb(183, 207, 241);
         Color Sample(int i)
         {
+            if (i == 0 || i == 11) return BackColor;
             var baseTone = Glass.Mix(BackColor, ice, .21);
             if (Field == null) return Glass.Mix(baseTone, BackColor, i / 14d);
             int index = vertical ? 12 * i + (RightColumn ? 11 : 0) : i;

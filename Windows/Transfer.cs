@@ -18,7 +18,7 @@ public static class Transfer
                 colour = 0,
                 groups = space.Where(p => !p.Pinned && p.Group != "").Select(p => p.Group).Distinct().Select(g => new { id = g, name = g }),
                 folders = space.Where(p => p.Pinned && p.Group != "").Select(p => p.Group).Distinct().Select(g => new { id = g, name = g }),
-                pins = space.Where(p => p.Pinned).Select(p => new { title = p.Label, url = Address.Web(p.Home) ? p.Home : p.Url, listed = true, folder = p.Group == "" ? null : p.Group }),
+                pins = space.Where(p => p.Pinned).Select(p => new { title = p.Label, url = Address.Web(p.Home) ? p.Home : p.Url, listed = p.PinRow, folder = p.Group == "" ? null : p.Group }),
                 tabs = space.Where(p => !p.Pinned).Select(p => new { title = p.Label, url = p.Url, group = p.Group == "" ? null : p.Group })
             })
         });
@@ -57,6 +57,7 @@ public static class Transfer
                             Title = Text(item, "title"),
                             Home = pin ? url : "",
                             Pinned = pin,
+                            PinRow = pin && item.TryGetProperty("listed", out var listed) && listed.ValueKind == JsonValueKind.True,
                             Space = spaceName,
                             Profile = name,
                             Group = groups.GetValueOrDefault(Text(item, pin ? "folder" : "group"), "")

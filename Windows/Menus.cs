@@ -196,6 +196,7 @@ partial class Browser
         Rule(view);
         CommandItem(view, "Developer Tools", "Ferramentas de desenvolvedor", web != null);
         Rule(view);
+        Entry(view, "Edit Site Style…", () => { var r = Rules(current); if (Ask("CSS · " + current.Host, r.Css, true) is string css) { r.Css = css; UpdateRules(); } }, enabled: web != null && current.Host != "");
         CommandItem(view, "Reload Page", "Recarregar", web != null);
         CommandItem(view, "Reload Page From Origin", "Recarregar sem cache", web != null);
         CommandItem(view, "Hidden on This Site…", "Elementos ocultos", web != null);
@@ -204,6 +205,9 @@ partial class Browser
         CommandItem(tabsMenu, "Forward", "Avançar", active?.CanForward == true);
         CommandItem(tabsMenu, "Next Tab", "Próxima aba");
         CommandItem(tabsMenu, "Previous Tab", "Aba anterior");
+        Entry(tabsMenu, "Previous Visited Tab", () => Visit(-1), enabled: !current.Private && VisitTarget(-1) >= 0);
+        Entry(tabsMenu, "Next Visited Tab", () => Visit(1), enabled: !current.Private && VisitTarget(1) >= 0);
+        CommandItem(tabsMenu, "Search Tabs…", "Localizar aba");
         if (panes.Count > 1)
         {
             CommandItem(tabsMenu, "Focus Left Page", "Painel anterior");
@@ -296,6 +300,15 @@ partial class Browser
         var menu = Popup();
         CommandItem(menu, "New Tab", "Nova aba");
         CommandItem(menu, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
+        if (session.Side)
+        {
+            Entry(menu, "New Folder…", () => PinFolder(current), enabled: !current.Private && Address.Web(current.Url));
+            foreach (var folder in PinFolders())
+            {
+                var folderMenu = Branch(menu, folder);
+                foreach (var p in session.Visible.Where(t => t.Pinned && t.Group == folder)) Entry(folderMenu, p.Label, () => SelectPage(p));
+            }
+        }
         try
         {
             string s = Clipboard.GetText().Trim();
