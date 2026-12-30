@@ -39,7 +39,7 @@ partial class Browser
         var host = new BufferedPanel
         {
             Visible = false, Size = stage.ClientSize, Dock = DockStyle.Fill,
-            BackColor = paper, ForeColor = ink, AutoScroll = true
+            BackColor = paper, ForeColor = ink, AutoScroll = title != "Settings"
         };
         stage.Controls.Add(host);
         if (title == "Settings")

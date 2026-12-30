@@ -123,6 +123,21 @@ partial class Browser
                 ImportBrowser();
                 if(!File.Exists("panel-import.png"))throw new Exception("Import preview missing");
                 options.First(b=>b.AccessibleName=="Appearance").PerformClick();
+                var originalBounds=Bounds;
+                var layout=(session.Side,data.Toolbar,data.WindowButtonsRight);
+                session.Side=false;data.Toolbar=true;data.WindowButtonsRight=true;LayoutFrame();
+                for(int cycle=0;cycle<2;cycle++){
+                    FullScreen();
+                    await Task.Delay(100);
+                    FullScreen();
+                    await Task.Delay(100);
+                    if(own.Bounds!=stage.ClientRectangle || own.HorizontalScroll.Visible || own.VerticalScroll.Visible ||
+                        own.Controls.OfType<BufferedPanel>().Any(panel=>panel.HorizontalScroll.Visible || panel.VerticalScroll.Visible))
+                        throw new Exception("Unexpected scrollbars after full screen "+own.Bounds+" "+stage.ClientRectangle);
+                }
+                CaptureFrame("panel-fullscreen-return");
+                (session.Side,data.Toolbar,data.WindowButtonsRight)=layout;
+                Bounds=originalBounds;LayoutFrame();
                 var search=ownSearch!;
                 search.Text="toolbar";
                 var clear=search.Parent!.Controls.OfType<SettingButton>().Single();

@@ -86,7 +86,15 @@ partial class Browser
         void Fit()
         {
             if (dialog.IsDisposed) return;
-            int fullWidth = Math.Max(Px(570), dialog.ClientSize.Width);
+            // Fit to the physical viewport, not the scrollable area left by
+            // the previous window size. Only narrow layouts need outer scroll.
+            bool narrow = dialog.Width < Px(570);
+            if (dialog.AutoScroll != narrow)
+            {
+                dialog.AutoScrollPosition = Point.Empty;
+                dialog.AutoScroll = narrow;
+            }
+            int fullWidth = Math.Max(Px(570), dialog.Width);
             int width = Math.Min(Px(632), fullWidth - Px(252));
             int left = Px(196) + (fullWidth - Px(196) - width) / 2;
             int h = dialog.ClientSize.Height;
@@ -94,7 +102,7 @@ partial class Browser
             divider.SetBounds(Px(196), 0, 1, h);
             mark.Location = new Point(left - Px(2), Px(43));
             title.Location = new Point(left + Px(26), Px(44));
-            body.SetBounds(left, Px(80), width, Math.Max(Px(180), h - Px(98)));
+            body.SetBounds(left, Px(80), width, Math.Max(1, h - Px(98)));
             foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
         }
         void Build()
