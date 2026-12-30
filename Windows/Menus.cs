@@ -41,6 +41,12 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         bool shortcut = e.Item is ToolStripMenuItem item && e.Text == item.ShortcutKeyDisplayString;
+        if (!shortcut && e.Item is ToolStripMenuItem { Checked: false, Tag: SpaceLook look })
+        {
+            int size = U(e.ToolStrip, 16);
+            var color = look.Rgb == 0 || Lit(e.Item) ? Ink(e.Item) : Color.FromArgb(255,Color.FromArgb(look.Rgb));
+            Symbols.Draw(e.Graphics, look.Symbol, new Rectangle(U(e.ToolStrip,9),(e.Item.Height-size)/2,size,size),color);
+        }
         if (!shortcut && e.Item is ToolStripMenuItem { Checked: false, Tag: string symbol })
         {
             int size = U(e.ToolStrip, 16);
@@ -57,7 +63,8 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         float x = U(e.ToolStrip, 14), y = e.Item.Height / 2f, k = U(e.ToolStrip, 4);
-        using var pen = new Pen(Ink(e.Item), k * .42f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        var checkColor = e.Item.Tag is SpaceLook { Rgb: not 0 } look && !Lit(e.Item) ? Color.FromArgb(255,Color.FromArgb(look.Rgb)) : Ink(e.Item);
+        using var pen = new Pen(checkColor, k * .42f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         g.DrawLines(pen, new PointF[] { new(x - k, y), new(x - k * .25f, y + k * .75f), new(x + k, y - k) });
     }
     protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)

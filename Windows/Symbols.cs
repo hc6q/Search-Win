@@ -9,6 +9,7 @@ static class Symbols
     public static string Row(string title, int section) => title switch
     {
         "Window buttons on the right" => "window",
+        "Edit Space…" => "paintbrush",
         "Show Toolbar" => "link",
         "Show pages as cards" => "inset",
         "Bookmarks bar" => "bookmark",

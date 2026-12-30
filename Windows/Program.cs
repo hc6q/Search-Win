@@ -339,6 +339,8 @@ partial class Browser : Form
         if (IsDisposed || current == null) return;
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
+        var look = library.SpaceLooks.GetValueOrDefault(session.Space);
+        if (foot.Look != look) { foot.Look = look; foot.Invalidate(); }
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;

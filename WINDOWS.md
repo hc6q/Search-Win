@@ -6,6 +6,10 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Em **Settings → Appearance → Window buttons on the right**, mova os botões de minimizar, maximizar e fechar para o canto superior direito. Desative a opção para voltar à posição original.
 
+## Personalizar espaços
+
+Em **Settings → Spaces & Pins → Edit Space…** ou **Spaces & Profiles → Edit Space…**, personalize o espaço atual. Escolha um ícone, uma cor e a posição com **Move earlier** ou **Move later**. O atalho exibido na prévia acompanha a posição. **Reset style** volta ao estilo padrão, mantendo nome e posição. Confirme com **Save**. A alteração vale para as janelas do mesmo perfil. As preferências visuais e a ordem ficam no perfil local e não são incluídas na exportação de espaços.
+
 ## Instalação
 
 1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.
@@ -111,7 +115,7 @@ A referência foi a branch main do fork em `92ae8df`. O manifesto Swift declara 
 | Área do original | Implementação Windows e diferenças |
 |---|---|
 | Address, Engine, EngineSuggest, AddressCommands | Oito mecanismos, modelo HTTPS personalizado, sugestões locais e três provedores online, alguns comandos. Atalhos de pesquisa por site. Busca local por múltiplas palavras, com troca, omissão ou substituição de letras. Resultados exatos vêm primeiro. Switch to Tab reutiliza uma aba do espaço e perfil atuais. A busca privada exclui o histórico local. |
-| Browser, TabBar, Pins, Spaces, Split, Profiles | Janelas, abas verticais e horizontais, fixação e retorno à origem, rótulos de grupo, espaços, perfis, regras de destino, até quatro colunas. Pastas RSS/Atom nos menus e grupos recolhíveis. Faltam a prévia sobreposta e a personalização visual dos espaços. |
+| Browser, TabBar, Pins, Spaces, Split, Profiles | Janelas, abas verticais e horizontais, fixação e retorno à origem, rótulos de grupo, espaços, perfis, regras de destino, até quatro colunas. Pastas RSS/Atom nos menus e grupos recolhíveis. Editor de nome, cor, ícone e ordem dos espaços. Falta a prévia sobreposta. |
 | Sleep, Session, KeptScroll | Criação sob demanda e suspensão do WebView2. Preserva abas e proporções dos painéis normais. Restaura a rolagem vertical em páginas HTTP(S) quando a URL coincide e o site ainda está no topo. Páginas com carregamento tardio ou rolagem em contêineres internos podem divergir. Não restaura a pilha de navegação ou rascunhos. Não reproduz a política de pressão de memória do Mac. |
 | Shield, Hidden, SiteStyles, UserScripts | Listas básicas de domínios e seletores extraídas do Swift, exceções, regras CSS e scripts por domínio. Faltam a linguagem avançada de filtros, assinaturas, tratamento específico de serviços de mídia e equivalência de bloqueio em frames. |
 | Reader, Markdown, Translate | Extrator e estilo de leitura do Swift, Markdown local com HTML desativado para arquivos menores que 500.000 bytes e limite de tamanho do HTML. Faltam tradução local automática e variantes remotas de artigos. |

@@ -48,6 +48,7 @@ sealed class FrameBar : BufferedPanel
     public bool Compact;
     public bool Inset;
     public bool Footer;
+    public SpaceLook? Look;
     public bool NavigationElsewhere;
     public bool CanBack, CanForward, Loading;
     public event Action<int>? Press;
@@ -123,9 +124,14 @@ sealed class FrameBar : BufferedPanel
         }
         if (Footer)
         {
+            if (Look is {} style)
+            {
+                var color = style.Rgb == 0 || SystemInformation.HighContrast ? gray : Color.FromArgb(255,Color.FromArgb(style.Rgb));
+                Symbols.DrawVector(g, style.Symbol, new Rectangle(Compact ? 18 : (int)w-25,8,16,16),color);
+            }
             if (Compact)
             {
-                for (int dot = -1; dot <= 1; dot++) g.FillEllipse(ink.Brush, 24.5f + dot * 5, 14.5f, 3, 3);
+                if (Look == null) for (int dot = -1; dot <= 1; dot++) g.FillEllipse(ink.Brush, 24.5f + dot * 5, 14.5f, 3, 3);
                 g.TranslateTransform(9, 33);
             }
             var saved = g.Save();
@@ -143,7 +149,7 @@ sealed class FrameBar : BufferedPanel
                 g.DrawEllipse(ink, x - 1.5f, y - 1.5f, 3, 3);
             }
             g.Restore(saved);
-            if (!Compact && hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
+            if (!Compact && Look == null && hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
         bool inset = !Compact && Inset && Height > U(32);

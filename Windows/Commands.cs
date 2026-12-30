@@ -310,13 +310,20 @@ partial class Browser
         CloseRange(session.Side ? "Close Tabs Below" : "Close Tabs to the Right", order.Skip(at + 1));
         CommandItem(menu, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
     }
-    IEnumerable<string> SpaceNames() => session.Tabs.Where(p => p.Profile == session.Profile).Select(p => p.Space).Distinct();
+    IEnumerable<string> SpaceNames() => library.OrderedSpaces(session);
     void NewSpace() { if (Ask("New Space") is { Length: > 0 } s) Switch(s, session.Profile); }
     void Spaces() { var m = Popup(); PopulateSpaces(m); m.Show(Cursor.Position); }
     void PopulateSpaces(ToolStrip m)
     {
-        foreach (var name in SpaceNames()) Entry(m, name, () => Switch(name, session.Profile), check: name == session.Space);
+        int index = 0;
+        foreach (var name in SpaceNames())
+        {
+            var item = Entry(m, name, () => Switch(name, session.Profile), index < 9 ? $"Alt+{index+1}" : "", check: name == session.Space);
+            item.Tag = library.SpaceLooks.GetValueOrDefault(name);
+            index++;
+        }
         Rule(m);
+        Entry(m, "Edit Space…", EditSpace).Tag = "paintbrush";
         Entry(m, "New Space…", NewSpace);
         Entry(m, "Export Space…", ExportSpace);
         Entry(m, "Import Space…", ImportSpace);

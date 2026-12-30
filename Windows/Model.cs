@@ -134,8 +134,18 @@ public class Site
 }
 
 public record Archived(string Title, string Url, DateTime Closed);
+public sealed record SpaceLook(string Symbol, int Rgb);
 public class Library
 {
+    public Dictionary<string,SpaceLook> SpaceLooks { get; set; } = [];
+    public List<string> SpaceOrder { get; set; } = [];
+    public IEnumerable<string> OrderedSpaces(Session session)
+    {
+        var present=session.Tabs.Where(t=>t.Profile==session.Profile).Select(t=>t.Space).Distinct().ToList();
+        if(SpaceOrder.Count==0)return present;
+        var names=present.ToHashSet();
+        return SpaceOrder.Where(names.Contains).Concat(present).Distinct();
+    }
     public Dictionary<string, string> Routes { get; set; } = [];
     public Dictionary<string, string> LastDownloadFolders { get; set; } = [];
     public string DownloadFolder { get; set; } = "";

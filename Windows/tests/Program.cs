@@ -160,6 +160,17 @@ Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=ca
 Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
 ImportTests.Run(Check);
 {
+    var spaces=new Session{Tabs=[new Page{Space="Personal"},new Page{Space="Work"},new Page{Space="Work"},new Page{Space="Elsewhere",Profile="Other"}]};
+    var source=new State();var profile=source.Profiles["Default"];
+    profile.SpaceOrder.AddRange(["Work","Missing","Work"]);
+    profile.SpaceLooks["Personal"]=new("globe",0x3384ee);
+    source.Profiles["Other"]=new();
+    var copy=System.Text.Json.JsonSerializer.Deserialize<State>(System.Text.Json.JsonSerializer.Serialize(source))!;
+    Check(copy.Profiles["Default"].OrderedSpaces(spaces).SequenceEqual(["Work","Personal"]),"Space order excludes missing names and duplicates");
+    Check(copy.Profiles["Default"].SpaceLooks["Personal"]==new SpaceLook("globe",0x3384ee),"Space style saved");
+    Check(copy.Profiles["Other"].SpaceLooks.Count==0,"Independent space styles");
+}
+{
     var activePage=new Page();
     var openPage=new Page{Title="GitHub issues",Url="https://github.com/issues"};
     var win=new Session{Tabs=[activePage,openPage,new Page{Title="Private",Url="https://hidden.test/",Private=true},new Page{Title="Other space",Url="https://elsewhere.test/",Space="Other"}]};

@@ -253,6 +253,7 @@ partial class Browser
         Toggle(4, "Sidebar on the right", session.RightSide, () => { session.RightSide = !session.RightSide; session.Side = true; session.Folded = false; LayoutFrame(); });
         Item(4, "Close inactive restored tabs · " + (data.CloseAfterHours == 0 ? "Never" : data.CloseAfterHours + " h"), ConfigureArchive);
         Item(4, "Reset sidebar width", () => session.SideWidth = 232);
+        Item(6, "Edit Space…", EditSpace);
         Item(6, "Spaces and profiles", Spaces);
         Item(9, "Manage extensions", Extensions);
         Item(11, "Search for Windows · hc6q", () => New("https://github.com/hc6q/Search-Win"));
