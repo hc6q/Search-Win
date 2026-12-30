@@ -19,6 +19,7 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
     {
         e.Graphics.Clear(e.ToolStrip is MenuStrip ? e.ToolStrip.BackColor : ground);
+        if(e.ToolStrip is MenuStrip strip && strip.FindForm() is Browser window)window.PaintWash(strip,e.Graphics);
     }
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
     {

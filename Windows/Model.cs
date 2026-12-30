@@ -134,7 +134,7 @@ public class Site
 }
 
 public record Archived(string Title, string Url, DateTime Closed);
-public sealed record SpaceLook(string Symbol, int Rgb);
+public sealed record SpaceLook(string Symbol, int Rgb, SpaceGradient? Gradient=null);
 public class Library
 {
     public Dictionary<string,SpaceLook> SpaceLooks { get; set; } = [];

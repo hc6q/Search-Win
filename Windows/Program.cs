@@ -166,7 +166,7 @@ partial class Browser : Form
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         Controls.AddRange(corners);
         SetFrame();
-        SetupToolbar(); SetupHome();
+        SetupToolbar(); SetupHome(); InstallWash();
         FormClosed += (_, _) => extensionController?.Close();
         InstallCompact();
         InstallStoreButton();

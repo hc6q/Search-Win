@@ -74,7 +74,7 @@ partial class Browser
         int radius = Px(10);
         if (!full && data.Cards && stage.Width > 2 * radius && stage.Height > 2 * radius && !SystemInformation.HighContrast)
         {
-            if (corners.All(c => c.Place(stage.Bounds, radius, BackColor))) return;
+            if (corners.Select((c,i)=>c.Place(stage.Bounds,radius,CornerTint(i))).All(ok=>ok)) return;
         }
         foreach (var c in corners) c.Hide();
     }

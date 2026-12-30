@@ -23,7 +23,9 @@ public static class Transfer
                     name,
                     colour = SpacePalette.MacColour(look?.Rgb ?? 0),
                     icon = SpacePalette.MacIcon(look?.Symbol),
-                    windowsStyle = look,
+                    windowsStyle = look == null ? null : new {look.Symbol,look.Rgb},
+                    gradient = look?.Gradient is { Valid:true } g ? new { colours=g.Colours, angle=g.Angle, grain=g.Grain } : null,
+                    windowsStrength = look?.Gradient?.Strength,
                     groups = space.Where(p => !p.Pinned && p.Group != "").Select(p => p.Group).Distinct().Select(g => new { id = g, name = g }),
                     folders = space.Where(p => p.Pinned && p.Group != "").Select(p => p.Group).Distinct().Select(g => new { id = g, name = g }),
                     pins = space.Where(p => p.Pinned).Select(p => new { title = p.Label, url = Address.Web(p.Home) ? p.Home : p.Url, listed = p.PinRow, folder = p.Group == "" ? null : p.Group, letter = p.PinLetter }),
@@ -82,7 +84,9 @@ public static class Transfer
                     }
                 }
                 if (bundle.Count>=20000) throw new InvalidDataException("Limite de espaços excedido.");
-                bundle.Add(new(name,spaceName,SpacePalette.Read(space),pages));
+                var look=SpacePalette.Read(space);
+                if(SpaceGradient.Read(space) is {} gradient) look=(look??new SpaceLook("square.stack",0)) with { Gradient=gradient };
+                bundle.Add(new(name,spaceName,look,pages));
             }
         }
         return bundle;

@@ -80,6 +80,7 @@ partial class Browser
         compactButton.Click += (_, _) => ToggleIcons();
         compactButton.Render += (_, e) =>
         {
+            PaintWash(compactButton,e.Graphics);
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (compactButton.Hot)

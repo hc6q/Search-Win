@@ -10,7 +10,9 @@ Em **Settings → Appearance → Window buttons on the right**, mova os botões 
 
 Em **Settings → Spaces & Pins → Edit Space…** ou **Spaces & Profiles → Edit Space…**, personalize o espaço atual. Escolha um ícone, uma cor e a posição com **Move earlier** ou **Move later**. O atalho exibido na prévia acompanha a posição. **Reset style** volta ao estilo padrão, mantendo nome e posição. Confirme com **Save**. A alteração vale para as janelas do mesmo perfil. A moldura recebe um tom discreto da cor escolhida. O conteúdo da página mantém as próprias cores.
 
-Use **Export Space…** para o espaço atual ou **File → Export Spaces…** para os espaços da janela. O JSON preserva ícones, cores, ordem e letras das abas fixadas entre instalações Windows. O HTML de **Export Space…** guarda apenas links e pastas. Na importação JSON, espaços de mesmo nome ganham sufixos como (2). Os espaços novos ficam após os existentes. O Mac usa outra paleta e outros símbolos, com correspondências aproximadas. Gradientes não são transferidos.
+Use **Export Space…** para o espaço atual ou **File → Export Spaces…** para os espaços da janela. O JSON preserva ícones, cores, ordem e letras das abas fixadas entre instalações Windows. O HTML de **Export Space…** guarda apenas links e pastas. Na importação JSON, espaços de mesmo nome ganham sufixos como (2). Os espaços novos ficam após os existentes. O Mac usa outra paleta e outros símbolos, com correspondências aproximadas. O JSON preserva as cores, a direção e o grão do gradiente. A intensidade é específica do Windows.
+
+Em **Settings → Spaces & Pins → Edit Space… → Gradient…**, escolha um dos seis modelos ou personalize duas ou três cores. Confirme com **Apply** e depois **Save**.
 
 ## Instalação
 

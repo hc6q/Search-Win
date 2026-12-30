@@ -21,6 +21,7 @@ sealed class SettingButton : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
+        if(Parent?.Parent is Browser owner)owner.PaintWash(this,e.Graphics);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         Render?.Invoke(this, e);
         if (Focused && ShowFocusCues)

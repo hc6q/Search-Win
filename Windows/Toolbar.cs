@@ -33,6 +33,7 @@ sealed class ToolKey : Button
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(BackColor);
+        if(FindForm() is Browser owner)owner.PaintWash(this,g);
         var r = Rectangle.Inflate(ClientRectangle, -1, -1);
         if (LocationKey || amount > 0)
             Surface.Fill(g, r, LocationKey ? r.Height / 2 : 7 * DeviceDpi / 96f, Color.FromArgb((int)((LocationKey ? 14 : 0) + 32 * amount), ForeColor));

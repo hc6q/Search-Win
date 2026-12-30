@@ -17,6 +17,9 @@ partial class Browser
         foreach(Control key in toolbar.Controls)key.BackColor=BackColor;
         favorites.BackColor=rgb==0 ? paper : BackColor;
         if(data.Cards)railLine.BackColor=BackColor;
+        var previous=wash;
+        wash=!SystemInformation.HighContrast && look?.Gradient is { Valid:true } gradient ? new GradientSurface(gradient,basis) : null;
+        if(previous!=null || wash!=null)Invalidate(true);
         PageEdges();
     }
     static Color Tint(int rgb,Color fallback) => rgb==0 ? fallback : Color.FromArgb(255,Color.FromArgb(rgb));
@@ -30,6 +33,7 @@ partial class Browser
         var style=owner.SpaceLooks.GetValueOrDefault(original);
         int icon=Math.Max(0,Array.FindIndex(SpaceIcons,x=>x.symbol==style?.Symbol));
         int color=Math.Max(0,Array.FindIndex(SpaceColors,x=>x.rgb==style?.Rgb));
+        var gradient=style?.Gradient;
         using var f=Dialog("Edit Space",390);
         var name=new TextBox{Text=original,BackColor=paper,ForeColor=ink,MaxLength=80};
         Field(f,name,52,36);
@@ -37,7 +41,8 @@ partial class Browser
         preview.SetBounds(Px(22),Px(101),Px(556),Px(53));
         preview.Paint+=(_,e)=>{
             e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            Surface.Fill(e.Graphics,preview.ClientRectangle,Px(13),selected);
+            if(gradient is { Valid:true })new GradientSurface(gradient,paper).Fill(e.Graphics,preview.ClientRectangle,preview.Size,Point.Empty,Px(13));
+            else Surface.Fill(e.Graphics,preview.ClientRectangle,Px(13),selected);
             Symbols.Draw(e.Graphics,SpaceIcons[icon].symbol,new Rectangle(Px(16),Px(15),Px(23),Px(23)),Tint(SpaceColors[color].rgb,ink));
             InterfaceText.Draw(e.Graphics,name.Text.Trim(),Font,new Rectangle(Px(52),0,Px(405),preview.Height),ink,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
             InterfaceText.Draw(e.Graphics,position<9?"Alt+"+(position+1):"#"+(position+1),Font,new Rectangle(Px(466),0,Px(72),preview.Height),ink,TextFormatFlags.Right|TextFormatFlags.VerticalCenter);
@@ -88,7 +93,11 @@ partial class Browser
             earlier.Enabled=position>0;later.Enabled=position<names.Count-1;preview.Invalidate();
         }
         Move(0);
-        ActionButton("Reset style",22,393,124,()=>{icon=color=0;RefreshPreview();});
+        var editGradient=ActionButton("Gradient…",434,324,144,()=>{
+            gradient=EditGradient(f,gradient);
+            RefreshPreview();
+        });
+        ActionButton("Reset style",22,393,124,()=>{icon=color=0;gradient=null;RefreshPreview();});
         f.CancelButton=ActionButton("Cancel",364,393,102,f.Close);
         f.AcceptButton=ActionButton("Save",476,393,102,()=>{
             string value=name.Text.Trim();
@@ -102,6 +111,7 @@ partial class Browser
 #if SMOKE
         f.Shown+=(_,_)=>{
             name.Text="Studio";tiles[7].PerformClick();tiles[SpaceIcons.Length+6].PerformClick();later.PerformClick();
+            editGradient.PerformClick();
             using var image=new Bitmap(f.Width,f.Height);
             f.DrawToBitmap(image,f.ClientRectangle);
             image.Save("panel-space.png",System.Drawing.Imaging.ImageFormat.Png);
@@ -115,7 +125,7 @@ partial class Browser
         if(position!=old)owner.SpaceOrder=names.Concat(owner.SpaceOrder.Where(x=>x!=original)).Distinct().ToList();
         else owner.SpaceOrder=owner.SpaceOrder.Select(x=>x==original?next:x).Distinct().ToList();
         owner.SpaceLooks.Remove(original);
-        if(icon!=0||color!=0)owner.SpaceLooks[next]=new(SpaceIcons[icon].symbol,SpaceColors[color].rgb);
+        if(icon!=0||color!=0||gradient!=null)owner.SpaceLooks[next]=new(SpaceIcons[icon].symbol,SpaceColors[color].rgb,gradient);
         foreach(var host in owner.Routes.Where(x=>x.Value==original).Select(x=>x.Key).ToList())owner.Routes[host]=next;
         foreach(var b in Program.Open.ToArray()){
             foreach(var page in b.session.Tabs.Concat(b.closed).Where(p=>p.Profile==profile && p.Space==original))page.Space=next;

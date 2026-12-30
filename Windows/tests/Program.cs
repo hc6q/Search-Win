@@ -160,6 +160,21 @@ Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=ca
 Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
 ImportTests.Run(Check);
 {
+    var source24=new State();
+    foreach(var preset in SpaceGradient.Presets)
+        for(int strength=0;strength<4;strength++){
+            var style=preset.Gradient with {Strength=strength,Grain=true,Angle=271.5};
+            source24.Profiles["Default"].SpaceLooks["Studio"]=new SpaceLook("globe",0x3384ee,style);
+            var restored24=Transfer.ReadBundle(Transfer.Spaces([new Page{Space="Studio"}],source24)).Single();
+            Check(restored24.Look?.Gradient==style,"Gradient roundtrip "+preset.Name);
+            Check(style.Valid && style.Stops(false).Length==24 && style.Stops(true).Length==24,"Gradient stops "+preset.Name);
+        }
+    using var bad24=System.Text.Json.JsonDocument.Parse("""{"gradient":{"colours":["#123456","oops"]}}""");
+    Check(SpaceGradient.Read(bad24.RootElement)==null,"Malformed gradient ignored");
+    using var mac24=System.Text.Json.JsonDocument.Parse("""{"gradient":{"colours":["#123456","#ABCDEF"],"grain":true}}""");
+    Check(SpaceGradient.Read(mac24.RootElement)==new SpaceGradient("#123456","#ABCDEF",Grain:true),"Mac defaults");
+}
+{
     var source23=new State();
     var library23=source23.Profiles["Default"];
     library23.SpaceOrder=["Empty","Studio","Hidden"];
