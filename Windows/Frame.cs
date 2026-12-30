@@ -47,7 +47,7 @@ sealed class FrameBar : BufferedPanel
     public bool HideLights, RightLights;
     public bool Compact;
     public bool Inset;
-    public bool Footer;
+    public bool Footer, ShowSpaces;
     public SpaceLook? Look;
     public bool NavigationElsewhere;
     public bool CanBack, CanForward, Loading;
@@ -150,7 +150,8 @@ sealed class FrameBar : BufferedPanel
                 g.DrawEllipse(ink, x - 1.5f, y - 1.5f, 3, 3);
             }
             g.Restore(saved);
-            if (!Compact && Look == null && hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
+            if (ShowSpaces && Look == null) Symbols.DrawVector(g, "square.stack", new Rectangle((int)w-25,8,16,16),gray);
+            else if (!Compact && Look == null && hover == 7) for (int i = 0; i < 3; i++) g.FillEllipse(ink.Brush, w - 23 + 5 * i, 15, 2.5f, 2.5f);
             return;
         }
         bool inset = !Compact && Inset && Height > U(32);
@@ -300,6 +301,7 @@ partial class Browser
         completion = null;
         editing = editingTop = false;
         upperSurface.Hide();
+        if (keysBar.Count > 3) keysBar[3].Show();
         matches.Hide();
         if (current == null) return;
         central.Text = current.Url;
@@ -310,6 +312,7 @@ partial class Browser
         if (editingTop && (!data.Toolbar || full)) DismissAddress();
         upperSurface.Visible = editingTop;
         if (editingTop) upperSurface.BringToFront();
+        keysBar[3].Visible = !editingTop;
         if (current == null || full || (!editing && current.Url != ""))
         {
             address.Hide(); matches.Hide(); return;

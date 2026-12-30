@@ -158,7 +158,7 @@ partial class Browser
         int end = width - step * (extra + 1);
         for (int i = 0; i < 8; i++)
         {
-            var key = keysBar[i]; key.Visible = i <= 3 || i == 7 || i < 4 + extra;
+            var key = keysBar[i]; key.Visible = i == 3 ? !editingTop : i < 3 || i == 7 || i < 4 + extra;
             key.BackColor = toolbar.BackColor = BackColor; key.ForeColor = ink;
             int x = i < 4 ? i * step : i == 7 ? width - step : end + (i - 4) * step;
             key.SetBounds(x, Px(4), i == 3 ? Math.Max(1, end - x) : step, Px(32)); key.Invalidate();

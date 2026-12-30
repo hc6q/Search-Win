@@ -338,6 +338,8 @@ partial class Browser : Form
         tabPosition.ForeColor = ink;
         tabPosition.AccessibleName = side ? "Use horizontal tabs" : "Use vertical tabs";
         if (tip.GetToolTip(tabPosition) != tabPosition.AccessibleName) tip.SetToolTip(tabPosition,tabPosition.AccessibleName);
+        foot.ShowSpaces = rightButtons && !side;
+        foot.Invalidate();
         foot.SetBounds(side ? inset : w - Px(rightButtons ? 152 : 68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {

@@ -485,7 +485,14 @@ partial class Browser
         if (upperSurface.Visible || matches.Visible) throw new Exception("Toolbar escape");
         FocusToolbar();
         upper.Text="https://fixture.test/index.html";
-        CaptureFrame("panel-top-address");
+        await Task.Delay(120);
+        if (!upper.Focused || keysBar[3].Visible || !upperSurface.ContainsFocus) throw new Exception("Toolbar editor obscured");
+        using (var shot = new Bitmap(Math.Min(ClientSize.Width,Screen.FromControl(this).WorkingArea.Width),Px(112)))
+        {
+            using var g = Graphics.FromImage(shot);
+            g.CopyFromScreen(PointToScreen(Point.Empty),Point.Empty,shot.Size);
+            shot.Save("panel-top-address.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
         central.Focus();
         if (!central.Focused || editingTop || central.TextLength != 0) throw new Exception("Central search");
         (session.Side,data.Toolbar,data.WindowButtonsRight,data.Theme)=beforeBar;
