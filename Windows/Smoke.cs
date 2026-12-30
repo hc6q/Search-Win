@@ -397,7 +397,14 @@ partial class Browser
         var optionsHost=extensionWindows.Values.Single();
         if(optionsHost.FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception("Options not resizable");
         var optionsView = optionsHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single();
-        await optionsView.CoreWebView2.ExecuteScriptAsync("document.title='Pending edits'");
+        // The fixture updates its title asynchronously after reading storage.
+        // Check an unsaved form field independently of that callback.
+        await optionsView.CoreWebView2.ExecuteScriptAsync("""
+            const draft = document.createElement('input');
+            draft.id = 'draft';
+            draft.value = 'Pending edits';
+            document.body.append(draft);
+            """);
         await OpenExtensions(pinKeys[0],extension.Id);
         var transient = extensionPopup ?? throw new Exception("Missing panel beside options");
         if (extensionWindows.Count != 2) throw new Exception("Options replaced by panel");
@@ -408,8 +415,9 @@ partial class Browser
         SelectPage(originalTab);
         ClosePage(temporaryTab,false);
         await ShowExtension(web!.Profile,extension,pages.Options,true,keysBar[6]);
-        if (extensionWindows.Values.Single() != optionsHost || optionsView.CoreWebView2.DocumentTitle != "Pending edits")
-            throw new Exception("Options state lost");
+        if (extensionWindows.Values.Single() != optionsHost) throw new Exception("Options window replaced");
+        if (await optionsView.CoreWebView2.ExecuteScriptAsync("document.querySelector('#draft')?.value === 'Pending edits'") != "true")
+            throw new Exception("Options form state lost");
         ClosePanels(web.Profile.ProfileName,extension.Id);
         if (extensionWindows.Count != 0) throw new Exception("Extension windows left open");
         library.ExtensionPins.Clear();data.Toolbar=false;LayoutFrame();
