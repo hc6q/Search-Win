@@ -11,7 +11,7 @@ partial class Browser
         Color tone=Tint(rgb,basis);
         double amount=dark ? .11 : .07;
         int Mix(int a,int b)=>(int)Math.Round(a+(b-a)*amount);
-        BackColor=Color.FromArgb(Mix(basis.R,tone.R),Mix(basis.G,tone.G),Mix(basis.B,tone.B));
+        BackColor=rgb==0 ? basis : Color.FromArgb(Mix(basis.R,tone.R),Mix(basis.G,tone.G),Mix(basis.B,tone.B));
         foreach(Control bar in new Control[]{chrome,grip,head,foot,tabs,compactButton,rightLights,toolbar})
             bar.BackColor=BackColor;
         foreach(Control key in toolbar.Controls)key.BackColor=BackColor;

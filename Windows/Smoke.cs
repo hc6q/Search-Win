@@ -218,7 +218,8 @@ partial class Browser
         var spaceMenu=Popup();PopulateSpaces(spaceMenu);CaptureMenu(spaceMenu,"spaces","Edit Space…");
         if(!Command(Keys.Alt|Keys.D1,out var firstSpace))throw new Exception("Missing space shortcut");
         firstSpace();
-        if(current!=otherSpace || foot.Look!=null || tabs.BackColor!=paper)throw new Exception("Space shortcut ordering");
+        if(current!=otherSpace || foot.Look!=null)throw new Exception("Space shortcut ordering");
+        if(tabs.BackColor.ToArgb()!=paper.ToArgb())throw new Exception("Tint remained after switching to default");
         current=session.Tabs[4];panes.Clear();panes.Add(current);DismissAddress();session.Tabs.Remove(otherSpace);
         foreach(var t in session.Tabs)t.Space=former;
         session.Space=former;library.Routes.Remove("office.example");
