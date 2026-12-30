@@ -193,10 +193,20 @@ partial class Browser
     {
         full = !full;
         if (full) previous = WindowState;
-        WindowState = FormWindowState.Normal;
-        MaximizedBounds = full ? Screen.FromControl(this).Bounds : Screen.FromControl(this).WorkingArea;
-        WindowState = full ? FormWindowState.Maximized : previous;
+        var screen = Screen.FromControl(this);
+        var bounds = full ? screen.Bounds : screen.WorkingArea;
+        var target = full ? FormWindowState.Maximized : previous;
+        if (WindowState == FormWindowState.Maximized && MaximizedBounds != bounds)
+            WindowState = FormWindowState.Normal;
+        MaximizedBounds = bounds;
+        WindowState = target;
         LayoutFrame();
+        if (own is SettingsHost settings)
+        {
+            settings.PerformLayout();
+            settings.Invalidate(true);
+            settings.Update();
+        }
     }
     void OpenFile()
     {

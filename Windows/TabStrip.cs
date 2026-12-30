@@ -199,6 +199,8 @@ sealed partial class TabStrip : Panel
     public void Display(List<Page> items, Page current, bool side, bool compact, bool cycling = false)
     {
         if (dragging && (sourceIndex >= items.Count || items[sourceIndex] != pressed || compact != icons || vertical != side)) CancelDrag();
+        if (landing != null && (icons != compact || vertical != side || lastSize != ClientSize || !items.Contains(landing)))
+            StopLanding();
         bool layoutChanged = icons != compact || vertical != side || lastSize != ClientSize;
         lastSize = ClientSize;
         bool reveal = selected != current || layoutChanged;
@@ -268,7 +270,8 @@ sealed partial class TabStrip : Panel
         if (!highlight.IsEmpty) Tile(highlight, wash);
         void Draw(int i, bool lifted = false)
         {
-            if (dragging && !lifted && i == sourceIndex) return;
+            if (!lifted && dragging && i == sourceIndex) return;
+            if (!lifted && landing != null && i < pages.Count && pages[i] == landing) return;
             var cell = lifted ? carried : Cell(i);
             if (dragging && !lifted && shifts.TryGetValue(i, out var shift)) cell.Offset(Point.Round(shift));
             if (lifted)
@@ -379,6 +382,8 @@ sealed partial class TabStrip : Panel
         int first = pins + Math.Max(0, (Offset - rowsTop) / extent);
         for (int i = first; i <= pages.Count && (i - pins) * extent + rowsTop < Offset + Length; i++) Draw(i);
         if (dragging) Draw(sourceIndex, true);
+        else if (landing != null && pages.IndexOf(landing) is int index && index >= 0)
+            Draw(index, true);
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {

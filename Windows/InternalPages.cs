@@ -5,6 +5,20 @@ namespace Search;
 
 partial class Browser
 {
+    // Compose the settings children together before exposing the frame.
+    // Scope WS_EX_COMPOSITED to this tree so WebView2 stays on its own surface.
+    sealed class SettingsHost : BufferedPanel
+    {
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var parameters = base.CreateParams;
+                parameters.ExStyle |= 0x02000000;
+                return parameters;
+            }
+        }
+    }
     Panel? own;
     TextBox? ownSearch;
     CoreWebView2? ProfileView => web ?? live.FirstOrDefault(pair =>
@@ -36,11 +50,13 @@ partial class Browser
         // Keep the previous surface intact while building the new control tree.
         var previous = own;
         ownSearch = null;
-        var host = new BufferedPanel
-        {
-            Visible = false, Size = stage.ClientSize, Dock = DockStyle.Fill,
-            BackColor = paper, ForeColor = ink, AutoScroll = title != "Settings"
-        };
+        var host = title == "Settings" ? new SettingsHost() : new BufferedPanel();
+        host.Visible = false;
+        host.Size = stage.ClientSize;
+        host.Dock = DockStyle.Fill;
+        host.BackColor = paper;
+        host.ForeColor = ink;
+        host.AutoScroll = title != "Settings";
         stage.Controls.Add(host);
         if (title == "Settings")
         {

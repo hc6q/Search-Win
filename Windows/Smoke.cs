@@ -196,6 +196,15 @@ partial class Browser
             if(session.Tabs[6]!=before)throw new Exception("Drop order "+fileName);
             tabs.TestDrag(6,4,false);tabs.TestDrag(6,4,true);
             if(session.Tabs[4]!=before)throw new Exception("Reverse order "+fileName);
+            tabs.TestDrag(4,5,false);
+            tabs.TestDrag(4,6,true,6);
+            if(SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast && !tabs.IsLanding)
+                throw new Exception("Missing landing "+fileName);
+            await Task.Delay(240);
+            if(tabs.IsLanding)throw new Exception("Landing did not finish "+fileName);
+            if(session.Tabs[6]!=before)throw new Exception("Release coordinate "+fileName);
+            tabs.TestDrag(6,4,false);
+            tabs.TestDrag(6,4,true);
         }
         var beforeCancel=session.Tabs.ToArray();
         tabs.TestCancelClose(4);
@@ -279,6 +288,18 @@ partial class Browser
             using var image=new Bitmap(popup.Width,popup.Height);
             popup.DrawToBitmap(image,popup.ClientRectangle);
             image.Save("menu-"+name+".png",System.Drawing.Imaging.ImageFormat.Png);
+            if (item.HasDropDownItems && !SystemInformation.HighContrast)
+            {
+                item.ShowDropDown();
+                var child = item.DropDown;
+                child.Update();
+                if (child.Region == null || child.Region.IsVisible(0,0) || child.DropShadowEnabled)
+                    throw new Exception("Unclipped submenu "+name);
+                using var nested = new Bitmap(child.Width, child.Height);
+                child.DrawToBitmap(nested,child.ClientRectangle);
+                nested.Save("menu-child-"+name+".png",System.Drawing.Imaging.ImageFormat.Png);
+                item.HideDropDown();
+            }
             popup.Close();
         }
         data.Toolbar=true;LayoutFrame();

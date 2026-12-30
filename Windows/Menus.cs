@@ -89,7 +89,8 @@ partial class Browser
     void StyleMenu(ToolStripDropDown menu)
     {
         menu.Font = Font;
-        menu.DropShadowEnabled = true;
+        // A native class shadow follows the rectangular HWND even when clipped.
+        menu.DropShadowEnabled = SystemInformation.HighContrast;
         menu.ShowItemToolTips = false;
         if (SystemInformation.HighContrast) return;
         menu.Renderer = new MenuSurface(paper.GetBrightness() < .5);

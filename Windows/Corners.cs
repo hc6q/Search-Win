@@ -24,6 +24,8 @@ static class Corners
             using var contour = Surface.Round(control.ClientRectangle, radius * control.DeviceDpi / 96f);
             control.Region = new Region(contour);
         }
+        // ToolStrip may reset the window region as the submenu is laid out.
+        if (control is ToolStripDropDown popup) popup.Opened += Clip;
         control.HandleCreated += Clip;
         control.ClientSizeChanged += Clip;
         control.DpiChangedAfterParent += Clip;

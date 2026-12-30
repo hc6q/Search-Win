@@ -102,8 +102,15 @@ partial class Browser
             divider.SetBounds(Px(196), 0, 1, h);
             mark.Location = new Point(left - Px(2), Px(43));
             title.Location = new Point(left + Px(26), Px(44));
-            body.SetBounds(left, Px(80), width, Math.Max(1, h - Px(98)));
-            foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
+            // Resize the rows and viewport in one layout pass. A wide row left
+            // over from fullscreen can otherwise trigger both scrollbars.
+            body.SuspendLayout();
+            try
+            {
+                body.SetBounds(left, Px(80), width, Math.Max(1, h - Px(98)));
+                foreach (var row in rows) row.Width = Math.Max(1, body.ClientSize.Width);
+            }
+            finally { body.ResumeLayout(true); }
         }
         void Build()
         {

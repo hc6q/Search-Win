@@ -9,9 +9,40 @@ partial class TabStrip
     readonly Dictionary<int, PointF> shifts = [];
     readonly System.Windows.Forms.Timer glide = new() { Interval = 15 };
     long glideTime;
+    Page? landing;
+    Point releasePoint;
+    long releasedAt;
+
+    void StopLanding()
+    {
+        if (landing == null) return;
+        landing = null;
+        glide.Stop();
+        Invalidate();
+    }
+
+    void SettleTab()
+    {
+        int index = pages.IndexOf(landing!);
+        double elapsed = (Environment.TickCount64 - releasedAt) / 140d;
+        if (index < 0 || elapsed >= 1 || !Motion)
+        {
+            StopLanding();
+            return;
+        }
+        var target = Cell(index);
+        double remaining = Math.Pow(1 - elapsed, 3);
+        var dirty = Rectangle.Union(carried, target);
+        carried = target;
+        carried.Offset((int)Math.Round((releasePoint.X - target.X) * remaining),
+                       (int)Math.Round((releasePoint.Y - target.Y) * remaining));
+        dirty.Inflate(U(8), U(8));
+        Invalidate(dirty);
+    }
     void StartDrag(int i, Point pt)
     {
         if (i < 0 || i >= pages.Count || closeDown) return;
+        StopLanding();
         sourceIndex = i; anchor = mouse = pt; var cell = Cell(i);
         grab = new(pt.X - cell.X, pt.Y - cell.Y);
     }
@@ -47,6 +78,11 @@ partial class TabStrip
     }
     void StepDrag()
     {
+        if (landing != null)
+        {
+            SettleTab();
+            return;
+        }
         if (!dragging || sourceIndex >= pages.Count) { CancelDrag(); return; }
         long now = Environment.TickCount64;
         float t = Motion ? (float)(1 - Math.Exp(-(now - glideTime) / 47d)) : 1;
@@ -87,16 +123,30 @@ partial class TabStrip
     {
         sourceIndex = dragging ? sourceIndex : -1;
         if (!dragging || pressed == null) return false;
+        // A quick release can arrive ahead of the last mouse move.
+        mouse = pt;
+        LocateDrop();
         var from = pressed; var target = pages.ElementAtOrDefault(dropIndex);
         pressed = null; CancelDrag();
         if (vertical ? (RightColumn ? pt.X < 0 : pt.X > Width) : pt.Y > Height) Divide?.Invoke(from);
-        else if (target != null && target != from) Reorder?.Invoke(from, target);
+        else
+        {
+            if (target != null && target != from) Reorder?.Invoke(from, target);
+            int index = pages.IndexOf(from);
+            if (!Motion || index < 0 || Cell(index) == carried || IsDisposed) return true;
+            landing = from;
+            releasedAt = Environment.TickCount64;
+            releasePoint = carried.Location;
+            glide.Start();
+        }
         return true;
     }
 #if SMOKE
-    public void TestDrag(int from,int to,bool finish){
+    public bool IsLanding => landing != null;
+    public void TestDrag(int from,int to,bool finish, int offsetPixels = 0){
         Point Center(int i){var c=Cell(i);return new(c.X+c.Width/2,c.Y+c.Height/2);}
         var dest=Center(to);
+        dest.Offset(vertical ? 0 : offsetPixels, vertical ? offsetPixels : 0);
         if(!finish){
             OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,Center(from).X,Center(from).Y,0));
             OnMouseMove(new MouseEventArgs(MouseButtons.Left,0,dest.X,dest.Y,0));
