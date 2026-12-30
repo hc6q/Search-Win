@@ -30,14 +30,43 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         using var path = Surface.Round(new(.5f, .5f, m.Width - 1, m.Height - 1), U(m, 11));
         g.DrawPath(pen, path);
     }
+    ToolStripItem? highlighted;
+    long started;
+    Color Highlight(ToolStripItem item)
+    {
+        if (highlighted != item)
+        {
+            highlighted = item;
+            started = Environment.TickCount64;
+            var pulse = new System.Windows.Forms.Timer { Interval = 15 };
+            pulse.Tick += (_, _) =>
+            {
+                if (item.IsDisposed || highlighted != item || item.Owner?.Visible != true)
+                {
+                    pulse.Dispose();
+                    return;
+                }
+                if (Environment.TickCount64 - started >= 105) pulse.Dispose();
+                item.Invalidate();
+            };
+            pulse.Start();
+        }
+        double left = Math.Max(0, 1 - (Environment.TickCount64 - started) / 105d);
+        return Color.FromArgb(255 - (int)(72 * left * left), focus);
+    }
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
-        if (!Lit(e.Item)) return;
+        if (!Lit(e.Item))
+        {
+            if (highlighted == e.Item) highlighted = null;
+            return;
+        }
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         var r = new Rectangle(Point.Empty, e.Item.Size);
         if (e.ToolStrip is ToolStripDropDown drop) r.Width = Math.Min(r.Width, drop.ClientSize.Width - e.Item.Bounds.Left);
         r.Inflate(-U(e.ToolStrip, 4), 0);
-        if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), focus);
+        bool animate = e.ToolStrip is ToolStripDropDown && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
+        if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), animate ? Highlight(e.Item) : focus);
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
@@ -62,6 +91,18 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         if (e.TextFont == null || e.TextDirection != ToolStripTextDirection.Horizontal || (e.Text?.Replace("&&", "").Contains('&') ?? false))
         {
             base.OnRenderItemText(e); return;
+        }
+        if (shortcut && !string.IsNullOrWhiteSpace(e.Text) && e.ToolStrip is ToolStripDropDown)
+        {
+            int pad = U(e.ToolStrip,4);
+            int width = InterfaceText.Width(e.Graphics,e.Text,e.TextFont);
+            var cap = new Rectangle(e.TextRectangle.Right - width - pad, U(e.ToolStrip,3),
+                width + 2 * pad, e.Item.Height - U(e.ToolStrip,6));
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            Surface.Fill(e.Graphics,cap,pad,Lit(e.Item) ? Color.FromArgb(42,Color.White) : Surface.Gray(dark ? 28 : 231));
+            InterfaceText.Draw(e.Graphics,e.Text,e.TextFont,cap,e.TextColor,TextFormatFlags.HorizontalCenter |
+                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+            return;
         }
         InterfaceText.Draw(e.Graphics, e.Text?.Replace("&&", "&"), e.TextFont, e.TextRectangle, e.TextColor, e.TextFormat | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
@@ -457,6 +498,12 @@ partial class Browser
                 var extension = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Search fixture");
                 File.AppendAllText("compatibility.log","Native contextMenus command: "+
                     menu.Items.OfType<ToolStripMenuItem>().Any(i => i.Text == "Fixture page command")+Environment.NewLine);
+                if (File.Exists("menu-page-extension.png"))
+                {
+                    menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Fixture page command").PerformClick();
+                    menu.Close();
+                    return;
+                }
                 extension.Select();
                 extension.ShowDropDown();
                 var options = extension.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text == "Options…");

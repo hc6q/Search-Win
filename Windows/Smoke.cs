@@ -626,35 +626,52 @@ partial class Browser
             await Task.Delay(50);
         }
         if(library.History.First().Url!=current.Url)throw new Exception("History");
-        Activate();active!.View.Focus();
-        await Task.Delay(150);
-        await web.ExecuteScriptAsync("document.addEventListener('contextmenu',()=>document.title='Context event',{once:true})");
-        foreach(string kind in new[]{"rawKeyDown","keyUp"})
-            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,key="F10",code="F10",windowsVirtualKeyCode=121,nativeVirtualKeyCode=121,modifiers=8}));
-        await Task.Delay(450);
-        if(!File.Exists("menu-page.png")){
-            var point=active.View.PointToScreen(new Point(45,45));
-            var handle=WindowFromPoint(point);
-            File.AppendAllText("trace.log",$"Right click in view {IsChild(active.View.Handle,handle)} title={web.DocumentTitle} default={web.Settings.AreDefaultContextMenusEnabled}\n");
-            if(IsChild(active.View.Handle,handle)){
-                PostMessage(handle,0x204,2,(45<<16)|45);
-                PostMessage(handle,0x205,0,(45<<16)|45);
-                PostMessage(handle,0x7b,handle,(point.Y<<16)|(point.X & 65535));
+        async Task OpenPageMenu()
+        {
+            if (File.Exists("menu-page.png")) File.Delete("menu-page.png");
+            Activate();active!.View.Focus();
+            await Task.Delay(150);
+            await web.ExecuteScriptAsync("document.addEventListener('contextmenu',()=>document.title='Context event',{once:true})");
+            foreach(string kind in new[]{"rawKeyDown","keyUp"})
+                await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,key="F10",code="F10",windowsVirtualKeyCode=121,nativeVirtualKeyCode=121,modifiers=8}));
+            await Task.Delay(450);
+            if(!File.Exists("menu-page.png")){
+                var point=active.View.PointToScreen(new Point(45,45));
+                var handle=WindowFromPoint(point);
+                File.AppendAllText("trace.log",$"Right click in view {IsChild(active.View.Handle,handle)} title={web.DocumentTitle} default={web.Settings.AreDefaultContextMenusEnabled}\n");
+                if(IsChild(active.View.Handle,handle)){
+                    PostMessage(handle,0x204,2,(45<<16)|45);
+                    PostMessage(handle,0x205,0,(45<<16)|45);
+                    PostMessage(handle,0x7b,handle,(point.Y<<16)|(point.X & 65535));
+                }
             }
+            await Task.Delay(450);
+            if(!File.Exists("menu-page.png")){
+                foreach(string kind in new[]{"mouseMoved","mousePressed","mouseReleased"})
+                    await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",buttons=kind=="mousePressed"?2:0,clickCount=1}));
+            }
+            if(!File.Exists("menu-page.png"))await Task.Delay(2000);
+            if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
+            await WaitFor(()=>openPopups==0);
         }
-        await Task.Delay(450);
-        if(!File.Exists("menu-page.png")){
-            foreach(string kind in new[]{"mouseMoved","mousePressed","mouseReleased"})
-                await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",System.Text.Json.JsonSerializer.Serialize(new{type=kind,x=24,y=26,button="right",buttons=kind=="mousePressed"?2:0,clickCount=1}));
-        }
-        if(!File.Exists("menu-page.png"))await Task.Delay(2000);
-        if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
-        await WaitFor(()=>openPopups==0);
+        await OpenPageMenu();
         await WaitFor(()=>extensionWindows.Values.Any(w=>w.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>()
             .Any(v=>v.CoreWebView2?.DocumentTitle is "Missing" or "Verified" or "Options")));
         var openedOptions = extensionWindows.Values.Single();
         if (openedOptions.FormBorderStyle != FormBorderStyle.Sizable) throw new Exception("Wrong extension command");
         openedOptions.Close();
+        await OpenPageMenu();
+        using (var host = new Form())
+        {
+            host.Show(this);
+            var check = await LoadExtensionPage(host,web.Profile.ProfileName,extension.Id,pages.Popup!);
+            for (int retry=0; !(await ExtensionValue(check.CoreWebView2,extension.Id,"return (await chrome.storage.local.get('commandRan')).commandRan===true;")).GetBoolean(); retry++)
+            {
+                if (retry == 50) throw new Exception("contextMenus.onClicked missing");
+                await Task.Delay(60);
+            }
+            File.AppendAllText("compatibility.log","contextMenus.onClicked verified"+Environment.NewLine);
+        }
         await extension.EnableAsync(false);
         using (var disabled = Popup())
         {

@@ -105,7 +105,15 @@ As capturas do [aplicativo no Mac](https://github.com/hc6q/Search-Win/actions/ru
 
 A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, animações e menus de contexto podem diferir dos equivalentes da Apple. Os diálogos do sistema e as páginas usam os controles do Windows e do WebView2. O artefato Windows-UI da integração contínua registra a lateral, as abas horizontais, a aba vazia e os ajustes usando dados locais de teste.
 
-### Painéis de extensões na Alpha 29
+### Menu de página e preferências na Alpha 30
+
+Clique com o botão direito em uma página, imagem, link ou seleção. O Search mantém os comandos que o WebView2 fornece para esse contexto e encaminha o clique à extensão. Em páginas HTTP e HTTPS comuns, o menu também reúne as extensões ativas do perfil, com acesso aos painéis e opções declarados. Acima de cinco extensões, procure **Extensions**. Alguns comandos dependem de permissões, de um aplicativo externo ou de APIs indisponíveis no WebView2.
+
+**Block element with uBlock Origin Lite…** permite selecionar um elemento e confirmar o filtro no domínio atual. O Search verifica a gravação na extensão antes de ocultar o elemento. Sem a extensão compatível, **Block element…** usa as regras do Search.
+
+Em **Settings → Extensions**, o backup do Search inclui preferências simples reconhecidas na raiz e em `settings`, `preferences`, `options`, `appearance` e `ui`. Confira as chaves antes de confirmar. A restauração mescla as opções do mesmo ID e preserva os demais campos. Para dados fora dessa lista, use a exportação própria da extensão.
+
+### Painéis de extensões
 
 **Open side panel** abre o painel declarado em `side_panel.default_path` numa janela redimensionável ao lado direito. Se a extensão declara um popup e oferece `chrome.action.getPopup`, o Search verifica se o endereço global mudou. A extensão só pode fornecer uma página do próprio ID.
 
