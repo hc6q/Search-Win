@@ -28,6 +28,8 @@ partial class Browser
                 using var file=File.Create(page==pages.Popup?"panel-ubol.png":"panel-ubol-options.png");
                 await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
                 if(page==pages.Popup){
+                    await SaveLiteFilter(c,"fixture.test","#search-test-ad");
+                    Report("Custom element filter confirmed");
                     const string read="document.getElementById('search-site')?.dataset.level";
                     var original=await c.ExecuteScriptAsync(read);
                     Report("Initial "+original+" size "+host.ClientSize);

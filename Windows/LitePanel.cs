@@ -7,6 +7,48 @@ partial class Browser
 {
     const string LiteId = "ddkjiahejlhfcafbddmgiahcphecmpfh";
 
+    bool pickingForLite;
+
+    void StartPicker(bool lite)
+    {
+        if (web is not { } core) return;
+        picking = current;
+        pickingForLite = lite;
+        _ = core.ExecuteScriptAsync(Resource("picker.js"));
+    }
+
+    static async Task SaveLiteFilter(CoreWebView2 core, string hostname, string selector)
+    {
+        var command = JsonSerializer.Serialize(new { what = "addCustomFilters", hostname, selectors = new[] { selector } });
+        var saved = await ExtensionValue(core, LiteId, $$"""
+            const request = {{command}};
+            await chrome.runtime.sendMessage(request);
+            const filters = await chrome.runtime.sendMessage({what:'getAllCustomFilters'});
+            return filters.some(([host,selectors]) => host === request.hostname && selectors.includes(request.selectors[0]));
+            """);
+        if (saved.ValueKind != JsonValueKind.True)
+            throw new IOException("uBlock Origin Lite did not confirm this filter.");
+    }
+
+    async Task BlockWithLite(Page tab, string address, string selector)
+    {
+        bool Valid() => current == tab && !tab.Private && tab.Url == address && web?.Source == address;
+        if (!Valid() || web is not { } source) return;
+        var profile = source.Profile;
+        var extension = (await profile.GetBrowserExtensionsAsync()).FirstOrDefault(x => x.IsEnabled && x.Id == LiteId);
+        if (!Valid() || extension == null || PagesFor(profile,LiteId).Popup is not { } popup) return;
+        string hostname = new Uri(address).IdnHost;
+        if (!Confirm($"Add this filter to uBlock Origin Lite?\n{hostname}##{selector}") || !Valid()) return;
+        using var host = new Form { Text = extension.Name, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent,
+            BackColor = paper, ClientSize = new Size(Px(290),Px(260)) };
+        host.Show(this);
+        var view = await LoadExtensionPage(host,profile.ProfileName,LiteId,popup);
+        if (!Valid() || !extension.IsEnabled) return;
+        await SaveLiteFilter(view.CoreWebView2,hostname,selector);
+        if (Valid())
+            await source.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(selector) + ")?.style.setProperty('display','none','important')");
+    }
+
     // The WebView2 popup is a standalone view. Offer site modes through
     // Lite's own worker only when its normal active-tab lookup has failed.
     async Task LitePanel(CoreWebView2 panel, Uri page, CoreWebView2? source)

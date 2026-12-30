@@ -36,13 +36,16 @@ partial class Browser
         if (menu.IsDisposed || view.IsDisposed || tab != current || tab.Url != address || !SameProfile(profile.ProfileName)) return;
         var enabled = installed.Where(x => x.IsEnabled).OrderBy(x => x.Name).ToArray();
 
-        // Keep the browser's element picker separate from extension commands.
         Rule(menu);
-        Entry(menu, "Block element…", () => queue(() =>
+        var lite = enabled.FirstOrDefault(x => x.Id == LiteId);
+        if (lite != null && new Uri(address).HostNameType == UriHostNameType.Dns && PagesFor(profile,LiteId).Popup != null)
         {
-            picking = tab;
-            _ = core.ExecuteScriptAsync(Resource("picker.js"));
-        }), "Ctrl+Shift+H").Tag = "hand.raised";
+            var block = Entry(menu, "Block element with uBlock Origin Lite…", () => queue(() => StartPicker(true)));
+            block.Tag = "hand.raised";
+            MenuIcon(block, ReadExtensionIcon(LiteId));
+        }
+        else
+            Entry(menu, "Block element…", () => queue(() => StartPicker(false)), "Ctrl+Shift+H").Tag = "hand.raised";
         if (enabled.Length == 0) return;
 
         ToolStrip container = menu;

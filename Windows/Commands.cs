@@ -157,7 +157,7 @@ partial class Browser
         Bind(C | Keys.Y, "Histórico", History);
         Bind(S | Keys.J, "Downloads", Downloads);
         Bind(S | Keys.R, "Leitura", Reader);
-        Bind(S | Keys.H, "Ocultar elemento", () => { if (web != null) { picking = current; _ = web.ExecuteScriptAsync(Resource("picker.js")); } });
+        Bind(S | Keys.H, "Ocultar elemento", () => StartPicker(false));
         Bind(S | Keys.U, "Elementos ocultos", Hidden);
         Bind(S | Keys.P, "Vídeo flutuante", () => web?.ExecuteScriptAsync("""
           (async()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');

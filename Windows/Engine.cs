@@ -297,6 +297,13 @@ partial class Browser
                 try { css = JsonSerializer.Deserialize<string>(e.WebMessageAsJson); } catch { return; }
                 if (css == null || !Regex.IsMatch(css, @"^(?:#[a-zA-Z_][\w-]*|[a-z][\w-]*:nth-child\(\d+\))(?:>[a-z][\w-]*:nth-child\(\d+\))*$")) return;
                 picking = null;
+                if (pickingForLite)
+                {
+                    pickingForLite = false;
+                    string address = c.Source;
+                    BeginInvoke(() => ExtensionTask(() => BlockWithLite(p,address,css)));
+                    return;
+                }
                 Rules(p).Hidden.Add(css); UpdateRules(false);
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
