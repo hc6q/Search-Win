@@ -100,7 +100,7 @@ partial class Browser
         var history=Option(149);
         var preferences=Option(181);
         var extensions=Option(213);
-        Info("Tabs   ·   Save open tabs with Ctrl+Shift+D, then choose that folder below.",251);
+        Info("Tabs   ·   Choose a bookmarks folder or load a session JSON, HTML or TXT file.",251);
         var status=Info("Looking for local profiles…",324,49);
         Info("Cookies, logins and passwords stay in the original browser. For extension settings, use the extension’s own backup and restore tools.",382,55);
         var import=ActionButton("Import",()=>f.DialogResult=DialogResult.OK,458,466,120,true);
@@ -112,20 +112,47 @@ partial class Browser
         ActionButton("Restore extension…",()=>Later(RestoreAddon),154,466,180);
         var snapshot=new BrowserImport();
         var groups=new List<List<Link>>();
+        var sessions = new Dictionary<int, SessionImport>();
+        string profileStatus = "";
         int generation=0;
         bool loading=true;
         void Enable() => import.Enabled=!loading && (bookmarks.Checked||history.Checked||preferences.Checked||extensions.Checked||folders.SelectedIndex>0);
         foreach(var box in new[]{bookmarks,history,preferences,extensions})box.CheckedChanged+=(_,_)=>Enable();
-        folders.SelectedIndexChanged+=(_,_)=>Enable();
+        folders.SelectedIndexChanged += (_, _) =>
+        {
+            status.Text = sessions.TryGetValue(folders.SelectedIndex, out var layout)
+                ? $"{layout.Windows.Count} windows   ·   {layout.Count} tabs   ·   {layout.Pins} pinned. Each new window loads its selected tab. Matching windows are skipped."
+                : profileStatus;
+            Enable();
+        };
         void AddGroup(string label,List<Link> links)
         {
             groups.Add(links);
             folders.Items.Add(label+(links.Count>0?$"   ·   {links.Count}":""));
         }
+        void AddSessions(string path)
+        {
+            var layouts = SessionImport.Read(path, session);
+            int first = groups.Count;
+            foreach (var layout in layouts)
+            {
+                sessions.Add(groups.Count, layout);
+                AddGroup($"{layout.Name}   ·   {layout.Windows.Count} windows", []);
+            }
+            // Selecting a standalone session should not silently import the
+            // auto-detected profile's bookmarks, history, settings or add-ons.
+            foreach (var option in new[] { bookmarks, history, preferences, extensions }) option.Checked = false;
+            folders.SelectedIndex = first;
+        }
         var tabsFile=ActionButton("Tabs file…",()=>{
-            using var file=new OpenFileDialog{Filter="Links or bookmarks|*.txt;*.html;*.htm"};
+            using var file=new OpenFileDialog{Filter="Sessions, links or bookmarks|*.json;*.txt;*.html;*.htm"};
             if(file.ShowDialog(f)!=DialogResult.OK)return;
             try{
+                if (Path.GetExtension(file.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddSessions(file.FileName);
+                    return;
+                }
                 if(new FileInfo(file.FileName).Length>16777216)throw new IOException("File exceeds 16 MB.");
                 var links=Path.GetExtension(file.FileName).Equals(".txt",StringComparison.OrdinalIgnoreCase)
                     ?File.ReadLines(file.FileName).Select(s=>s.Trim()).Where(Address.Web).Select(s=>new Link("",s)).ToList()
@@ -153,12 +180,12 @@ partial class Browser
             Row(history,"History   ·   up to 5,000 addresses per profile",result.History.Count);
             Row(preferences,"Global settings   ·   search engine, bookmarks bar, download prompts",result.Preferences);
             Row(extensions,"Chrome Web Store extensions   ·   review permissions before installing",result.Extensions.Count);
-            groups.Clear();folders.BeginUpdate();folders.Items.Clear();
+            sessions.Clear();groups.Clear();folders.BeginUpdate();folders.Items.Clear();
             AddGroup("Do not add tabs",[]);
             if(result.Startup.Count>0)AddGroup("Startup pages",result.Startup);
             foreach(var g in result.Bookmarks.GroupBy(x=>x.Group))AddGroup(g.Key==""?"Unfiled bookmarks":g.Key,g.ToList());
             folders.SelectedIndex=0;folders.EndUpdate();
-            status.Text=result.Warnings.Count>0?"Could not read "+string.Join(", ",result.Warnings)+". Close the source browser and rescan.":
+            profileStatus=status.Text=result.Warnings.Count>0?"Could not read "+string.Join(", ",result.Warnings)+". Close the source browser and rescan.":
                 profiles.SelectedIndex<0?"No profiles found. Try a tabs file or import a bookmarks HTML file.":
                 "Existing items are kept. Tabs load only when selected. Unavailable categories are grayed out.";
             loading=false;
@@ -180,6 +207,14 @@ partial class Browser
             image.Save("panel-import.png",System.Drawing.Imaging.ImageFormat.Png);
             if(!import.Enabled || groups[1].Count!=2 || !bookmarks.Checked || !preferences.Checked || history.Checked)
                 throw new Exception("Browser import preview");
+            string export = Path.Combine(Program.Root,"Work.json");
+            File.WriteAllText(export, """{"name":"Work","windows":[{"tabs":[{"url":"https://one.example/","pinned":true}]},{"tabs":[{"url":"https://two.example/"}]}]}""");
+            AddSessions(export);
+            if (!import.Enabled || bookmarks.Checked || preferences.Checked || !status.Text.Contains("2 windows"))
+                throw new Exception("Session import preview");
+            f.Refresh();
+            f.DrawToBitmap(image,f.ClientRectangle);
+            image.Save("panel-session-import.png",System.Drawing.Imaging.ImageFormat.Png);
             f.Close();
 #endif
         };
@@ -209,12 +244,35 @@ partial class Browser
         Loading();
         if(f.ShowDialog(this)!=DialogResult.OK){next?.Invoke();return;}
         if(!SameProfile(profile)||loading)return;
+        sessions.TryGetValue(folders.SelectedIndex, out var layout);
+        var windows = layout?.MissingWindows(Program.Open.Select(browser => browser.session)) ?? [];
+        if (windows.Count > 10 && !Confirm($"Open {windows.Count} new windows?")) return;
         var tabsToAdd=groups[folders.SelectedIndex];
         string summary=snapshot.Merge(data,session,bookmarks.Checked,history.Checked,preferences.Checked,tabsToAdd);
         Program.Dirty=true;
         RefreshFavorites();
         foreach(var window in Program.Open.ToArray())window.LayoutFrame();
         RefreshTabs();
+        if (layout != null)
+        {
+            int opened = 0;
+            int added = 0;
+            try
+            {
+                foreach (var window in windows)
+                {
+                    Program.Window(window);
+                    opened++;
+                    added += window.Tabs.Count;
+                }
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(this,$"{opened} windows opened. Retry to restore the remaining windows. {error.Message}","Session import");
+                return;
+            }
+            summary += $"\n{opened} new windows   ·   {added} restored tabs   ·   {layout.Windows.Count - opened} matching windows skipped";
+        }
         if(extensions.Checked)ExtensionTask(()=>MigrateAddons(snapshot,profile,summary));
         else MessageBox.Show(this,summary,"Import complete");
     }

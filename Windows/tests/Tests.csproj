@@ -10,6 +10,7 @@
     <Compile Include="../SpaceGradient.cs" />
     <Compile Include="../AddressResults.cs" />
     <Compile Include="../BrowserImport.cs" />
+    <Compile Include="../SessionImport.cs" />
     <Compile Include="../Feed.cs" />
     <Compile Include="../Webmail.cs" />
     <Compile Include="../Transfer.cs" />

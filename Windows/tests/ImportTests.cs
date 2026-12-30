@@ -19,6 +19,31 @@ static class ImportTests
         var root=Directory.CreateTempSubdirectory("Search import #").FullName;
         try{
             var chrome=Directory.CreateDirectory(Path.Combine(root,"Google/Chrome/User Data/Profile 2")).FullName;
+            var file27 = Path.Combine(root, "sessions.json");
+            File.WriteAllText(file27, """
+                {"sessions":[{"name":"Work","windows":[
+                  {"selected":3,"groups":[{"id":"g","name":"Reports"}],"tabs":[
+                    {"entries":[{"url":"https://first.test/","title":"Current"},{"url":"https://later.test/"}],"index":1,"pinned":true},
+                    {"entries":[{"url":"about:config"}]},
+                    {"entries":[{"url":"https://last.test/"}],"groupId":"g"},
+                    {"isPrivate":true,"url":"https://private.test/"}]},
+                  {"incognito":true,"tabs":[{"url":"https://hidden.test/"}]},
+                  {"tabs":[{"url":"https://user:password@example.test/"},{"url":"file:///home/document"}]}]},
+                  {"name":"Two","windows":{"4":[{"url":"https://one.test/"}],"5":[{"url":"https://one.test/"}]}}]}
+                """);
+            string original27 = File.ReadAllText(file27);
+            var target27 = new Session { Profile="Test", Space="Desk", SideIcons=true };
+            var layouts27 = SessionImport.Read(file27,target27);
+            check(layouts27.Count==2 && layouts27[0].Name=="Work","Session list");
+            var work27 = layouts27[0].Windows.Single();
+            check(work27.Tabs.Count==2 && work27.Selected==1,"Filtered session selection");
+            check(work27.Tabs[0].Url=="https://first.test/" && work27.Tabs[0].Home==work27.Tabs[0].Url && layouts27[0].Pins==1,"Selected history item and pin");
+            check(work27.Tabs[1].Group=="Reports","Session group");
+            check(work27.SideIcons && work27.Visible.All(t=>t.Profile=="Test" && t.Space=="Desk"),"Destination window");
+            check(layouts27[0].MissingWindows([work27]).Count==0,"Repeat import");
+            check(layouts27[1].MissingWindows([layouts27[1].Windows[0]]).Count==1,"Partial window retry");
+            check(layouts27[1].MissingWindows(layouts27[1].Windows).Count==0,"Intentional duplicate windows");
+            check(File.ReadAllText(file27)==original27 && target27.Tabs.Count==0,"Read-only preview");
             var firefox=Directory.CreateDirectory(Path.Combine(root,"Mozilla/Firefox/Profiles/example.default")).FullName;
             File.WriteAllText(Path.Combine(chrome,"Bookmarks"),"""
                 {"roots":{"bookmark_bar":{"name":"Toolbar","children":[{"name":"Work","children":[{"name":"One","url":"https://example.org/a"},{"url":"file:///skip"},{"url":"javascript:alert(1)"}]},{"name":"Empty","children":[]}]}}}

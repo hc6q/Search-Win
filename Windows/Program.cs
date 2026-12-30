@@ -66,7 +66,13 @@ static class Program
             Dirty = true;
         };
         b.FormClosed += (_, _) => { if (Open.Count == 0) Application.ExitThread(); };
-        b.Show();
+        try { b.Show(); }
+        catch
+        {
+            Open.Remove(b);
+            b.Dispose();
+            throw;
+        }
     }
 
     [STAThread]
