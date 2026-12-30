@@ -5,6 +5,8 @@ namespace Search;
 
 public record Link(string Title, string Url, string Group = "")
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Visits { get; init; }
     public bool Matches(string term) =>
         Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
         Url.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||

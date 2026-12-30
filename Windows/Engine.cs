@@ -184,8 +184,10 @@ partial class Browser
                     }
                     var list = data.Profiles[p.Profile].History;
                     var visited = c.Source;
+                    var previous = list.Find(x => x.Url == visited);
+                    int visits = previous == null ? 1 : Math.Clamp(previous.Visits, 1, int.MaxValue - 1) + 1;
                     list.RemoveAll(x => x.Url == visited);
-                    list.Insert(0, new(c.DocumentTitle, c.Source, DateTime.Now.ToString("g")));
+                    list.Insert(0, new(c.DocumentTitle, visited, DateTime.Now.ToString("g")) { Visits = visits });
                     if (list.Count > 5000) list.RemoveRange(5000, list.Count - 5000);
                 }
                 Changed();

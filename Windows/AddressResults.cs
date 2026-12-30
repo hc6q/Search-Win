@@ -80,3 +80,48 @@ sealed record AddressResult(Link Link, Page? Tab, string Icon)
         return false;
     }
 }
+
+sealed record SiteCompletion(string Display, string Destination, long Visits);
+
+// History is newest first. Keep that order as the tie-breaker between sites.
+sealed class FrequentSites
+{
+    Link[] snapshot = [];
+    SiteCompletion[] ranked = [];
+
+    public SiteCompletion? Match(string prefix, Library library, bool isPrivate)
+    {
+        if (isPrivate || prefix.Length is 0 or > 253 ||
+            prefix.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '.')) return null;
+        var history = library.History;
+        if (snapshot.Length != history.Count || !Unchanged(history))
+        {
+            snapshot = history.ToArray();
+            var sites = new Dictionary<string, SiteCompletion>();
+            foreach (var link in snapshot)
+            {
+                if (!Address.Web(link.Url)) continue;
+                var uri = new Uri(link.Url);
+                if (!uri.IsDefaultPort || uri.HostNameType != UriHostNameType.Dns ||
+                    !uri.Host.Contains('.') || uri.IsLoopback) continue;
+                string host = uri.IdnHost;
+                string display = host.StartsWith("www.", StringComparison.Ordinal) ? host[4..] : host;
+                if (!display.Contains('.') || display.Contains("xn--", StringComparison.Ordinal)) continue;
+                long visits = Math.Max(1, link.Visits);
+                if (sites.TryGetValue(display, out var existing))
+                    sites[display] = existing with { Visits = existing.Visits + visits };
+                else
+                    sites.Add(display, new(display, uri.GetLeftPart(UriPartial.Authority) + "/", visits));
+            }
+            ranked = sites.Values.Where(site => site.Visits >= 2).OrderByDescending(site => site.Visits).ToArray();
+        }
+        return ranked.FirstOrDefault(site => site.Display.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    bool Unchanged(List<Link> history)
+    {
+        for (int i = 0; i < snapshot.Length; i++)
+            if (!ReferenceEquals(history[i], snapshot[i])) return false;
+        return true;
+    }
+}

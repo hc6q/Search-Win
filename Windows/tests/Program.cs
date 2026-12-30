@@ -160,6 +160,23 @@ Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=ca
 Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
 ImportTests.Run(Check);
 {
+    var ranking = new FrequentSites();
+    var visits = new Library { History = [
+        new("Recent","https://yesterday.example/"){Visits=2},
+        new("Clip","https://www.youtube.com/watch?v=example"){Visits=3},
+        new("Home","https://www.youtube.com/"),
+        new("Other","https://yellow.example/"){Visits=4},
+        new("Single","https://once.example/")] };
+    Check(ranking.Match("Y",visits,false) is {Display:"youtube.com",Destination:"https://www.youtube.com/",Visits:4},"Frequency across paths and recent tie");
+    Check(ranking.Match("ye",visits,false)?.Display=="yellow.example","Narrow prefix");
+    Check(ranking.Match("y",visits,true)==null,"Private address input");
+    Check(ranking.Match("o",visits,false)==null,"Single visit is not frequent");
+    Check(ranking.Match("y music",visits,false)==null,"Keep search phrases");
+    Check(ranking.Match("y",new Library(),false)==null,"Separate profile");
+    visits.History.Clear();
+    Check(ranking.Match("y",visits,false)==null,"Forget cleared history");
+}
+{
     var source24=new State();
     foreach(var preset in SpaceGradient.Presets)
         for(int strength=0;strength<4;strength++){

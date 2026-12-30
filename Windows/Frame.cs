@@ -339,10 +339,15 @@ partial class Browser : IMessageFilter
 // Unlike a native cue banner, the prompt remains visible while the empty field has focus.
 sealed class PromptBox : TextBox
 {
+    public event Action? CharacterEntered;
     public string Prompt { get; set; } = "";
     protected override void WndProc(ref Message message)
     {
         base.WndProc(ref message);
+        // Only complete typed characters after the native edit has moved the
+        // caret. Deleting the selected suffix must leave the user's prefix.
+        if (message.Msg == 0x102 && message.WParam >= 32 && message.WParam < 127)
+            CharacterEntered?.Invoke();
         if (message.Msg is not (0xF or 0x317 or 0x318) || TextLength != 0 || !IsHandleCreated || Prompt.Length == 0) return;
         using var g = message.Msg == 0xF || message.WParam == IntPtr.Zero ? CreateGraphics() : Graphics.FromHdc(message.WParam);
         var box = ClientRectangle;

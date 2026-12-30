@@ -199,14 +199,16 @@ sealed class BrowserImport
             Try("Extensions",result.Addons);
         }
         var query=profile.Firefox?
-            "SELECT title,url,last_visit_date FROM moz_places WHERE last_visit_date>0 AND hidden=0 ORDER BY last_visit_date DESC LIMIT 5000":
-            "SELECT title,url,last_visit_time FROM urls WHERE last_visit_time>0 AND hidden=0 ORDER BY last_visit_time DESC LIMIT 5000";
+            "SELECT title,url,last_visit_date,visit_count FROM moz_places WHERE last_visit_date>0 AND hidden=0 ORDER BY last_visit_date DESC LIMIT 5000":
+            "SELECT title,url,last_visit_time,visit_count FROM urls WHERE last_visit_time>0 AND hidden=0 ORDER BY last_visit_time DESC LIMIT 5000";
         Try(profile.Firefox?"places.sqlite":"History",path=>ImportSql.Read(path,query,r=>{
             var url=r(1);
             if(!Address.Web(url)||!long.TryParse(r(2),out long ticks))return;
             long epoch=profile.Firefox?0:11644473600000000L;
             if(ticks<epoch||ticks>epoch+253402300799999999L)return;
-            result.History.Add(new(r(0),url,DateTimeOffset.FromUnixTimeMilliseconds((ticks-epoch)/1000).LocalDateTime.ToString("g")));
+            int.TryParse(r(3), out int visits);
+            var date = DateTimeOffset.FromUnixTimeMilliseconds((ticks-epoch)/1000).LocalDateTime;
+            result.History.Add(new(r(0),url,date.ToString("g")) { Visits = Math.Max(1, visits) });
         }));
         return result;
     }

@@ -11,6 +11,26 @@ partial class Browser
     static readonly HttpClient http = new(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
     { Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 64000 };
     int query;
+    readonly FrequentSites frequent = new();
+    SiteCompletion? completion;
+    bool insertingCompletion;
+
+    void CompleteSite()
+    {
+        if (!input.Focused || input.SelectionLength != 0 || input.SelectionStart != input.TextLength) return;
+        string prefix = input.Text;
+        if (prefix.ToLowerInvariant() is "settings" or "downloads" or "history" or "bookmarks" or "favoritos") return;
+        completion = frequent.Match(prefix, library, current.Private);
+        if (completion == null) return;
+        ++query;
+        insertingCompletion = true;
+        try
+        {
+            input.SelectedText = completion.Display[prefix.Length..];
+            input.Select(prefix.Length, input.TextLength - prefix.Length);
+        }
+        finally { insertingCompletion = false; }
+    }
     void FocusAddress()
     {
         if (full) FullScreen();
@@ -80,6 +100,11 @@ partial class Browser
         }
         if (item is Link x) { Go(x.Url); return; }
         if (item is string term) { Go(data.Engine.Replace("%s", Uri.EscapeDataString(term))); return; }
+        if (!current.Private && completion is { } site && site.Display.Equals(input.Text, StringComparison.OrdinalIgnoreCase))
+        {
+            Go(site.Destination);
+            return;
+        }
         if (library.SearchSite(input.Text) is string target) { Go(target); return; }
         switch (input.Text.Trim().ToLowerInvariant())
         {

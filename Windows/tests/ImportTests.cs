@@ -53,8 +53,8 @@ static class ImportTests
                 """);
             var version=Directory.CreateDirectory(Path.Combine(chrome,"Extensions",new string('a',32),"1.0")).FullName;
             File.WriteAllText(Path.Combine(version,"manifest.json"),"""{"name":"Example","update_url":"https://clients2.google.com/service/update2/crx"}""");
-            Database(Path.Combine(chrome,"History"),"CREATE TABLE urls(title,url,last_visit_time,hidden); INSERT INTO urls VALUES('Seen','https://example.org/visit',13360000000000000,0),('Hidden','https://example.org/hidden',13360000000000000,1);");
-            Database(Path.Combine(firefox,"places.sqlite"),"CREATE TABLE moz_places(id,title,url,last_visit_date,hidden); INSERT INTO moz_places VALUES(10,'Firefox','https://mozilla.org/',1700000000000000,0); CREATE TABLE moz_bookmarks(id,parent,type,title,fk,position); INSERT INTO moz_bookmarks VALUES(1,0,2,'Work',NULL,0),(2,1,1,'Mozilla',10,1);");
+            Database(Path.Combine(chrome,"History"),"CREATE TABLE urls(title,url,last_visit_time,hidden,visit_count); INSERT INTO urls VALUES('Seen','https://example.org/visit',13360000000000000,0,8),('Hidden','https://example.org/hidden',13360000000000000,1,2);");
+            Database(Path.Combine(firefox,"places.sqlite"),"CREATE TABLE moz_places(id,title,url,last_visit_date,hidden,visit_count); INSERT INTO moz_places VALUES(10,'Firefox','https://mozilla.org/',1700000000000000,0,5); CREATE TABLE moz_bookmarks(id,parent,type,title,fk,position); INSERT INTO moz_bookmarks VALUES(1,0,2,'Work',NULL,0),(2,1,1,'Mozilla',10,1);");
             string backups = Directory.CreateDirectory(Path.Combine(firefox, "sessionstore-backups")).FullName;
             var compressed = FirefoxFixture.Session();
             string recovery = Path.Combine(backups, "recovery.jsonlz4");
@@ -100,6 +100,7 @@ static class ImportTests
                 var first = layout.Windows[0];
                 check(first.Tabs[0].Title == "Notícias" && first.Tabs[first.Selected].Url == "https://work.example/", "Mozilla selection and title");
             }
+            check(ff.History.Single().Visits==5 && result.History.Single().Visits==8,"Browser visit counts");
             var state=new State();
             var session=new Session();
             var library=state.Profiles["Default"];

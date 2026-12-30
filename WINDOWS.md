@@ -50,6 +50,8 @@ Em **Bookmarks**, use **New Folder…** para criar uma pasta local. Clique em um
 
 ## Uso
 
+Ao digitar a primeira letra de um domínio visitado pelo menos duas vezes, o Search completa o endereço e seleciona o restante. Pressione **Enter** para abrir a página inicial, **Backspace** para descartar a sugestão ou continue digitando. A frequência é calculada pelo histórico do perfil e usa a visita mais recente como desempate. Abas privadas ficam fora do recurso.
+
 Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `downloads` ou `configurações`. Use Ctrl+L para editar o endereço e Ctrl+, para abrir Settings. O ícone de ajustes no canto inferior esquerdo reúne os comandos. No modo horizontal ele fica à direita. Passe o cursor ao lado dos três círculos para ver os botões de navegação. Clique com o botão direito em uma aba para fixar, silenciar, agrupar ou mover. Arraste para reordenar ou solte sobre a página para dividir. Um clique com o botão do meio fecha a aba. A seta do mouse sobre uma aba também revela o botão de fechar.
 
 | Atalho | Ação |

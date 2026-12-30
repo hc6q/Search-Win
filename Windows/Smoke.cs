@@ -466,6 +466,34 @@ partial class Browser
         ToggleTabAudio(current);
         if(web.IsMuted)throw new Exception("WebView unmute");
         await ProbeBlocker(web.Profile,site,url);
+        var frequentLink = new Link("Local test","https://fixture.test/article") { Visits=5 };
+        library.History.Insert(0,frequentLink);
+        FocusAddress();
+        void TypeAddress(char character) => SendMessage(input.Handle,0x102,character,1);
+        TypeAddress('f');
+        if (input.Text != "fixture.test" || input.SelectedText != "ixture.test")
+            throw new Exception($"Inline address failed: {input.Text} selection {input.SelectedText}");
+        await Task.Delay(100);
+        using (var capture = new Bitmap(address.Width,address.Height))
+        {
+            using var g = Graphics.FromImage(capture);
+            g.CopyFromScreen(address.PointToScreen(Point.Empty),Point.Empty,address.Size);
+            capture.Save("panel-completion.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        TypeAddress('i');
+        if (input.SelectedText != "xture.test") throw new Exception("Completion replacement");
+        TypeAddress((char)8);
+        if (input.Text != "fi") throw new Exception("Backspace should dismiss the completion");
+        TypeAddress(' ');
+        TypeAddress('x');
+        if (input.Text != "fi x") throw new Exception("Completion interrupted a search");
+        input.SelectAll();
+        TypeAddress('f');
+        InputKeys(input,new KeyEventArgs(Keys.Enter));
+        if (current.Url != "https://fixture.test/") throw new Exception("Enter should open the frequent site");
+        library.History.Remove(frequentLink);
+        Navigate("https://fixture.test/index.html");
+        await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         var oldTheme=data.Theme;
         data.Theme="Escuro"; Theme();
         var siteTab=current;

@@ -181,7 +181,13 @@ partial class Browser : Form
 
 
         input.MouseClick += (_, _) => { if (input.SelectionLength == 0 && input.Text == current.Url) input.SelectAll(); };
-        input.TextChanged += (_, _) => { if (input.Focused) Suggest(); };
+        input.CharacterEntered += CompleteSite;
+        input.TextChanged += (_, _) =>
+        {
+            if (insertingCompletion) return;
+            completion = null;
+            if (input.Focused) Suggest();
+        };
         input.KeyDown += InputKeys;
         input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
         matches.Leave += (_, _) => BeginInvoke(() => { if (!input.Focused && !matches.Focused) DismissAddress(); });
