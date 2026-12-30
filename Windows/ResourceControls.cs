@@ -134,7 +134,7 @@ partial class Browser
         if (data.RamMiB > 0)
             foreach (var window in windows) if (!window.IsDisposed) window.Sleep();
         if (results.Contains(false) && !IsDisposed)
-            MessageBox.Show(this,"WebView2 could not apply every limit. Reload the affected tabs or update WebView2.","Resource controls");
+            MessageBox.Show(this,"WebView2 could not apply every limit. Check for WebView2 updates and restart Search.","Resource controls");
     }
 
     sealed record LimitChoice(int Value, string Label)

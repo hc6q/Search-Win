@@ -6,6 +6,16 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Em **Settings → Appearance → Window buttons on the right**, mova os botões de minimizar, maximizar e fechar para o canto superior direito. Desative a opção para voltar à posição original.
 
+## Recursos e limpeza na Alpha 29
+
+Em **Settings → General → Resource controls**, ajuste os limites para todas as janelas. **Reset limits → Apply** desliga os controles.
+
+- **RAM target** mostra a soma aproximada dos conjuntos de trabalho do Search e do WebView2, que pode contar memória compartilhada mais de uma vez. Acima da meta, o Search tenta suspender abas em segundo plano a cada 30 segundos. Abas visíveis, fixadas, reproduzindo áudio, carregando, com downloads ativos ou marcadas para ficar acordadas são preservadas. O consumo pode ultrapassar a meta.
+- **CPU cap** usa um Job Object do Windows para limitar de 10% a 90% a CPU do Search e dos processos que herdarem o limite. Se o WebView2 já iniciou, reinicie o Search ao ativar pela primeira vez. **Page CPU slowdown** aplica uma desaceleração adicional de 2× a 12× às páginas.
+- **Bandwidth per tab** controla envio e recebimento por aba web, de 256 Kbps a 100 Mbps. A taxa total pode ser maior com várias abas. Requisições do aplicativo, extensões e downloads externos podem ficar fora desse controle.
+
+Em **Settings → Privacy → Clear browsing data and cache**, confira o perfil. Apenas o cache de disco vem marcado. As opções adicionais incluem histórico, registros de downloads, cookies, armazenamento dos sites, preenchimento automático e senhas. A limpeza dos registros de downloads preserva os arquivos no disco.
+
 ## Personalizar espaços
 
 Em **Settings → Spaces & Pins → Edit Space…** ou **Spaces & Profiles → Edit Space…**, personalize o espaço atual. Escolha um ícone, uma cor e a posição com **Move earlier** ou **Move later**. O atalho exibido na prévia acompanha a posição. **Reset style** volta ao estilo padrão, mantendo nome e posição. Confirme com **Save**. A alteração vale para as janelas do mesmo perfil. A moldura recebe um tom discreto da cor escolhida. O conteúdo da página mantém as próprias cores.
@@ -28,11 +38,16 @@ Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O pe
 Abra **Settings → General → Import from another browser** em uma aba normal. Escolha o perfil detectado, confira os totais, desmarque o que quiser manter fora do Search e clique em **Import**. O botão **Other files…** mantém os importadores de HTML e JSON. Se algum banco estiver ocupado, feche o navegador de origem e clique em **Rescan**. O Search não encerra programas, move arquivos ou grava no perfil de origem.
 
 - **Favoritos e histórico.** O Search procura perfis nos diretórios padrão de Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Chromium, Arc, Yandex, Thorium, Firefox, Zen e LibreWolf. Instalações portáteis ou em diretórios personalizados podem ficar fora da lista. A importação preserva favoritos existentes e usa o caminho da pasta para distinguir links iguais. O histórico do Search comporta até 5.000 endereços por perfil, com prioridade para os que já estavam salvos.
+- **Chrome, Edge, Brave e derivados.** Em **Tabs**, escolha uma sessão pela data ou use **Tabs file…** para selecionar um arquivo `Session_*`, `Last Session` ou `Current Session` de até 16 MB. O leitor aceita SNSS v1 e v3, recupera as abas web abertas, a ordem, as fixadas, a seleção e grupos nomeados compatíveis. Se o navegador estiver gravando, feche-o e use **Rescan**. Para formatos protegidos ou diferentes, use uma exportação compatível.
 - **Firefox, Zen e LibreWolf.** Em **Tabs**, escolha uma sessão detectada pela data. O Search procura a sessão salva e as cópias de recuperação e anterior. A prévia mostra janelas, abas e fixadas. **Tabs file…** também aceita arquivos `.jsonlz4` e `.baklz4` de até 16 MB, com limite de 64 MB depois da descompressão em memória. Se o arquivo estiver sendo atualizado, use **Rescan** ou escolha outra cópia.
-- **Sessões JSON.** Em **Tabs file…**, abra uma exportação JSON de até 16 MB e escolha a sessão na lista. O Search reconhece objetos com `windows` e `tabs`, janelas com listas de abas por ID e arquivos com várias sessões em `sessions` ou na raiz. Para abas com `entries`, usa a posição `index` do Firefox. Restaura URLs HTTP(S), títulos, fixadas, grupos nomeados compatíveis e a aba ativa. Abas e janelas marcadas como privadas ficam de fora. Cada janela nova carrega a aba selecionada. Janelas abertas com as mesmas URLs, ordem, grupos e fixações no mesmo perfil e espaço são ignoradas ao repetir. A escolha do arquivo desmarca as demais categorias. Arquivos binários do Chromium exigem exportação prévia para JSON compatível.
+- **Sessões JSON.** Em **Tabs file…**, abra uma exportação JSON de até 16 MB e escolha a sessão na lista. O Search reconhece objetos com `windows` e `tabs`, janelas com listas de abas por ID e arquivos com várias sessões em `sessions` ou na raiz. Para abas com `entries`, usa a posição `index` do Firefox. Restaura URLs HTTP(S), títulos, fixadas, grupos nomeados compatíveis e a aba ativa. Abas e janelas marcadas como privadas ficam de fora. Cada janela nova carrega a aba selecionada. Janelas abertas com as mesmas URLs, ordem, grupos e fixações no mesmo perfil e espaço são ignoradas ao repetir. A escolha do arquivo desmarca as demais categorias.
 - **Abas.** Salve as abas da janela antiga numa pasta com Ctrl+Shift+D. No Search, selecione a pasta em **Tabs**. Também é possível escolher páginas de inicialização compatíveis ou abrir uma lista de URLs HTTP(S), uma por linha, ou favoritos em HTML com **Tabs file…**. As abas ficam no espaço atual e carregam quando selecionadas. Não inclui automaticamente as janelas abertas, histórico de voltar e avançar, cookies, senhas ou sessões autenticadas.
 - **Preferências.** Nos perfis Chromium, a barra de favoritos, a confirmação de downloads e o buscador reconhecido podem mudar as configurações globais do Search. No Firefox e derivados, a leitura cobre favoritos, histórico e sessões de abas.
-- **Extensões.** Para itens compatíveis da Chrome Web Store, o Search baixa o pacote da loja, verifica a assinatura e pede revisão das permissões. Mantém extensões já instaladas. Tenta fixar as novas quando encontra o atalho de origem. As opções internas exigem um backup criado pela própria extensão. Use **Restore extension…** para abrir as opções de uma extensão instalada e escolher a restauração, quando disponível. No uBlock Origin Lite, exporte as configurações no painel antigo e restaure o arquivo `my-ubol-settings.json` no painel novo. Não há cópia direta do armazenamento local de extensões.
+- **Extensões.** Para itens compatíveis da Chrome Web Store, o Search baixa o pacote da loja, verifica a assinatura e pede revisão das permissões. Mantém extensões já instaladas. Tenta fixar as novas quando encontra o atalho de origem.
+
+Em **Settings → Extensions → Restore extension preferences…** ou **Restore extension…** no importador, selecione um ou vários backups JSON de até 4 MB cada. O Search procura a extensão instalada e ativa e pede confirmação antes de aplicar cada arquivo. Para o uBlock Origin Lite, use o arquivo nativo `my-ubol-settings.json`. A restauração usa o módulo da própria extensão e depende da versão instalada.
+
+Para outras extensões compatíveis, o submenu **Export preferences…** gera um arquivo vinculado ao ID. **Import preferences…** mescla opções simples conhecidas de `chrome.storage.local`, como tema, idioma, tamanho da fonte e notificações. O formato de cada extensão varia. Para configurações próprias, use **Open extension restore tools…**. Bancos privados de outros navegadores ficam na origem.
 
 ## Renderização na Alpha 12
 
@@ -90,13 +105,15 @@ As capturas do [aplicativo no Mac](https://github.com/hc6q/Search-Win/actions/ru
 
 A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, animações e menus de contexto podem diferir dos equivalentes da Apple. Os diálogos do sistema e as páginas usam os controles do Windows e do WebView2. O artefato Windows-UI da integração contínua registra a lateral, as abas horizontais, a aba vazia e os ajustes usando dados locais de teste.
 
-### Painéis de extensões na Alpha 26
+### Painéis de extensões na Alpha 29
+
+**Open side panel** abre o painel declarado em `side_panel.default_path` numa janela redimensionável ao lado direito. Se a extensão declara um popup e oferece `chrome.action.getPopup`, o Search verifica se o endereço global mudou. A extensão só pode fornecer uma página do próprio ID.
 
 O painel acompanha a aba que o abriu e fecha ao trocar de aba ou endereço. Abra **Options…** para editar preferências em uma janela independente. Reabrir as opções da mesma extensão nesse perfil e janela traz a edição atual para a frente. Links diretos do painel para a página de opções declarada também usam essa janela quando o WebView2 sinaliza uma ação do usuário.
 
 Abra **Extensions…** no menu principal ou clique na peça de quebra-cabeça. Cada extensão instalada tem um submenu. **Open panel** abre o painel declarado no manifesto e **Options…** abre as preferências em uma janela redimensionável. **Pin to Toolbar** mostra a barra e fixa a extensão no perfil atual. O clique esquerdo abre o painel ou, se não houver painel, as opções. Com o botão direito você pode reordenar, desafixar, desativar ou remover. Se faltar espaço, use o menu Extensions.
 
-**Disable in this profile** desativa a extensão no perfil inteiro. Para alterar apenas um site, use o painel da própria extensão quando ela oferecer esse recurso. O WebView2 pode não expor a aba ativa ou todas as APIs do Chrome. Um painel aberto não garante que o bloqueio por domínio seja compatível. Não há simulação de permissões do Chrome. Ações sem página declarada, painéis dinâmicos e extensões em abas privadas não são suportados. Extensões de pasta instaladas antes desta versão podem precisar ser carregadas novamente. Não remova uma instalação sem salvar as preferências da extensão.
+**Disable in this profile** desativa a extensão no perfil inteiro. Para alterar apenas um site, use o painel da própria extensão quando ela oferecer esse recurso. O WebView2 pode não expor a aba ativa ou todas as APIs do Chrome. Um painel aberto não garante que o bloqueio por domínio seja compatível. Não há simulação de permissões do Chrome. Ações sem página declarada, popups específicos por ID de aba e extensões em abas privadas permanecem indisponíveis. Extensões de pasta instaladas antes desta versão podem precisar ser carregadas novamente. Não remova uma instalação sem salvar as preferências da extensão.
 
 ### uBlock Origin Lite
 

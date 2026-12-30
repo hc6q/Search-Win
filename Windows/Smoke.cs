@@ -529,9 +529,14 @@ partial class Browser
         siteView.VisibleChanged+=CheckHandoff;
         Settings();
         var settingsTab=current;
+        var savedTarget = data.RamMiB;
+        data.RamMiB = 1;
+        Sleep();
+        await WaitFor(() => live[siteTab].Suspended);
+        data.RamMiB = savedTarget;
         for(int pass=0;pass<5;pass++){
             SelectPage(siteTab);
-            if(own!=null || !siteView.Visible)throw new Exception("Web page not restored");
+            if(own!=null || !siteView.Visible || live[siteTab].Suspended)throw new Exception("Web page not restored");
             SelectPage(settingsTab);
             if(ownSearch?.Focused!=true)throw new Exception("Missing settings focus");
         }
