@@ -137,7 +137,8 @@ partial class Browser
                     {
                         var popup = await ExtensionValue(view.CoreWebView2,id,
                             "return chrome.action?.getPopup ? await chrome.action.getPopup({}) : '';");
-                        if (!host.IsDisposed && Uri.TryCreate(page,popup.GetString(),out var updated) &&
+                        if (!host.IsDisposed && !string.IsNullOrWhiteSpace(popup.GetString()) &&
+                            Uri.TryCreate(new Uri($"chrome-extension://{id}/"),popup.GetString(),out var updated) &&
                             updated != page && ExtensionPages.Owns(updated,id))
                         {
                             view.CoreWebView2.Navigate(updated.AbsoluteUri);

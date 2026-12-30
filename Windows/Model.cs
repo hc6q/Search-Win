@@ -207,6 +207,7 @@ public class State
     public bool Passwords { get; set; }
     public bool Forms { get; set; }
     public int CloseAfterHours { get; set; }
+    public int CpuPercent { get; set; }
     public int RamMiB { get; set; }
     public int CpuRate { get; set; } = 1;
     public int NetworkKbps { get; set; }

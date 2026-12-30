@@ -64,7 +64,7 @@ partial class Browser
 
     async void ResourcesPanel()
     {
-        using var f = Dialog("Resource controls", 370);
+        using var f = Dialog("Resource controls", 445);
         void LabelAt(string text, int y, int width = 555)
         {
             var label = new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
@@ -85,17 +85,19 @@ partial class Browser
         LabelAt($"Search + WebView2   ·   about {MemoryMiB():N0} MiB in use across all windows", 46);
         var ram = Limit("RAM target", "Above this target, eligible background tabs sleep sooner.", 89,
             [0,512,768,1024,1536,2048,3072,4096,6144,8192], data.RamMiB, n => n == 0 ? "Off" : $"{n:N0} MiB");
-        var cpu = Limit("Page CPU slowdown", "Slows page scripts and rendering. Applies to each web tab.", 170,
+        var cap = Limit("CPU cap", "Search and child processes. Restart after first enabling the cap.", 166,
+            [0,10,15,20,25,30,40,50,60,70,80,90], data.CpuPercent, n => n == 0 ? "Off" : $"{n}%");
+        var cpu = Limit("Page CPU slowdown", "Slows page scripts and rendering. Applies to each web tab.", 243,
             [1,2,4,6,8,12], data.CpuRate, n => n == 1 ? "Off" : $"{n}× slower");
-        var network = Limit("Bandwidth per tab", "Upload and download each use this limit. Applies to web pages.", 251,
+        var network = Limit("Bandwidth per tab", "Upload and download each use this limit. Applies to web pages.", 320,
             [0,256,512,1000,2000,5000,10000,20000,50000,100000], data.NetworkKbps,
             n => n == 0 ? "Off" : n < 1000 ? $"{n} Kbps" : $"{n/1000} Mbps");
-        var reset = Btn("Reset limits", () => ram.SelectedIndex = cpu.SelectedIndex = network.SelectedIndex = 0);
+        var reset = Btn("Reset limits", () => ram.SelectedIndex = cap.SelectedIndex = cpu.SelectedIndex = network.SelectedIndex = 0);
         var cancel = Btn("Cancel", f.Close);
         var apply = Btn("Apply", () => f.DialogResult = DialogResult.OK);
-        reset.SetBounds(Px(22),Px(369),Px(130),Px(32));
-        cancel.SetBounds(Px(360),Px(369),Px(100),Px(32));
-        apply.SetBounds(Px(474),Px(369),Px(104),Px(32));
+        reset.SetBounds(Px(22),Px(443),Px(130),Px(32));
+        cancel.SetBounds(Px(360),Px(443),Px(100),Px(32));
+        apply.SetBounds(Px(474),Px(443),Px(104),Px(32));
         Pill(reset); Pill(cancel); Pill(apply,true);
         f.Controls.AddRange([reset,cancel,apply]);
         f.CancelButton = cancel;
@@ -103,6 +105,7 @@ partial class Browser
 #if SMOKE
         f.Shown += (_,_) => {
             ram.SelectedIndex = 3;
+            cap.SelectedIndex = 7;
             cpu.SelectedIndex = 1;
             network.SelectedIndex = 4;
             CaptureControls(f,"resources");
@@ -110,6 +113,18 @@ partial class Browser
         };
 #endif
         if (f.ShowDialog(this) != DialogResult.OK) return;
+        int percent = ((LimitChoice)cap.SelectedItem!).Value;
+        if (percent != data.CpuPercent)
+        {
+            bool restart = percent > 0 && !CpuBudget.Attached && Program.Engine.IsValueCreated;
+            if (restart) MessageBox.Show(this,"Restart Search to activate the CPU cap.","Resource controls");
+            else
+            {
+                try { CpuBudget.Apply(percent); }
+                catch (Exception error) { MessageBox.Show(this,error.Message,"CPU cap"); return; }
+            }
+            data.CpuPercent = percent;
+        }
         data.RamMiB = ((LimitChoice)ram.SelectedItem!).Value;
         data.CpuRate = ((LimitChoice)cpu.SelectedItem!).Value;
         data.NetworkKbps = ((LimitChoice)network.SelectedItem!).Value;

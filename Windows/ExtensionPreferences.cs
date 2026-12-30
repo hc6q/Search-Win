@@ -91,17 +91,56 @@ partial class Browser
             throw new IOException("The extension did not save all selected settings.");
     }
 
-    async Task TransferPreferences(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension, Uri page, bool restore)
+    static JsonElement ReadBackup(string path)
+    {
+        if (new FileInfo(path).Length > 4*1024*1024) throw new InvalidDataException("Backup exceeds 4 MB.");
+        return JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path));
+    }
+
+    void ImportPreferenceFiles() => ExtensionTask(async () =>
+    {
+        if (current.Private) { MessageBox.Show(this,"Open a regular tab to restore preferences."); return; }
+        using var files = new OpenFileDialog { Filter = "Extension backups|*.json", Multiselect = true };
+        if (files.ShowDialog(this) != DialogResult.OK) return;
+        string profileName = session.Profile;
+        var profile = await ExtensionProfile(profileName);
+        var extensions = await profile.GetBrowserExtensionsAsync();
+        foreach (string path in files.FileNames)
+        {
+            if (!SameProfile(profileName)) return;
+            try
+            {
+                var json = ReadBackup(path);
+                string id = json.TryGetProperty("extensionId",out var key) ? key.GetString() ?? "" : LiteId;
+                ValidatePreferences(id,json);
+                var extension = extensions.FirstOrDefault(x => x.Id == id && x.IsEnabled);
+                if (extension == null) throw new InvalidDataException("Install and enable the matching extension first.");
+                var pages = PagesFor(profile,id);
+                var destination = pages.Options ?? pages.Popup ?? pages.Side;
+                if (destination == null || (!pages.Storage && id != LiteId))
+                    throw new InvalidDataException("Use the extension’s own restore tools.");
+                await TransferPreferences(profile,extension,destination,true,json);
+            }
+            catch (Exception error)
+            {
+                if (IsDisposed) return;
+                MessageBox.Show(this,Path.GetFileName(path) + Environment.NewLine + error.Message,"Restore preferences");
+            }
+        }
+    });
+
+    async Task TransferPreferences(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension, Uri page, bool restore, JsonElement incoming = default)
     {
         string id = extension.Id, name = profile.ProfileName;
         if (!SameProfile(name) || !extension.IsEnabled) return;
-        JsonElement incoming = default;
-        if (restore)
+        if (restore && incoming.ValueKind == JsonValueKind.Undefined)
         {
             using var file = new OpenFileDialog { Filter = "Extension preferences|*.json" };
             if (file.ShowDialog(this) != DialogResult.OK) return;
-            if (new FileInfo(file.FileName).Length > 4*1024*1024) throw new InvalidDataException("Backup exceeds 4 MB.");
-            incoming = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(file.FileName));
+            incoming = ReadBackup(file.FileName);
+        }
+        if (restore)
+        {
             ValidatePreferences(id,incoming);
             if (!Confirm($"Restore settings for {extension.Name} in {name}? This overwrites the corresponding preferences.")) return;
         }

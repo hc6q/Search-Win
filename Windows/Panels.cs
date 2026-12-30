@@ -256,6 +256,8 @@ partial class Browser
         Item(6, "Edit Space…", EditSpace);
         Item(6, "Spaces and profiles", Spaces);
         Item(9, "Manage extensions", Extensions);
+        Item(9, "Restore extension preferences…", ImportPreferenceFiles);
+        Item(9, "Open extension restore tools…", RestoreAddon);
         Item(11, "Search for Windows · hc6q", () => New("https://github.com/hc6q/Search-Win"));
         Item(5, "Search engine", () => Pick("Pesquisa", Address.Engines, x => Address.Host(x), x => { data.Engine = x; }, null, ("Personalizar", () =>
         {

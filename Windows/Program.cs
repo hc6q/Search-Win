@@ -85,6 +85,17 @@ static class Program
         if (!acquired) { Desktop.Send(args.FirstOrDefault()); return; }
         try { Data = State.Load(FileName); }
         catch (Exception e) { MessageBox.Show(e.Message + "\n" + FileName, "Sessão inválida"); return; }
+#if SMOKE
+        CpuBudget.Apply(80);
+        CpuBudget.Apply(0);
+#endif
+        try { CpuBudget.Apply(Data.CpuPercent); }
+        catch (Exception error)
+        {
+            Data.CpuPercent = 0;
+            Dirty = true;
+            MessageBox.Show("Windows could not enable the CPU cap. " + error.Message,"Resource controls");
+        }
         Application.ThreadException += (_, e) => MessageBox.Show(e.Exception.Message, "Search");
         foreach (var s in Data.Windows.ToArray()) Window(s);
         if (Open.Count == 0) Window();

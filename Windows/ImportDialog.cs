@@ -102,14 +102,14 @@ partial class Browser
         var extensions=Option(213);
         Info("Tabs   ·   Choose a detected session, bookmarks folder or file.",251);
         var status=Info("Looking for local profiles…",324,49);
-        Info("Cookies, logins and passwords stay in the original browser. For extension settings, use the extension’s own backup and restore tools.",382,55);
+        Info("Cookies, logins and passwords stay in the original browser. Use Restore extension… for Search and uBlock Origin Lite JSON backups.",382,55);
         var import=ActionButton("Import",()=>f.DialogResult=DialogResult.OK,458,466,120,true);
         var cancel=ActionButton("Cancel",()=>f.Close(),348,466,100);
         f.CancelButton=cancel;
         Action? next=null;
         void Later(Action action){next=action;f.Close();}
         ActionButton("Other files…",()=>Later(ImportFile),22,466,122);
-        ActionButton("Restore extension…",()=>Later(RestoreAddon),154,466,180);
+        ActionButton("Restore extension…",()=>Later(ImportPreferenceFiles),154,466,180);
         var snapshot=new BrowserImport();
         var groups=new List<List<Link>>();
         var sessions = new Dictionary<int, SessionImport>();
