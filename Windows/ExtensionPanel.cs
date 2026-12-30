@@ -25,7 +25,7 @@ sealed record ExtensionPages(Uri? Popup, Uri? Options)
 
 partial class Browser
 {
-    async Task<WebView2> LoadExtensionPage(Form host, string profileName, string id, Uri page)
+    async Task<WebView2> LoadExtensionPage(Form host, string profileName, string id, Uri page, Func<Uri, bool>? openOptions = null)
     {
         if (!ExtensionPages.Owns(page, id)) throw new InvalidDataException("Invalid extension page");
         var view = new WebView2 { Dock = DockStyle.Fill, AllowExternalDrop = false, DefaultBackgroundColor = paper };
@@ -41,7 +41,11 @@ partial class Browser
         host.FormClosed += (_, _) => loaded.TrySetCanceled();
         core.NavigationStarting += (_, e) =>
         {
-            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) && ExtensionPages.Owns(uri, id)) return;
+            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) && ExtensionPages.Owns(uri, id))
+            {
+                if (e.IsUserInitiated && openOptions?.Invoke(uri) == true) e.Cancel = true;
+                return;
+            }
             e.Cancel = true;
             if (SameProfile(profileName) && e.IsUserInitiated && Address.Web(e.Uri)) New(e.Uri);
         };
@@ -50,7 +54,8 @@ partial class Browser
             e.Handled = true;
             if (!e.IsUserInitiated || !SameProfile(profileName)) return;
             if (Address.Web(e.Uri)) New(e.Uri);
-            else if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) && ExtensionPages.Owns(target, id)) core.Navigate(e.Uri);
+            else if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) && ExtensionPages.Owns(target, id)
+                     && openOptions?.Invoke(target) != true) core.Navigate(e.Uri);
         };
         core.NavigationCompleted += (_, e) =>
         {

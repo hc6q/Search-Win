@@ -334,6 +334,7 @@ partial class Browser : Form
     void RefreshTabs(List<Page>? cycleOrder = null)
     {
         if (IsDisposed || current == null) return;
+        CheckPopupTab();
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
         var look = library.SpaceLooks.GetValueOrDefault(session.Space);

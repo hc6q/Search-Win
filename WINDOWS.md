@@ -86,7 +86,9 @@ As capturas do [aplicativo no Mac](https://github.com/hc6q/Search-Win/actions/ru
 
 A interface usa fontes e símbolos do Windows. Tipografia, sombras, cantos, animações e menus de contexto podem diferir dos equivalentes da Apple. Os diálogos do sistema e as páginas usam os controles do Windows e do WebView2. O artefato Windows-UI da integração contínua registra a lateral, as abas horizontais, a aba vazia e os ajustes usando dados locais de teste.
 
-### Painéis de extensões na Alpha 15
+### Painéis de extensões na Alpha 26
+
+O painel acompanha a aba que o abriu e fecha ao trocar de aba ou endereço. Abra **Options…** para editar preferências em uma janela independente. Reabrir as opções da mesma extensão nesse perfil e janela traz a edição atual para a frente. Links diretos do painel para a página de opções declarada também usam essa janela quando o WebView2 sinaliza uma ação do usuário.
 
 Abra **Extensions…** no menu principal ou clique na peça de quebra-cabeça. Cada extensão instalada tem um submenu. **Open panel** abre o painel declarado no manifesto e **Options…** abre as preferências em uma janela redimensionável. **Pin to Toolbar** mostra a barra e fixa a extensão no perfil atual. O clique esquerdo abre o painel ou, se não houver painel, as opções. Com o botão direito você pode reordenar, desafixar, desativar ou remover. Se faltar espaço, use o menu Extensions.
 

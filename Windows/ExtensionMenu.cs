@@ -4,7 +4,16 @@ namespace Search;
 
 partial class Browser
 {
-    readonly Dictionary<(string profile, string id), Form> extensionWindows = [];
+    readonly Dictionary<(string profile, string id, bool settings), Form> extensionWindows = [];
+    Form? extensionPopup;
+    Page? popupTab;
+    string? popupAddress;
+
+    void CheckPopupTab()
+    {
+        if (extensionPopup != null && (current != popupTab || current.Private || current.Url != popupAddress))
+            extensionPopup.Close();
+    }
     async void ExtensionTask(Func<Task> run)
     {
         try { await run(); }
@@ -54,8 +63,14 @@ partial class Browser
         string name = profile.ProfileName, id = extension.Id;
         if (!SameProfile(name) || !extension.IsEnabled) return;
         var source = web;
-        var key = (name, id);
-        if (extensionWindows.TryGetValue(key, out var old)) old.Close();
+        var key = (name, id, settings);
+        extensionPopup?.Close();
+        if (settings && extensionWindows.TryGetValue(key, out var old))
+        {
+            if (old.WindowState == FormWindowState.Minimized) old.WindowState = FormWindowState.Normal;
+            old.Activate();
+            return;
+        }
         var area = Screen.FromControl(anchor).WorkingArea;
         var lite = !settings && id == LiteId && page.AbsolutePath == "/popup.html";
         var size = new Size(Math.Min(Px(settings ? 950 : lite ? 280 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : lite ? 300 : 535), area.Height - Px(84)));
@@ -73,12 +88,37 @@ partial class Browser
         host.Location = settings ? new Point(area.Left + (area.Width - host.Width) / 2, area.Top + (area.Height - host.Height) / 2) :
             new Point(Math.Clamp(point.X - host.Width, area.Left, Math.Max(area.Left, area.Right - host.Width)), Math.Clamp(point.Y + Px(4), area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
         extensionWindows[key] = host;
-        host.FormClosed += (_, _) => extensionWindows.Remove(key);
+        if (!settings)
+        {
+            extensionPopup = host;
+            popupTab = current;
+            popupAddress = current.Url;
+        }
+        host.FormClosed += (_, _) =>
+        {
+            extensionWindows.Remove(key);
+            if (extensionPopup != host) return;
+            extensionPopup = null;
+            popupTab = null;
+            popupAddress = null;
+        };
         host.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.Close(); };
         host.Show(this);
         try
         {
-            var view = await LoadExtensionPage(host, name, id, page);
+            var optionsPage = settings ? null : PagesFor(profile, id).Options;
+            bool OpenOptions(Uri target)
+            {
+                if (optionsPage == null || target.AbsolutePath != optionsPage.AbsolutePath) return false;
+                // Leave the WebView2 navigation callback before closing its host.
+                BeginInvoke(() =>
+                {
+                    if (extensionPopup == host && SameProfile(name))
+                        ExtensionTask(() => ShowExtension(profile, extension, target, true, this));
+                });
+                return true;
+            }
+            var view = await LoadExtensionPage(host, name, id, page, OpenOptions);
             if (host.IsDisposed) return;
             view.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.BeginInvoke(host.Close); };
             view.Focus();
@@ -152,10 +192,11 @@ partial class Browser
     async Task<ContextMenuStrip?> OpenExtensions(Control anchor, string? shortcut = null, bool manage = false)
     {
         if (current.Private) { MessageBox.Show(this, "Extensões indisponíveis em abas privadas.", "Extensions"); return null; }
+        var tab = current;
         var profile = await ExtensionProfile(session.Profile);
         var name = profile.ProfileName;
         var all = await profile.GetBrowserExtensionsAsync();
-        if (!SameProfile(name) || anchor.IsDisposed) return null;
+        if (tab != current || !SameProfile(name) || anchor.IsDisposed) return null;
         var menu = Popup();
         foreach (var ext in all.OrderBy(e => e.Name))
         {
@@ -224,7 +265,11 @@ partial class Browser
     }
     static void ClosePanels(string name, string id)
     {
-        foreach (var browser in Program.Open.ToArray()) if (browser.extensionWindows.TryGetValue((name, id), out var panel)) panel.Close();
+        foreach (var browser in Program.Open.ToArray())
+        {
+            if (browser.extensionWindows.TryGetValue((name, id, false), out var panel)) panel.Close();
+            if (browser.extensionWindows.TryGetValue((name, id, true), out var options)) options.Close();
+        }
     }
     static void RefreshExtensionBars()
     {

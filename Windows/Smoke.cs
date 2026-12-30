@@ -396,7 +396,22 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Options,true,keysBar[6]);
         var optionsHost=extensionWindows.Values.Single();
         if(optionsHost.FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception("Options not resizable");
-        optionsHost.Close();
+        var optionsView = optionsHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single();
+        await optionsView.CoreWebView2.ExecuteScriptAsync("document.title='Pending edits'");
+        await OpenExtensions(pinKeys[0],extension.Id);
+        var transient = extensionPopup ?? throw new Exception("Missing panel beside options");
+        if (extensionWindows.Count != 2) throw new Exception("Options replaced by panel");
+        var originalTab = current;
+        New();
+        var temporaryTab = current;
+        if (!transient.IsDisposed || extensionPopup != null) throw new Exception("Panel survived tab switch");
+        SelectPage(originalTab);
+        ClosePage(temporaryTab,false);
+        await ShowExtension(web!.Profile,extension,pages.Options,true,keysBar[6]);
+        if (extensionWindows.Values.Single() != optionsHost || optionsView.CoreWebView2.DocumentTitle != "Pending edits")
+            throw new Exception("Options state lost");
+        ClosePanels(web.Profile.ProfileName,extension.Id);
+        if (extensionWindows.Count != 0) throw new Exception("Extension windows left open");
         library.ExtensionPins.Clear();data.Toolbar=false;LayoutFrame();
         using(var window=new Form()){
             window.Show(this);
@@ -442,7 +457,7 @@ partial class Browser
         if(!web.IsMuted || active!.Loading)throw new Exception("WebView mute or navigation state");
         ToggleTabAudio(current);
         if(web.IsMuted)throw new Exception("WebView unmute");
-        await ProbeBlocker(web.Profile);
+        await ProbeBlocker(web.Profile,site,url);
         var oldTheme=data.Theme;
         data.Theme="Escuro"; Theme();
         var siteTab=current;

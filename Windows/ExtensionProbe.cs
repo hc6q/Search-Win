@@ -5,7 +5,7 @@ namespace Search;
 partial class Browser
 {
     // Opt-in compatibility check. Runs only in the disposable smoke profile.
-    async Task ProbeBlocker(CoreWebView2Profile profile)
+    async Task ProbeBlocker(CoreWebView2Profile profile, string site, string localUrl)
     {
         if(Environment.GetEnvironmentVariable("SEARCH_TEST_UBOL")!="true")return;
         const string id="ddkjiahejlhfcafbddmgiahcphecmpfh";
@@ -48,6 +48,32 @@ partial class Browser
                 }
                 host.Close();
             }
+            var first = current;
+            New(localUrl);
+            var second = current;
+            async Task WaitForDocument(string title)
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                while (web?.DocumentTitle != title || active!.Loading) await Task.Delay(60, limit.Token);
+            }
+            await WaitForDocument("Search test");
+            web!.SetVirtualHostNameToFolderMapping("another.test",site,CoreWebView2HostResourceAccessKind.DenyCors);
+            Navigate("https://another.test/index.html");
+            await WaitForDocument("Local test");
+            foreach (var tab in new[] { second, first })
+            {
+                SelectPage(tab);
+                await ShowExtension(profile,installed,pages.Popup!,false,this);
+                var popup = extensionPopup ?? throw new Exception("Missing site popup");
+                var core = popup.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+                var expected = tab == first ? "fixture.test" : "another.test";
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+                while (await core.ExecuteScriptAsync("document.querySelector('#hostname')?.textContent") != System.Text.Json.JsonSerializer.Serialize(expected))
+                    await Task.Delay(80,limit.Token);
+                Report("Reopened on "+expected);
+                if (tab == first) popup.Close();
+            }
+            ClosePage(second,false);
         }catch(Exception e){Report(e.GetType().Name+" "+e.Message);throw;}
         finally{if(installed!=null)await installed.RemoveAsync();}
     }

@@ -130,6 +130,7 @@ partial class Browser
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
                 if (p.Url != c.Source) p.ScrollY = 0;
                 p.Url = c.Source;
+                if (current == p) CheckPopupTab();
                 if (current == p && (storeButton.Visible || StorePackage.ParseId(p.Url) != null)) Arrange();
                 if (current == p && !input.Focused) input.Text = p.Url;
                 if (current == p) ToolbarState();
