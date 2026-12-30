@@ -383,7 +383,12 @@ partial class Browser
         if(!matches.Visible || matches.Items.Count<3 || matches.Items[0] is not AddressResult hit || hit.Tab!=loadedTab)
             throw new Exception("Local tab suggestions");
         InputKeys(input,new KeyEventArgs(Keys.Down));
-        CaptureFrame("panel-address");
+        await Task.Delay(180);
+        var suggestionArea=Rectangle.Union(address.Bounds,matches.Bounds);
+        using(var preview=new Bitmap(suggestionArea.Width,suggestionArea.Height)){
+            using(var g=Graphics.FromImage(preview)) g.CopyFromScreen(PointToScreen(suggestionArea.Location),Point.Empty,suggestionArea.Size);
+            preview.Save("panel-address.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
         InputKeys(input,new KeyEventArgs(Keys.Enter));
         if(current!=loadedTab || web!=loadedView || matches.Visible)throw new Exception("Reused tab navigation");
         ClosePage(searchTab,false);
