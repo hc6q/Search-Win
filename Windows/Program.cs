@@ -245,10 +245,7 @@ partial class Browser : Form
         if (favorites.Visible) BuildFavorites();
         railLine.BackColor = Surface.Gray(dark ? 51 : 232);
         input.BackColor = paper; input.ForeColor = ink;
-        BackColor = data.Cards ? Surface.Gray(dark ? 19 : 244) : paper;
-        foreach (Control bar in new Control[] { chrome, grip, head, foot, tabs }) bar.BackColor = BackColor;
-        railLine.BackColor = data.Cards ? BackColor : railLine.BackColor;
-        compactButton.BackColor = BackColor;
+        ApplySpaceTint(library.SpaceLooks.GetValueOrDefault(session.Space));
         head.Inset = data.Cards;
         tabs.Cards = data.Cards;
         stage.BackgroundImage?.Dispose();
@@ -340,7 +337,7 @@ partial class Browser : Form
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
         var look = library.SpaceLooks.GetValueOrDefault(session.Space);
-        if (foot.Look != look) { foot.Look = look; foot.Invalidate(); }
+        if (foot.Look != look) { foot.Look = look; ApplySpaceTint(look); foot.Invalidate(); }
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;

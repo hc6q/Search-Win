@@ -160,6 +160,42 @@ Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=ca
 Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
 ImportTests.Run(Check);
 {
+    var source23=new State();
+    var library23=source23.Profiles["Default"];
+    library23.SpaceOrder=["Empty","Studio","Hidden"];
+    library23.SpaceLooks["Studio"]=new("paintbrush",0x7267e8);
+    library23.SpaceLooks["Empty"]=new("lock",0xe24783);
+    library23.SpaceLooks["Hidden"]=new("mail",0x249c60);
+    var doc23=Transfer.Spaces([
+        new Page{Space="Studio",Url="https://example.org",Pinned=true,PinLetter="S"},
+        new Page{Space="Hidden",Private=true,Url="https://secret.example"},
+        new Page{Space="Empty"},
+        new Page{Space="Draft",Draft=true,Url="https://draft.example"}],source23);
+    Check(!doc23.Contains("Hidden") && !doc23.Contains("Draft") && !doc23.Contains("secret.example"),"Private space metadata excluded");
+    var bundle=Transfer.ReadBundle(doc23);
+    Check(bundle.Count==2 && bundle[0].Name=="Empty" && bundle[1].Name=="Studio","Custom export order");
+    Check(bundle[1].Pages.Single().PinLetter=="S","Preserve pin letter");
+    Check(bundle[0].Look==library23.SpaceLooks["Empty"] && bundle[1].Look==library23.SpaceLooks["Studio"],"Exact Windows styles");
+    var dest=new State();
+    var owner23=dest.Profiles["Default"];
+    owner23.SpaceLooks["Studio"]=new("globe",0x3384ee);
+    var added=Transfer.AddSpaces(dest,[new Page{Space="Local"},new Page{Space="Studio"}],bundle);
+    Check(added.Count==2 && added[0].Url=="" && added[1].Space=="Studio (2)","Blank space and conflict suffix");
+    Check(owner23.SpaceLooks["Studio"].Symbol=="globe" && owner23.SpaceLooks["Studio (2)"].Symbol=="paintbrush","Existing style not overwritten");
+    Check(owner23.SpaceOrder.SequenceEqual(["Local","Studio","Empty","Studio (2)"]),"Existing shortcut positions");
+    var mac=Transfer.ReadBundle("""{"format":"search-spaces","version":1,"profiles":[{"name":"Mac","spaces":[{"name":"Study","colour":1,"icon":"book"},{"name":"Unknown","colour":99,"icon":"invalid"},{"name":"Old"}]}]}""");
+    Check(mac[0].Look==new SpaceLook("reader",0x3384ee) && mac[1].Look==null && mac[2].Look==null,"Mac palette and legacy fallback");
+    var settings23=new State();
+    Transfer.Apply(Transfer.Settings(new State{WindowButtonsRight=true,Toolbar=true},new Session()),settings23,new Session());
+    Check(settings23.WindowButtonsRight && settings23.Toolbar,"Transfer window buttons and toolbar");
+    foreach(var (symbol,_) in SpacePalette.SpaceIcons)
+        foreach(var (_,rgb) in SpacePalette.SpaceColors){
+            library23.SpaceLooks["Studio"]=new(symbol,rgb);
+            var sample=Transfer.ReadBundle(Transfer.Spaces([new Page{Space="Studio"}],source23)).Single();
+            Check(sample.Look==library23.SpaceLooks["Studio"],"Palette roundtrip "+symbol+" "+rgb);
+        }
+}
+{
     var spaces=new Session{Tabs=[new Page{Space="Personal"},new Page{Space="Work"},new Page{Space="Work"},new Page{Space="Elsewhere",Profile="Other"}]};
     var source=new State();var profile=source.Profiles["Default"];
     profile.SpaceOrder.AddRange(["Work","Missing","Work"]);

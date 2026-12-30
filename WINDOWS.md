@@ -8,7 +8,9 @@ Em **Settings → Appearance → Window buttons on the right**, mova os botões 
 
 ## Personalizar espaços
 
-Em **Settings → Spaces & Pins → Edit Space…** ou **Spaces & Profiles → Edit Space…**, personalize o espaço atual. Escolha um ícone, uma cor e a posição com **Move earlier** ou **Move later**. O atalho exibido na prévia acompanha a posição. **Reset style** volta ao estilo padrão, mantendo nome e posição. Confirme com **Save**. A alteração vale para as janelas do mesmo perfil. As preferências visuais e a ordem ficam no perfil local e não são incluídas na exportação de espaços.
+Em **Settings → Spaces & Pins → Edit Space…** ou **Spaces & Profiles → Edit Space…**, personalize o espaço atual. Escolha um ícone, uma cor e a posição com **Move earlier** ou **Move later**. O atalho exibido na prévia acompanha a posição. **Reset style** volta ao estilo padrão, mantendo nome e posição. Confirme com **Save**. A alteração vale para as janelas do mesmo perfil. A moldura recebe um tom discreto da cor escolhida. O conteúdo da página mantém as próprias cores.
+
+Use **Export Space…** para o espaço atual ou **File → Export Spaces…** para os espaços da janela. O JSON preserva ícones, cores, ordem e letras das abas fixadas entre instalações Windows. O HTML de **Export Space…** guarda apenas links e pastas. Na importação JSON, espaços de mesmo nome ganham sufixos como (2). Os espaços novos ficam após os existentes. O Mac usa outra paleta e outros símbolos, com correspondências aproximadas. Gradientes não são transferidos.
 
 ## Instalação
 
@@ -106,7 +108,7 @@ O download é feito pelo serviço de atualização do Google somente após a sol
 - Cada aba privada usa um perfil InPrivate próprio. Não é reaberta, não alimenta o histórico da aplicação e não envia sugestões online. Arquivos baixados e favoritos salvos deliberadamente permanecem. Não há garantia de anonimato na rede nem de eliminação forense dos dados.
 - Sugestões online, salvamento de senhas e preenchimento automático começam desligados. As sugestões externas só estão disponíveis para Google, DuckDuckGo e Bing. Termos de pesquisa podem conter informações pessoais.
 - Extensões descompactadas e scripts personalizados têm acesso às páginas. Use apenas código de confiança. Abra uma página normal para gerenciar as extensões do perfil.
-- A transferência JSON aceita parte dos formatos `search-settings` e `search-spaces` v1. O exportador de espaços inclui os perfis da janela atual, grupos, páginas HTTP(S) e fixadas. Ignora abas privadas, arquivos locais e espaços vazios. O importador simplifica os nomes dos perfis e mescla perfis de mesmo nome. Uma pasta hierárquica pode virar um grupo simples. Configurações transferidas incluem aparência, posição e visibilidade das abas, barra de favoritos, suspensão e bloqueio. Para outros navegadores use favoritos HTML.
+- A transferência JSON aceita parte dos formatos `search-settings` e `search-spaces` v1. O exportador de espaços inclui os perfis da janela atual, grupos, páginas HTTP(S) e fixadas. Ignora abas privadas, rascunhos e arquivos locais. Um espaço com uma aba em branco também pode ser exportado. O importador simplifica os nomes dos perfis e mescla perfis de mesmo nome. Uma pasta hierárquica pode virar um grupo simples. Configurações transferidas incluem aparência, posição e visibilidade das abas, barra de favoritos, suspensão e bloqueio. Para outros navegadores use favoritos HTML.
 
 ## Cobertura do port
 

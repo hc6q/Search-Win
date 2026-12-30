@@ -209,11 +209,16 @@ partial class Browser
         if(session.Space!="Studio" || current.Space!="Studio" || library.Routes["office.example"]!="Studio" ||
             foot.Look?.Symbol!="paintbrush" || !SpaceNames().SequenceEqual(new[]{"Reading","Studio"}))
             throw new Exception("Space editor did not update profile");
+        if(tabs.BackColor.B<=tabs.BackColor.R || stage.BackColor!=paper)throw new Exception("Space tint escaped frame");
         CaptureFrame("sidebar-space");
+        data.Theme="Escuro";Theme();LayoutFrame();
+        if(tabs.BackColor.B<=tabs.BackColor.R || stage.BackColor!=paper)throw new Exception("Dark space tint");
+        CaptureFrame("sidebar-space-dark");
+        data.Theme="Claro";Theme();LayoutFrame();
         var spaceMenu=Popup();PopulateSpaces(spaceMenu);CaptureMenu(spaceMenu,"spaces","Edit Space…");
         if(!Command(Keys.Alt|Keys.D1,out var firstSpace))throw new Exception("Missing space shortcut");
         firstSpace();
-        if(current!=otherSpace || foot.Look!=null)throw new Exception("Space shortcut ordering");
+        if(current!=otherSpace || foot.Look!=null || tabs.BackColor!=paper)throw new Exception("Space shortcut ordering");
         current=session.Tabs[4];panes.Clear();panes.Add(current);DismissAddress();session.Tabs.Remove(otherSpace);
         foreach(var t in session.Tabs)t.Space=former;
         session.Space=former;library.Routes.Remove("office.example");

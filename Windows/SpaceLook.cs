@@ -1,15 +1,24 @@
+using static Search.SpacePalette;
 namespace Search;
 
 partial class Browser
 {
-    static readonly (string symbol,string label)[] SpaceIcons = [
-        ("square.stack","Stack"),("globe","Globe"),("folder","Folder"),("bookmark","Bookmark"),
-        ("sparkle","Star"),("mail","Mail"),("reader","Reading"),("paintbrush","Design"),
-        ("keyboard","Keyboard"),("lock","Lock"),("photo.artframe","Photo"),("grid","Grid")];
-    static readonly (string name,int rgb)[] SpaceColors = [
-        ("Default",0),("Red",0xe45349),("Orange",0xe47726),("Gold",0xc89412),
-        ("Green",0x249c60),("Teal",0x139caa),("Blue",0x3384ee),("Indigo",0x7267e8),
-        ("Purple",0xab59d8),("Pink",0xe24783)];
+    void ApplySpaceTint(SpaceLook? look)
+    {
+        bool dark=paper.GetBrightness()<.5;
+        Color basis=data.Cards ? Surface.Gray(dark ? 19 : 244) : paper;
+        int rgb=SystemInformation.HighContrast ? 0 : look?.Rgb ?? 0;
+        Color tone=Tint(rgb,basis);
+        double amount=dark ? .11 : .07;
+        int Mix(int a,int b)=>(int)Math.Round(a+(b-a)*amount);
+        BackColor=Color.FromArgb(Mix(basis.R,tone.R),Mix(basis.G,tone.G),Mix(basis.B,tone.B));
+        foreach(Control bar in new Control[]{chrome,grip,head,foot,tabs,compactButton,rightLights,toolbar})
+            bar.BackColor=BackColor;
+        foreach(Control key in toolbar.Controls)key.BackColor=BackColor;
+        favorites.BackColor=rgb==0 ? paper : BackColor;
+        if(data.Cards)railLine.BackColor=BackColor;
+        PageEdges();
+    }
     static Color Tint(int rgb,Color fallback) => rgb==0 ? fallback : Color.FromArgb(255,Color.FromArgb(rgb));
     void EditSpace()
     {
