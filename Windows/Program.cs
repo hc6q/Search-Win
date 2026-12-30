@@ -137,7 +137,9 @@ partial class Browser : Form
     readonly List<Page> panes = [];
     readonly TabStrip tabs = new();
     readonly BufferedPanel stage = new();
-    readonly PromptBox input = new();
+    readonly PromptBox central = new(), upper = new();
+    bool editingTop;
+    PromptBox input => editingTop ? upper : central;
     readonly ListBox matches = new() { IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle };
 
     readonly ToolTip tip = new();
@@ -189,20 +191,25 @@ partial class Browser : Form
         FormClosed += (_, _) => extensionController?.Close();
         InstallCompact();
         InstallStoreButton();
-        EditMenu(input);
-        input.Enter += (_, _) => input.SelectAll();
-
-
-        input.MouseClick += (_, _) => { if (input.SelectionLength == 0 && input.Text == current.Url) input.SelectAll(); };
-        input.CharacterEntered += CompleteSite;
-        input.TextChanged += (_, _) =>
+        foreach (var field in new[] { central, upper })
         {
-            if (insertingCompletion) return;
-            completion = null;
-            if (input.Focused) Suggest();
-        };
-        input.KeyDown += InputKeys;
-        input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
+            EditMenu(field);
+            field.Enter += (_, _) =>
+            {
+                if (field == central && editingTop) FocusAddress();
+                field.SelectAll();
+            };
+            field.MouseClick += (_, _) => { if (field.SelectionLength == 0 && field.Text == current.Url) field.SelectAll(); };
+            field.CharacterEntered += CompleteSite;
+            field.TextChanged += (_, _) =>
+            {
+                if (field != input || insertingCompletion) return;
+                completion = null;
+                if (field.Focused) Suggest();
+            };
+            field.KeyDown += InputKeys;
+            field.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
+        }
         matches.Leave += (_, _) => BeginInvoke(() => { if (!input.Focused && !matches.Focused) DismissAddress(); });
         matches.MouseClick += (_, _) => Accept();
         matches.Hide();
@@ -269,7 +276,8 @@ partial class Browser : Form
         renderedProfile = null;
         if (favorites.Visible) BuildFavorites();
         railLine.BackColor = Surface.Gray(dark ? 51 : 232);
-        input.BackColor = paper; input.ForeColor = ink;
+        central.BackColor = paper; central.ForeColor = upper.ForeColor = ink;
+        upper.BackColor = upperSurface.BackColor = selected;
         ApplySpaceTint(library.SpaceLooks.GetValueOrDefault(session.Space));
         head.Inset = data.Cards;
         tabs.Cards = data.Cards;
@@ -320,7 +328,16 @@ partial class Browser : Form
         grip.Visible = side && !Compact;
         if (side) grip.SetBounds(session.RightSide ? 0 : rail - Px(5), 0, Px(5), h);
         int top = side ? title : Px(40);
-        head.SetBounds(inset, 0, side ? rail - 1 : Px(rightButtons ? 90 : 174), Px(32) + (side && data.Cards ? Px(10) : 0));
+        bool shortcut = rightButtons && (side || data.Toolbar);
+        head.SetBounds(inset, !side && shortcut ? Px(4) : 0, side ? rail - 1 : Px(shortcut ? 44 : rightButtons ? 90 : 174), Px(32) + (side && data.Cards ? Px(10) : 0));
+        var toggleParent = side ? rightLights : head;
+        if (tabPosition.Parent != toggleParent) toggleParent.Controls.Add(tabPosition);
+        tabPosition.Visible = shortcut;
+        tabPosition.SetBounds(Px(7),0,Px(32),Px(32));
+        tabPosition.BackColor = BackColor;
+        tabPosition.ForeColor = ink;
+        tabPosition.AccessibleName = side ? "Use horizontal tabs" : "Use vertical tabs";
+        if (tip.GetToolTip(tabPosition) != tabPosition.AccessibleName) tip.SetToolTip(tabPosition,tabPosition.AccessibleName);
         foot.SetBounds(side ? inset : w - Px(rightButtons ? 152 : 68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
@@ -335,7 +352,7 @@ partial class Browser : Form
         }
         else
         {
-            tabs.SetBounds(head.Right, Px(3), Math.Max(1, w - Px(242)), Px(36));
+            tabs.SetBounds(head.Right, Px(3), Math.Max(1, foot.Left - head.Right), Px(36));
             railLine.SetBounds(0, top - 1, w, 1);
         }
         if (session.Folded) { rail = 0; top = title; }
@@ -432,7 +449,7 @@ partial class Browser : Form
         if (p.Url == "")
         {
             if (input.TextLength > 0) input.Clear();
-            if (!address.Visible || !input.Focused || !editing) FocusAddress();
+            if (editingTop || !address.Visible || !input.Focused || !editing) FocusAddress();
         }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");

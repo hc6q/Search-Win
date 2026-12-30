@@ -14,7 +14,8 @@ partial class Browser
         BackColor=rgb==0 ? basis : Color.FromArgb(Mix(basis.R,tone.R),Mix(basis.G,tone.G),Mix(basis.B,tone.B));
         foreach(Control bar in new Control[]{chrome,grip,head,foot,tabs,compactButton,rightLights,toolbar})
             bar.BackColor=BackColor;
-        foreach(Control key in toolbar.Controls)key.BackColor=BackColor;
+        foreach(Control key in toolbar.Controls)key.BackColor=key == upperSurface ? selected : BackColor;
+        tabPosition.BackColor=BackColor;
         favorites.BackColor=rgb==0 ? paper : BackColor;
         if(data.Cards)railLine.BackColor=BackColor;
         var previous=wash;

@@ -202,3 +202,7 @@ A lente da aba ativa refrata as cores da lateral. A seleção muda de forma dura
 | Settings → Tabs → Close inactive restored tabs | Desligado por padrão. Somente abas HTTP(S) restauradas sem visualizador carregado são elegíveis. Exclui abas privadas, visíveis, fixadas, nomeadas, agrupadas, rascunhos e sites marcados para ficar ativos. |
 | View → Show JavaScript Memory on Hover | Mede a memória JavaScript em uso, sem carregar abas suspensas. Não representa o processo inteiro. |
 | View → Media | Reprodução, volume mudo, saltos e velocidade do primeiro áudio ou vídeo ativo da página principal. Conteúdo em frames de outros sites não é controlado. |
+
+### Barra de endereços na Alpha 31
+
+Com **Settings → Appearance → Show Toolbar** ativado, clique no endereço ou pressione **Ctrl+L** para editar a URL completa, pesquisar ou abrir sugestões. **Enter** confirma e **Esc** cancela. Uma nova aba mantém a busca central. Com a barra oculta, Ctrl+L abre o campo central. Com os controles da janela à direita e a barra visível, use o botão no canto superior esquerdo para alternar entre abas horizontais e laterais.

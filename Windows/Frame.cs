@@ -175,7 +175,7 @@ sealed class FrameBar : BufferedPanel
         if (inset) g.TranslateTransform(-10, 0);
         if (NavigationElsewhere) return;
         if (Compact) g.TranslateTransform(0, 61);
-        else if ((!Inset && hover < 3) || w < (inset ? 180 : HideLights ? 90 : 158)) return;
+        else if ((!Inset && !HideLights && hover < 3) || w < (inset ? 180 : HideLights ? 90 : 158)) return;
         for (int i = 0; i < 3; i++)
         {
             if (Compact && i > 0) g.TranslateTransform(0, 29);
@@ -242,7 +242,7 @@ partial class Browser
         tabs.IsLoading = p => live.GetValueOrDefault(p)?.Loading == true;
         tabs.ToggleAudio += ToggleTabAudio;
         tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
-        address.Controls.Add(input);
+        address.Controls.Add(central);
         input.BorderStyle = BorderStyle.None;
         input.Font = Typography.UI(11.625f);
         input.Prompt = "Enter a web address";
@@ -296,13 +296,20 @@ partial class Browser
     void RoundWindow() => Corners.Window(this, !full && WindowState == FormWindowState.Normal);
     void DismissAddress()
     {
-        editing = false; matches.Hide();
+        ++query;
+        completion = null;
+        editing = editingTop = false;
+        upperSurface.Hide();
+        matches.Hide();
         if (current == null) return;
-        input.Text = current.Url;
+        central.Text = current.Url;
         if (current.Url != "") address.Hide();
     }
     void PositionAddress()
     {
+        if (editingTop && (!data.Toolbar || full)) DismissAddress();
+        upperSurface.Visible = editingTop;
+        if (editingTop) upperSurface.BringToFront();
         if (current == null || full || (!editing && current.Url != ""))
         {
             address.Hide(); matches.Hide(); return;
@@ -311,10 +318,19 @@ partial class Browser
         int left = stage.Left + (stage.Width - width) / 2;
         int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(110)) / 2);
         address.SetBounds(left, top, width, Px(50));
-        input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
+        central.SetBounds(Px(22), (address.Height - central.PreferredHeight) / 2, width - Px(44), central.PreferredHeight);
+        address.Visible = !editingTop || current.Url == "";
+        if (address.Visible) address.BringToFront();
+        PositionSuggestions();
+        HomeLayout();
+    }
+    void PositionSuggestions()
+    {
+        var anchor = editingTop ? upperSurface.Bounds : address.Bounds;
+        if (editingTop) anchor.Offset(toolbar.Location);
         matches.ItemHeight = Px(36);
-        matches.SetBounds(left, address.Bottom + Px(7), width, Math.Min(Px(270), Math.Max(0, ClientSize.Height - address.Bottom - Px(15))));
-        address.Show(); address.BringToFront(); HomeLayout();
+        matches.SetBounds(anchor.Left,anchor.Bottom + Px(7),anchor.Width,matches.Height);
+        if (matches.Visible) PlaceSuggestions();
     }
 }
 

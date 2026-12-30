@@ -31,10 +31,28 @@ partial class Browser
         }
         finally { insertingCompletion = false; }
     }
-    void FocusAddress()
+    void ToggleTabPosition()
+    {
+        session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed();
+    }
+    void FocusToolbar() => EditAddress(data.Toolbar);
+    void FocusAddress() => EditAddress(false);
+    void EditAddress(bool top)
     {
         if (full) FullScreen();
-        editing = true; PositionAddress(); input.Focus(); input.SelectAll();
+        if (top != editingTop)
+        {
+            ++query;
+            completion = null;
+            matches.Hide();
+            editingTop = top;
+            input.Text = current.Url;
+            if (top) central.Clear();
+        }
+        editing = true;
+        PositionAddress();
+        input.Focus();
+        input.SelectAll();
     }
     async void Suggest()
     {
@@ -135,13 +153,13 @@ partial class Browser
         Bind(C | Keys.W, "Fechar aba", () => ClosePage(current));
         Bind(S | Keys.W, "Fechar janela", Close);
         Bind(S | Keys.T, "Reabrir aba", () => { if (closed.TryPop(out var p)) { session.Tabs.Add(p); SelectPage(p); } });
-        Bind(C | Keys.L, "Endereço", FocusAddress);
+        Bind(C | Keys.L, "Endereço", FocusToolbar);
         Bind(C | Keys.K, "Localizar aba", () => Pick("Abas", session.Tabs, p => p.Profile + " / " + p.Space + "    " + p.Label + "  " + p.Url, SelectPage));
         Bind(C | Keys.D, "Duplicar aba", () => New(current.Url, current.Private));
         Bind(A | Keys.S, "Icons Only", ToggleIcons);
         Bind(C | Keys.Tab, "Próxima aba", () => Cycle(1));
         Bind(S | Keys.Tab, "Aba anterior", () => Cycle(-1));
-        Bind(S | Keys.S, "Alternar posição das abas", () => { session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed(); });
+        Bind(S | Keys.S, "Alternar posição das abas", ToggleTabPosition);
         Bind(C | Keys.S, "Ocultar ou mostrar abas", () => { session.Folded = !session.Folded; LayoutFrame(); Changed(); });
         Bind(A | Keys.N, "Dividir ou separar", () => { if (panes.Count == 1) Split(); else { companion = null; panes.Clear(); SelectPage(current); } });
         Bind(A | Keys.Left, "Painel anterior", () => MovePane(-1));

@@ -467,6 +467,29 @@ partial class Browser
         library.Bookmarks.Add(docs);library.History.Add(news);
         New();
         var searchTab=current;
+        var beforeBar = (session.Side,data.Toolbar,data.WindowButtonsRight,data.Theme);
+        session.Side=false; data.Toolbar=true; data.WindowButtonsRight=true; data.Theme="Escuro";
+        Theme(); LayoutFrame();
+        if (!tabPosition.Visible || tabs.Left != Px(44) || tabs.Right != foot.Left) throw new Exception("Empty header space");
+        tabPosition.PerformClick();
+        if (!session.Side || !tabPosition.Visible) throw new Exception("Sidebar shortcut");
+        tabPosition.PerformClick();
+        if (session.Side) throw new Exception("Horizontal shortcut");
+        keysBar[3].PerformClick();
+        await Task.Delay(100);
+        if (!upper.Focused || !address.Visible || upperSurface.Bounds != keysBar[3].Bounds) throw new Exception("Toolbar focus");
+        upper.Text="loacl";
+        if (!matches.Visible || matches.Left != toolbar.Left+upperSurface.Left || matches.Top <= toolbar.Bottom)
+            throw new Exception("Toolbar suggestions");
+        InputKeys(upper,new KeyEventArgs(Keys.Escape));
+        if (upperSurface.Visible || matches.Visible) throw new Exception("Toolbar escape");
+        FocusToolbar();
+        upper.Text="https://fixture.test/index.html";
+        CaptureFrame("panel-top-address");
+        central.Focus();
+        if (!central.Focused || editingTop || central.TextLength != 0) throw new Exception("Central search");
+        (session.Side,data.Toolbar,data.WindowButtonsRight,data.Theme)=beforeBar;
+        Theme(); LayoutFrame();
         FocusAddress();input.Text="loacl";
         if(!matches.Visible || matches.Items.Count<3 || matches.Items[0] is not AddressResult hit || hit.Tab!=loadedTab)
             throw new Exception("Local tab suggestions");
@@ -512,7 +535,14 @@ partial class Browser
         InputKeys(input,new KeyEventArgs(Keys.Enter));
         if (current.Url != "https://fixture.test/") throw new Exception("Enter should open the frequent site");
         library.History.Remove(frequentLink);
-        Navigate("https://fixture.test/index.html");
+        bool hadToolbar = data.Toolbar;
+        data.Toolbar=true; LayoutFrame();
+        FocusToolbar();
+        if (upper.SelectedText != current.Url || address.Visible) throw new Exception("Edit full URL in toolbar");
+        upper.Text="https://fixture.test/index.html";
+        InputKeys(upper,new KeyEventArgs(Keys.Enter));
+        if (current.Url != "https://fixture.test/index.html" || editingTop) throw new Exception("Toolbar navigation");
+        data.Toolbar=hadToolbar; LayoutFrame();
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         var oldTheme=data.Theme;
         data.Theme="Escuro"; Theme();

@@ -3,7 +3,7 @@ namespace Search;
 
 sealed class ToolKey : Button
 {
-    public bool LocationKey;
+    public bool LocationKey, TabPosition;
     bool hot, down;
     readonly System.Windows.Forms.Timer motion = new() { Interval = 12 };
     float amount, from, goal;
@@ -42,6 +42,18 @@ sealed class ToolKey : Button
             using var focus = Surface.Round(Rectangle.Inflate(r, -1, -1), LocationKey ? r.Height / 2 : 7 * DeviceDpi / 96f);
             using var pen = new Pen(SystemColors.Highlight, 1.5f); g.DrawPath(pen, focus);
         }
+        if (TabPosition)
+        {
+            float scale = DeviceDpi / 96f;
+            g.TranslateTransform(Width/2f,Height/2f);
+            g.ScaleTransform(scale,scale);
+            using var shape = Surface.Round(new RectangleF(-8,-6.5f,16,13),2.7f);
+            using var pen = new Pen(Color.FromArgb(hot ? 240 : 166, ForeColor),1.3f);
+            g.DrawPath(pen,shape);
+            if (Parent is FrameBar { RightLights:true }) g.DrawLine(pen,-8,-2,8,-2);
+            else g.DrawLine(pen,-2.5f,-6,-2.5f,6);
+            return;
+        }
         if (LocationKey) r.Inflate(-Height / 2, 0);
         if (!LocationKey)
         {
@@ -54,6 +66,8 @@ sealed class ToolKey : Button
 }
 partial class Browser
 {
+    readonly ToolKey tabPosition = new() { TabPosition = true };
+    readonly AddressSurface upperSurface = new() { Visible = false, Radius = 16, ShowFocusBorder = true };
     readonly BufferedPanel toolbar = new() { Visible = false };
     readonly List<ToolKey> keysBar = [];
     readonly List<SettingButton> pinKeys = [];
@@ -102,10 +116,21 @@ partial class Browser
             button.SetBounds(end + (i - pins.Length) * step, Px(4), step, Px(32));
         }
         keysBar[3].Width = Math.Max(1, end - pins.Length * step - keysBar[3].Left);
+        upperSurface.Bounds = keysBar[3].Bounds;
+        upper.SetBounds(Px(15),(upperSurface.Height-upper.PreferredHeight)/2,Math.Max(1,upperSurface.Width-Px(30)),upper.PreferredHeight);
+        if (editingTop) PositionSuggestions();
     }
     void SetupToolbar()
     {
         Controls.Add(toolbar);
+        tabPosition.Click += (_,_) => ToggleTabPosition();
+        upper.BorderStyle = BorderStyle.None;
+        upper.Font = Font;
+        upper.Prompt = "Search or enter a web address";
+        upper.AccessibleName = "Address bar";
+        upperSurface.Controls.Add(upper);
+        upperSurface.MouseDown += (_,_) => upper.Focus();
+        toolbar.Controls.Add(upperSurface);
         void Add(string glyph, string name, Action run)
         {
             var key = new ToolKey { Text = glyph, AccessibleName = name, LocationKey = glyph == "" };
@@ -116,7 +141,7 @@ partial class Browser
         Add("\uE76B", "Back", () => WindowAction(3));
         Add("\uE76C", "Forward", () => WindowAction(4));
         Add("\uE72C", "Reload", () => WindowAction(5));
-        Add("", "Open Address", FocusAddress);
+        Add("", "Open Address", FocusToolbar);
         Add("\uE734", "Bookmark This Tab", Bookmark);
         Add("\uE896", "Downloads", Downloads);
         Add("\uEA86", "Extensions", Extensions);
