@@ -90,7 +90,7 @@ partial class Browser
             float scale = DeviceDpi / 96f;
             g.ScaleTransform(session.RightSide ? -scale : scale, scale);
             using var outline = Surface.Round(new RectangleF(-8, -6.5f, 16, 13), 2.7f);
-            using var pen = new Pen(compactButton.ClientRectangle.Contains(compactButton.PointToClient(Cursor.Position)) ? ink : Surface.Gray(paper.GetBrightness() < .5 ? 168 : 113), 1.35f)
+            using var pen = new Pen(compactButton.ClientRectangle.Contains(compactButton.PointToClient(Cursor.Position)) || wash!=null ? ink : Surface.Gray(paper.GetBrightness() < .5 ? 168 : 113), 1.35f)
             { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             g.DrawPath(pen, outline); g.DrawLine(pen, -3, -6, -3, 6);
             int d = Compact ? 1 : -1;

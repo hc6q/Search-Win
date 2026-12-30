@@ -86,6 +86,7 @@ sealed partial class TabStrip : Panel
     public event Action? AddPage, DragFrame, EmptyMenu;
     public Func<Page, Image?>? IconFor;
     int U(int value) => (int)Math.Round(value * DeviceDpi / 96d);
+    public bool GradientBackground { get; set; }
     bool Dark => BackColor.GetBrightness() < .5;
     public TabStrip()
     {
@@ -254,8 +255,8 @@ sealed partial class TabStrip : Panel
         void Tile(Rectangle r, Color tone) => Surface.Fill(g, r, U(9), tone);
         var wash = Surface.Gray(Cards ? (Dark ? 39 : 229) : (Dark ? 45 : 239));
         var hoverFill = Surface.Gray(Cards ? (Dark ? 31 : 235) : (Dark ? 38 : 246));
-        var muted = Surface.Gray(Dark ? 155 : 135);
-        var faint = Surface.Gray(Dark ? 132 : 148);
+        var muted = GradientBackground ? Surface.Gray(Dark ? 222 : 54) : Surface.Gray(Dark ? 155 : 135);
+        var faint = GradientBackground ? Surface.Gray(Dark ? 206 : 70) : Surface.Gray(Dark ? 132 : 148);
         if (fontDpi != DeviceDpi)
         {
             DropFonts(); fontDpi = DeviceDpi;

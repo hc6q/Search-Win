@@ -109,6 +109,7 @@ sealed class FrameBar : BufferedPanel
         g.ScaleTransform(DeviceDpi / 96f, DeviceDpi / 96f);
         float w = Width * 96f / DeviceDpi;
         var gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 148 : 140);
+        if (Look?.Gradient is { Valid:true } && !SystemInformation.HighContrast) gray = Surface.Gray(BackColor.GetBrightness() < .5 ? 214 : 62);
         using var ink = new Pen(gray, 1.15f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         if (HideLights && Compact) g.TranslateTransform(0,-74);
         if (Compact && hover >= 3)

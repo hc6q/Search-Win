@@ -19,6 +19,7 @@ partial class Browser
         if(data.Cards)railLine.BackColor=BackColor;
         var previous=wash;
         wash=!SystemInformation.HighContrast && look?.Gradient is { Valid:true } gradient ? new GradientSurface(gradient,basis) : null;
+        tabs.GradientBackground=wash!=null;
         if(previous!=null || wash!=null)Invalidate(true);
         PageEdges();
     }

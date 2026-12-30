@@ -210,7 +210,7 @@ partial class Browser
             foot.Look?.Symbol!="paintbrush" || !SpaceNames().SequenceEqual(new[]{"Reading","Studio"}))
             throw new Exception("Space editor did not update profile");
         if(tabs.BackColor.B<=tabs.BackColor.R || stage.BackColor!=paper)throw new Exception("Space tint escaped frame");
-        if(foot.Look?.Gradient is not {Middle:not null,Angle:180,Grain:true,Strength:2} || wash==null)throw new Exception("Gradient editor failed");
+        if(foot.Look?.Gradient is not {Middle:not null,Angle:180,Grain:true,Strength:2} || wash==null || !tabs.GradientBackground)throw new Exception("Gradient editor failed");
         CaptureFrame("sidebar-space");
         data.Theme="Escuro";Theme();LayoutFrame();
         if(tabs.BackColor.B<=tabs.BackColor.R || stage.BackColor!=paper)throw new Exception("Dark space tint");
@@ -219,7 +219,7 @@ partial class Browser
         var spaceMenu=Popup();PopulateSpaces(spaceMenu);CaptureMenu(spaceMenu,"spaces","Edit Space…");
         if(!Command(Keys.Alt|Keys.D1,out var firstSpace))throw new Exception("Missing space shortcut");
         firstSpace();
-        if(current!=otherSpace || foot.Look!=null || wash!=null)throw new Exception("Space shortcut ordering");
+        if(current!=otherSpace || foot.Look!=null || wash!=null || tabs.GradientBackground)throw new Exception("Space shortcut ordering");
         if(tabs.BackColor.ToArgb()!=paper.ToArgb())throw new Exception("Tint remained after switching to default");
         current=session.Tabs[4];panes.Clear();panes.Add(current);DismissAddress();session.Tabs.Remove(otherSpace);
         foreach(var t in session.Tabs)t.Space=former;
