@@ -28,8 +28,7 @@ partial class Browser
             matches.Items.Add(new Link(Address.Host(target), target));
             PlaceSuggestions(); return;
         }
-        var results = library.Bookmarks.Concat(library.History).Where(x => x.Matches(s))
-            .DistinctBy(x => x.Url).Take(7).ToArray();
+        var results = AddressResult.Find(s,session,current,library);
         matches.Items.AddRange(results);
         PlaceSuggestions();
         if (current.Private || !data.Suggestions || !Address.Suggestible(s)) return;
@@ -55,7 +54,7 @@ partial class Browser
     }
     void PlaceSuggestions()
     {
-        matches.Height = Math.Min(Px(280), matches.ItemHeight * matches.Items.Count + 4);
+        matches.Height = Math.Min(Math.Max(0,ClientSize.Height-matches.Top-Px(8)),matches.ItemHeight * Math.Min(7,matches.Items.Count));
         matches.Visible = matches.Items.Count > 0;
         matches.BringToFront();
     }
@@ -73,6 +72,12 @@ partial class Browser
         ++query;
         var item = matches.Visible ? matches.SelectedItem : null;
         matches.Hide();
+        if (item is AddressResult result)
+        {
+            if (result.Tab is not {} tab) Go(result.Link.Url);
+            else if (tab.Private == current.Private && session.Visible.Contains(tab)) SelectPage(tab);
+            return;
+        }
         if (item is Link x) { Go(x.Url); return; }
         if (item is string term) { Go(data.Engine.Replace("%s", Uri.EscapeDataString(term))); return; }
         if (library.SearchSite(input.Text) is string target) { Go(target); return; }

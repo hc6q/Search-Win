@@ -353,10 +353,26 @@ partial class Browser
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         await Task.Delay(300);
         foreach(var corner in corners){
-            var hit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
-            if(hit==corner.Handle)throw new Exception("Corner intercepted pointer");
+            var cornerHit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
+            if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
         CaptureFrame("sidebar-page");
+        var loadedTab=current;
+        var loadedView=web;
+        var docs=new Link("Local documentation","https://docs.example/","Work");
+        var news=new Link("Local news","https://news.example/");
+        library.Bookmarks.Add(docs);library.History.Add(news);
+        New();
+        var searchTab=current;
+        FocusAddress();input.Text="loacl";
+        if(!matches.Visible || matches.Items.Count<3 || matches.Items[0] is not AddressResult hit || hit.Tab!=loadedTab)
+            throw new Exception("Local tab suggestions");
+        InputKeys(input,new KeyEventArgs(Keys.Down));
+        CaptureFrame("panel-address");
+        InputKeys(input,new KeyEventArgs(Keys.Enter));
+        if(current!=loadedTab || web!=loadedView || matches.Visible)throw new Exception("Reused tab navigation");
+        ClosePage(searchTab,false);
+        library.Bookmarks.Remove(docs);library.History.Remove(news);
         ToggleTabAudio(current);
         if(!web.IsMuted || active!.Loading)throw new Exception("WebView mute or navigation state");
         ToggleTabAudio(current);

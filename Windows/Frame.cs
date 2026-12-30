@@ -241,14 +241,25 @@ partial class Browser
         input.Prompt = "Enter a web address";
         matches.BorderStyle = BorderStyle.None;
         matches.DrawMode = DrawMode.OwnerDrawFixed;
+        Corners.Popup(matches,12);
         matches.DrawItem += (_, e) =>
         {
-            if (e.Index < 0) return;
+            if (e.Index < 0 || e.Index >= matches.Items.Count) return;
             bool hot = e.State.HasFlag(DrawItemState.Selected);
-            using var brush = new SolidBrush(hot ? selected : paper);
-            e.Graphics.FillRectangle(brush, e.Bounds);
-            var line = e.Bounds; line.Inflate(-Px(15), 0);
-            InterfaceText.Draw(e.Graphics, matches.Items[e.Index]?.ToString(), Font, line, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
+            using var brush = new SolidBrush(paper);
+            e.Graphics.FillRectangle(brush,e.Bounds);
+            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+            if(hot)Surface.Fill(e.Graphics,Rectangle.Inflate(e.Bounds,-Px(4),-Px(2)),Px(9),selected);
+            var item=matches.Items[e.Index];
+            var hit=item as AddressResult;
+            var muted=Surface.Gray(paper.GetBrightness()<.5?169:108);
+            Symbols.Draw(e.Graphics,hit?.Icon??"search",new Rectangle(Px(14),e.Bounds.Top+Px(10),Px(16),Px(16)),muted);
+            const TextFormatFlags flags=TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter;
+            string detail=hit==null?"":hit.Tab!=null?"Switch to Tab":Address.Host(hit.Link.Url);
+            int width=detail==""?0:Math.Min(e.Bounds.Width/3,InterfaceText.Width(e.Graphics,detail,Font)+Px(5));
+            var line=new Rectangle(Px(41),e.Bounds.Top,e.Bounds.Width-Px(67)-width,e.Bounds.Height);
+            InterfaceText.Draw(e.Graphics,item?.ToString(),Font,line,ink,flags);
+            if(width>0)InterfaceText.Draw(e.Graphics,detail,Font,new Rectangle(line.Right+Px(10),line.Top,width,line.Height),muted,flags|TextFormatFlags.Right);
         };
         InstallFold();
         Controls.AddRange([matches, address, chrome, favorites, stage]);
@@ -294,7 +305,7 @@ partial class Browser
         int top = stage.Top + Math.Max(Px(12), (stage.Height - Px(110)) / 2);
         address.SetBounds(left, top, width, Px(50));
         input.SetBounds(Px(22), (address.Height - input.PreferredHeight) / 2, width - Px(44), input.PreferredHeight);
-        matches.ItemHeight = Px(34);
+        matches.ItemHeight = Px(36);
         matches.SetBounds(left, address.Bottom + Px(7), width, Math.Min(Px(270), Math.Max(0, ClientSize.Height - address.Bottom - Px(15))));
         address.Show(); address.BringToFront(); HomeLayout();
     }

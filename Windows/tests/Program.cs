@@ -159,4 +159,20 @@ shortcuts.SearchKeys["wiki"]="https://example.org/search?q=%s";
 Check(shortcuts.SearchSite("Wiki cats & dogs")=="https://example.org/search?q=cats%20%26%20dogs","Encoded site shortcut");
 Check(shortcuts.SearchSite("wiki")==null&&shortcuts.SearchSite("other term")==null,"No shortcut match");
 ImportTests.Run(Check);
+{
+    var activePage=new Page();
+    var openPage=new Page{Title="GitHub issues",Url="https://github.com/issues"};
+    var win=new Session{Tabs=[activePage,openPage,new Page{Title="Private",Url="https://hidden.test/",Private=true},new Page{Title="Other space",Url="https://elsewhere.test/",Space="Other"}]};
+    var addressLibrary=new Library{Bookmarks=[new("GitHub Docs","https://docs.example/","Work"),new("Downloads","https://files.test/")],History=[new("Githbu exact","https://exact.test/"),new("GitHub issues","https://github.com/issues")]};
+    AddressResult[] Find(string q)=>AddressResult.Find(q,win,activePage,addressLibrary);
+    Check(Find("githbu")[0].Icon=="history","Exact over typo");
+    Check(Find("github").Count(x=>x.Link.Url==openPage.Url)==1 && Find("github")[0].Tab==openPage,"Switch tab and deduplicate");
+    Check(Find("githb issu").Single().Tab==openPage,"Multiple words");
+    Check(Find("work githbu").Single().Icon=="bookmark","Folder and typo");
+    Check(Find("dwonlaods").Single().Link.Title=="Downloads","Two swaps");
+    Check(Find("igthu").First().Tab==openPage,"Initial swap");
+    Check(Find("gti").Length==0 && Find("hidden").Length==0 && Find("elsewhere").Length==0,"Short words and isolation");
+    activePage.Private=true;
+    Check(Find("exact").Length==0 && Find("issues").Length==0 && Find("hidden").Length==1,"Private search");
+}
 Console.WriteLine($"{count} assertions passed");
