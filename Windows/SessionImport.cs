@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Buffers.Binary;
+using K4os.Compression.LZ4;
 
 namespace Search;
 
@@ -70,9 +72,45 @@ sealed record SessionImport(string Name, List<Session> Windows)
 
     public static List<SessionImport> Read(string file, Session destination)
     {
-        using var stream = File.OpenRead(file);
-        if (stream.Length > 16 * 1024 * 1024) throw new InvalidDataException("File exceeds 16 MB.");
-        using var document = JsonDocument.Parse(stream);
+        using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        long length = stream.Length;
+        if (length > 16 * 1024 * 1024) throw new InvalidDataException("File exceeds 16 MB.");
+        if (!Compressed(file))
+        {
+            using var plain = JsonDocument.Parse(stream);
+            return Parse(plain, file, destination);
+        }
+
+        // Mozilla stores one raw LZ4 block after an eight-byte signature
+        // and a little-endian size. Bound both sizes before allocating.
+        Span<byte> header = stackalloc byte[12];
+        if (length <= header.Length) throw new InvalidDataException("Incomplete Firefox session.");
+        stream.ReadExactly(header);
+        if (!header[..8].SequenceEqual("mozLz40\0"u8)) throw new InvalidDataException("Invalid Firefox session header.");
+        int size = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+        if (size is <= 0 or > 64 * 1024 * 1024) throw new InvalidDataException("Invalid session size or over 64 MB expanded.");
+        var packed = new byte[(int)length - header.Length];
+        var bytes = new byte[size];
+        try
+        {
+            stream.ReadExactly(packed);
+            if (LZ4Codec.Decode(packed, bytes) != size) throw new InvalidDataException("Damaged Firefox session.");
+            using var document = JsonDocument.Parse(bytes);
+            return Parse(document, file, destination);
+        }
+        finally
+        {
+            Array.Clear(packed);
+            Array.Clear(bytes);
+        }
+    }
+
+    public static bool Compressed(string path) =>
+        path.EndsWith(".jsonlz4", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".baklz4", StringComparison.OrdinalIgnoreCase);
+
+    static List<SessionImport> Parse(JsonDocument document, string file, Session destination)
+    {
         var root = document.RootElement;
         var sessions = Field(root, "sessions");
         if (root.ValueKind == JsonValueKind.Array) sessions = root;

@@ -100,7 +100,7 @@ partial class Browser
         var history=Option(149);
         var preferences=Option(181);
         var extensions=Option(213);
-        Info("Tabs   ·   Choose a bookmarks folder or load a session JSON, HTML or TXT file.",251);
+        Info("Tabs   ·   Choose a detected session, bookmarks folder or file.",251);
         var status=Info("Looking for local profiles…",324,49);
         Info("Cookies, logins and passwords stay in the original browser. For extension settings, use the extension’s own backup and restore tools.",382,55);
         var import=ActionButton("Import",()=>f.DialogResult=DialogResult.OK,458,466,120,true);
@@ -113,14 +113,56 @@ partial class Browser
         var snapshot=new BrowserImport();
         var groups=new List<List<Link>>();
         var sessions = new Dictionary<int, SessionImport>();
+        var detected = new Dictionary<int, FileInfo>();
         string profileStatus = "";
+        int selection = 0;
+        bool readingSession = false;
         int generation=0;
         bool loading=true;
-        void Enable() => import.Enabled=!loading && (bookmarks.Checked||history.Checked||preferences.Checked||extensions.Checked||folders.SelectedIndex>0);
+        void Enable() => import.Enabled=!loading && !readingSession && (bookmarks.Checked||history.Checked||preferences.Checked||extensions.Checked||folders.SelectedIndex>0);
         foreach(var box in new[]{bookmarks,history,preferences,extensions})box.CheckedChanged+=(_,_)=>Enable();
-        folders.SelectedIndexChanged += (_, _) =>
+        async Task<List<SessionImport>?> ReadLayouts(string path)
         {
-            status.Text = sessions.TryGetValue(folders.SelectedIndex, out var layout)
+            int request = ++selection;
+            readingSession = true;
+            Enable();
+            status.Text = "Reading session…";
+            var target = session.Snapshot(current);
+            try
+            {
+                var layouts = await Task.Run(() => SessionImport.Read(path, target));
+                return request == selection && !f.IsDisposed ? layouts : null;
+            }
+            catch (Exception error)
+            {
+                if (request == selection && !f.IsDisposed)
+                {
+                    folders.SelectedIndex = 0;
+                    status.Text = "Try a different session or rescan. " + error.Message;
+                }
+                return null;
+            }
+            finally
+            {
+                if (request == selection && !f.IsDisposed)
+                {
+                    readingSession = false;
+                    Enable();
+                }
+            }
+        }
+        folders.SelectedIndexChanged += async (_, _) =>
+        {
+            selection++;
+            readingSession = false;
+            int index = folders.SelectedIndex;
+            if (detected.TryGetValue(index, out var file) && !sessions.ContainsKey(index))
+            {
+                var layouts = await ReadLayouts(file.FullName);
+                if (layouts == null) return;
+                sessions[index] = layouts[0];
+            }
+            status.Text = sessions.TryGetValue(index, out var layout)
                 ? $"{layout.Windows.Count} windows   ·   {layout.Count} tabs   ·   {layout.Pins} pinned. Each new window loads its selected tab. Matching windows are skipped."
                 : profileStatus;
             Enable();
@@ -130,9 +172,8 @@ partial class Browser
             groups.Add(links);
             folders.Items.Add(label+(links.Count>0?$"   ·   {links.Count}":""));
         }
-        void AddSessions(string path)
+        void AddSessions(List<SessionImport> layouts)
         {
-            var layouts = SessionImport.Read(path, session);
             int first = groups.Count;
             foreach (var layout in layouts)
             {
@@ -144,13 +185,14 @@ partial class Browser
             foreach (var option in new[] { bookmarks, history, preferences, extensions }) option.Checked = false;
             folders.SelectedIndex = first;
         }
-        var tabsFile=ActionButton("Tabs file…",()=>{
-            using var file=new OpenFileDialog{Filter="Sessions, links or bookmarks|*.json;*.txt;*.html;*.htm"};
+        var tabsFile=ActionButton("Tabs file…",async ()=>{
+            using var file=new OpenFileDialog{Filter="Sessions, links or bookmarks|*.json;*.jsonlz4;*.baklz4;*.txt;*.html;*.htm"};
             if(file.ShowDialog(f)!=DialogResult.OK)return;
             try{
-                if (Path.GetExtension(file.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase))
+                if (SessionImport.Compressed(file.FileName) || Path.GetExtension(file.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase))
                 {
-                    AddSessions(file.FileName);
+                    var layouts = await ReadLayouts(file.FileName);
+                    if (layouts != null) AddSessions(layouts);
                     return;
                 }
                 if(new FileInfo(file.FileName).Length>16777216)throw new IOException("File exceeds 16 MB.");
@@ -164,6 +206,8 @@ partial class Browser
         },436,283,142);
         void Loading()
         {
+            selection++;
+            readingSession = false;
             loading=true;
             import.Enabled=tabsFile.Enabled=folders.Enabled=false;
             foreach(var box in new[]{bookmarks,history,preferences,extensions})box.Enabled=false;
@@ -180,14 +224,28 @@ partial class Browser
             Row(history,"History   ·   up to 5,000 addresses per profile",result.History.Count);
             Row(preferences,"Global settings   ·   search engine, bookmarks bar, download prompts",result.Preferences);
             Row(extensions,"Chrome Web Store extensions   ·   review permissions before installing",result.Extensions.Count);
-            sessions.Clear();groups.Clear();folders.BeginUpdate();folders.Items.Clear();
+            detected.Clear();sessions.Clear();groups.Clear();folders.BeginUpdate();folders.Items.Clear();
             AddGroup("Do not add tabs",[]);
+            foreach (var file in result.SessionFiles)
+            {
+                detected.Add(groups.Count, file);
+                string label = file.Name switch
+                {
+                    "sessionstore.jsonlz4" => "Saved session",
+                    "previous.jsonlz4" => "Previous session",
+                    "recovery.baklz4" => "Recovery backup",
+                    _ => "Recovery session"
+                };
+                AddGroup($"{label}   ·   {file.LastWriteTime:g}", []);
+            }
             if(result.Startup.Count>0)AddGroup("Startup pages",result.Startup);
             foreach(var g in result.Bookmarks.GroupBy(x=>x.Group))AddGroup(g.Key==""?"Unfiled bookmarks":g.Key,g.ToList());
             folders.SelectedIndex=0;folders.EndUpdate();
             profileStatus=status.Text=result.Warnings.Count>0?"Could not read "+string.Join(", ",result.Warnings)+". Close the source browser and rescan.":
                 profiles.SelectedIndex<0?"No profiles found. Try a tabs file or import a bookmarks HTML file.":
                 "Existing items are kept. Tabs load only when selected. Unavailable categories are grayed out.";
+            if (result.SessionFiles.Count > 0)
+                profileStatus = status.Text = $"{result.SessionFiles.Count} session files found. Choose one under Tabs to preview its windows. " + (result.Warnings.Count > 0 ? profileStatus : "");
             loading=false;
             folders.Enabled=tabsFile.Enabled=true;
             Enable();
@@ -200,6 +258,20 @@ partial class Browser
             if(f.IsDisposed||ticket!=generation)return;
             Preview(result);
 #if SMOKE
+            if (source.Firefox)
+            {
+                if (detected.Count != 1) throw new Exception("Missing automatic session detection");
+                folders.SelectedIndex = 1;
+                if (readingSession && import.Enabled) throw new Exception("Session preview race");
+                while (readingSession) await Task.Delay(30);
+                if (!import.Enabled || !status.Text.Contains("3 tabs")) throw new Exception("Firefox preview");
+                f.Refresh();
+                using var capture = new Bitmap(f.Width,f.Height);
+                f.DrawToBitmap(capture,f.ClientRectangle);
+                capture.Save("panel-firefox-import.png",System.Drawing.Imaging.ImageFormat.Png);
+                f.Close();
+                return;
+            }
             folders.SelectedIndex=1;
             f.Refresh();
             using var image=new Bitmap(f.Width,f.Height);
@@ -209,13 +281,13 @@ partial class Browser
                 throw new Exception("Browser import preview");
             string export = Path.Combine(Program.Root,"Work.json");
             File.WriteAllText(export, """{"name":"Work","windows":[{"tabs":[{"url":"https://one.example/","pinned":true}]},{"tabs":[{"url":"https://two.example/"}]}]}""");
-            AddSessions(export);
+            AddSessions(SessionImport.Read(export, session));
             if (!import.Enabled || bookmarks.Checked || preferences.Checked || !status.Text.Contains("2 windows"))
                 throw new Exception("Session import preview");
             f.Refresh();
             f.DrawToBitmap(image,f.ClientRectangle);
             image.Save("panel-session-import.png",System.Drawing.Imaging.ImageFormat.Png);
-            f.Close();
+            profiles.SelectedIndex = 1;
 #endif
         };
         async void Scan()
@@ -227,6 +299,9 @@ partial class Browser
             var mock=Directory.CreateDirectory(Path.Combine(Program.Root,"Google","Chrome","User Data","Default")).FullName;
             File.WriteAllText(Path.Combine(mock,"Bookmarks"),"""{"roots":{"bar":{"name":"My tabs","children":[{"name":"One","url":"https://one.example/"},{"name":"Two","url":"https://two.example/"}]}}}""");
             File.WriteAllText(Path.Combine(mock,"Preferences"),"""{"bookmark_bar":{"show_on_all_tabs":true}}""");
+            var firefox = Directory.CreateDirectory(Path.Combine(Program.Root,"Mozilla","Firefox","Profiles","Example")).FullName;
+            File.WriteAllBytes(Path.Combine(firefox,"places.sqlite"), []);
+            File.WriteAllBytes(Path.Combine(firefox,"sessionstore.jsonlz4"), FirefoxFixture.Session());
             var result=await Task.Run(()=>BrowserProfile.Detect(Program.Root,Program.Root));
 #else
             var result=await Task.Run(()=>BrowserProfile.Detect(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -243,7 +318,7 @@ partial class Browser
         f.Shown+=(_,_)=>Scan();
         Loading();
         if(f.ShowDialog(this)!=DialogResult.OK){next?.Invoke();return;}
-        if(!SameProfile(profile)||loading)return;
+        if(!SameProfile(profile)||loading||readingSession)return;
         sessions.TryGetValue(folders.SelectedIndex, out var layout);
         var windows = layout?.MissingWindows(Program.Open.Select(browser => browser.session)) ?? [];
         if (windows.Count > 10 && !Confirm($"Open {windows.Count} new windows?")) return;

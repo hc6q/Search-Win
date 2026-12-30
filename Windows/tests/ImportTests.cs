@@ -55,6 +55,30 @@ static class ImportTests
             File.WriteAllText(Path.Combine(version,"manifest.json"),"""{"name":"Example","update_url":"https://clients2.google.com/service/update2/crx"}""");
             Database(Path.Combine(chrome,"History"),"CREATE TABLE urls(title,url,last_visit_time,hidden); INSERT INTO urls VALUES('Seen','https://example.org/visit',13360000000000000,0),('Hidden','https://example.org/hidden',13360000000000000,1);");
             Database(Path.Combine(firefox,"places.sqlite"),"CREATE TABLE moz_places(id,title,url,last_visit_date,hidden); INSERT INTO moz_places VALUES(10,'Firefox','https://mozilla.org/',1700000000000000,0); CREATE TABLE moz_bookmarks(id,parent,type,title,fk,position); INSERT INTO moz_bookmarks VALUES(1,0,2,'Work',NULL,0),(2,1,1,'Mozilla',10,1);");
+            string backups = Directory.CreateDirectory(Path.Combine(firefox, "sessionstore-backups")).FullName;
+            var compressed = FirefoxFixture.Session();
+            string recovery = Path.Combine(backups, "recovery.jsonlz4");
+            File.WriteAllBytes(recovery, compressed);
+            string backup = Path.Combine(backups, "recovery.baklz4");
+            File.WriteAllBytes(backup, compressed);
+            File.SetLastWriteTimeUtc(backup,DateTime.UtcNow.AddDays(-1));
+            File.WriteAllBytes(Path.Combine(backups, "unrelated.jsonlz4"), compressed);
+            void Reject(byte[] bytes, string reason)
+            {
+                string path = Path.Combine(root, "invalid.jsonlz4");
+                File.WriteAllBytes(path, bytes);
+                try { SessionImport.Read(path, target27); }
+                catch (InvalidDataException) { check(true, reason); return; }
+                throw new Exception(reason);
+            }
+            Reject(compressed[..10], "Short Mozilla header");
+            Reject(compressed[..^4], "Truncated LZ4");
+            var malformed = compressed.ToArray();
+            malformed[0] = 0;
+            Reject(malformed, "Invalid Mozilla signature");
+            malformed = compressed.ToArray();
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(malformed.AsSpan(8), int.MaxValue);
+            Reject(malformed, "Expanded size limit");
             string[] Fingerprints()=>Directory.GetFiles(root,"*",SearchOption.AllDirectories).Order().Select(f=>f+Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)))+File.GetLastWriteTimeUtc(f).Ticks).ToArray();
             var before=Fingerprints();
             var profiles=BrowserProfile.Detect(root,root);
@@ -68,6 +92,14 @@ static class ImportTests
             check(result.Startup.Single().Url.EndsWith("start"),"Only web startup pages");
             var ff=BrowserImport.Read(profiles.Single(x=>x.Firefox));
             check(ff.Bookmarks.Single().Group=="Work"&&ff.History.Single().Title=="Firefox","Firefox places");
+            check(ff.SessionFiles.Select(x => x.FullName).SequenceEqual(new[]{ recovery, backup }), "Firefox session order and scope");
+            foreach (var candidate in ff.SessionFiles)
+            {
+                var layout = SessionImport.Read(candidate.FullName, target27).Single();
+                check(layout.Windows.Count == 2 && layout.Count == 3 && layout.Pins == 1, "Mozilla public web tabs");
+                var first = layout.Windows[0];
+                check(first.Tabs[0].Title == "Notícias" && first.Tabs[first.Selected].Url == "https://work.example/", "Mozilla selection and title");
+            }
             var state=new State();
             var session=new Session();
             var library=state.Profiles["Default"];

@@ -75,6 +75,7 @@ sealed class BrowserImport
     public readonly List<Link> Bookmarks=[], History=[], Startup=[];
     public readonly HashSet<string> Folders=[], Pinned=[];
     public readonly List<string> Warnings=[];
+    public readonly List<FileInfo> SessionFiles = [];
     public readonly Dictionary<string,string> Extensions=[];
     public bool? Bar, Prompt;
     public string? Engine;
@@ -172,7 +173,22 @@ sealed class BrowserImport
                 if(!result.Warnings.Contains(name))result.Warnings.Add(name);
             }
         }
-        if(profile.Firefox)Try("places.sqlite",result.Places);
+        if (profile.Firefox)
+        {
+            Try("places.sqlite", result.Places);
+            void AddSession(string path)
+            {
+                var file = new FileInfo(path);
+                if (file.Exists && file.Length > 0) result.SessionFiles.Add(file);
+            }
+            Try("sessionstore.jsonlz4", AddSession);
+            Try("sessionstore-backups", _ =>
+            {
+                foreach (string name in new[] { "recovery.jsonlz4", "previous.jsonlz4", "recovery.baklz4" })
+                    Try(Path.Combine("sessionstore-backups", name), AddSession);
+            });
+            result.SessionFiles.Sort((a,b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+        }
         else{
             Try("Bookmarks",path=>{
                 using var doc=Json(path);

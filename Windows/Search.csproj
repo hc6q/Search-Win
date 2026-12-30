@@ -17,6 +17,9 @@
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
     <Compile Include="tests/CrxFixture.cs" Condition="'$(DefineConstants)' == 'SMOKE'"/>
+    <Compile Include="tests/FirefoxFixture.cs" Condition="'$(DefineConstants)' == 'SMOKE'"/>
+    <PackageReference Include="K4os.Compression.LZ4" Version="1.3.8"/>
+    <Content Include="K4os-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="Markdig" Version="1.1.2"/>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" GeneratePathProperty="true"/>
     <Content Include="Fonts/*.ttf;Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
