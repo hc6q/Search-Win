@@ -42,6 +42,11 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         bool shortcut = e.Item is ToolStripMenuItem item && e.Text == item.ShortcutKeyDisplayString;
+        if (!shortcut && e.Item is ToolStripMenuItem { Checked: false, Tag: Bitmap icon })
+        {
+            int size = U(e.ToolStrip, 16);
+            e.Graphics.DrawImage(icon, U(e.ToolStrip, 9), (e.Item.Height-size)/2, size, size);
+        }
         if (!shortcut && e.Item is ToolStripMenuItem { Checked: false, Tag: SpaceLook look })
         {
             int size = U(e.ToolStrip, 16);
@@ -403,13 +408,15 @@ partial class Browser
                     var children = command.Children;
                     if (children == null || children.Count == 0) continue;
                     var child = Branch(parent, label, Flag(() => command.IsEnabled, true));
+                    NativeIcon(command, parent.Items[^1]);
                     Populate(child, children);
                 }
                 else
                 {
                     int id = command.CommandId;
                     bool tick = (command.Kind is CoreWebView2ContextMenuItemKind.CheckBox or CoreWebView2ContextMenuItemKind.Radio) && Flag(() => command.IsChecked, false);
-                    Entry(parent, label, () => request.SelectedCommandId = id, command.ShortcutKeyDescription ?? "", Flag(() => command.IsEnabled, true), tick);
+                    var item = Entry(parent, label, () => request.SelectedCommandId = id, command.ShortcutKeyDescription ?? "", Flag(() => command.IsEnabled, true), tick);
+                    if (!tick) NativeIcon(command,item);
                 }
             }
         }
@@ -426,11 +433,17 @@ partial class Browser
         if (menu.Items.Count == 0) { menu.Dispose(); return; }
         Point location = view.PointToScreen(request.Location);
         var hold = request.GetDeferral(); request.Handled = true;
+        var tab = current;
+        string address = tab.Url;
+        Action? afterClose = null;
         bool done = false;
+        bool SameTab() => !IsDisposed && !view.IsDisposed && view.Visible && current == tab &&
+            tab.Url == address && active?.View == view;
         void Finish()
         {
             if (done) return; done = true; view.Disposed -= Cancel;
             try { hold.Complete(); } catch (System.Runtime.InteropServices.COMException) { }
+            if (afterClose != null && SameTab()) afterClose();
         }
         void Cancel(object? sender, EventArgs e) { menu.Close(); Finish(); }
         view.Disposed += Cancel;
@@ -439,16 +452,44 @@ partial class Browser
             using var shot=new Bitmap(menu.Width,menu.Height);
             menu.DrawToBitmap(shot,menu.ClientRectangle);
             shot.Save("menu-page.png",System.Drawing.Imaging.ImageFormat.Png);
-            BeginInvoke(()=>menu.Close());
+            BeginInvoke(new Action(async () =>
+            {
+                var extension = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Search fixture");
+                File.AppendAllText("compatibility.log","Native contextMenus command: "+
+                    menu.Items.OfType<ToolStripMenuItem>().Any(i => i.Text == "Fixture page command")+Environment.NewLine);
+                extension.Select();
+                extension.ShowDropDown();
+                var options = extension.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text == "Options…");
+                options.Select();
+                await Task.Delay(160);
+                var bounds = Rectangle.Union(menu.Bounds,extension.DropDown.Bounds);
+                using var image = new Bitmap(bounds.Width,bounds.Height);
+                using (var graphics = Graphics.FromImage(image))
+                    graphics.CopyFromScreen(bounds.Location,Point.Empty,bounds.Size);
+                image.Save("menu-page-extension.png",System.Drawing.Imaging.ImageFormat.Png);
+                options.PerformClick();
+                menu.Close();
+            }));
         };
 #endif
         menu.Closed += (_, _) => { if (IsHandleCreated) BeginInvoke(Finish); else Finish(); };
         // Allow the WebView2 event to unwind before WinForms takes mouse capture.
-        BeginInvoke(() =>
+        BeginInvoke(new Action(async () =>
         {
             if (done || view.IsDisposed || !view.Visible) { menu.Dispose(); Finish(); return; }
             try
             {
+                if (SameTab())
+                {
+                    try { await AddPageExtensions(menu,view,tab,action => afterClose = action); }
+                    catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+                }
+                if (done || view.IsDisposed || !view.Visible || current != tab || address != tab.Url)
+                {
+                    menu.Dispose();
+                    Finish();
+                    return;
+                }
                 menu.Show(location);
                 if (!menu.Visible) Finish();
             }
@@ -460,7 +501,7 @@ partial class Browser
 #endif
                 System.Diagnostics.Debug.WriteLine(error);
             }
-        });
+        }));
     }
 }
 

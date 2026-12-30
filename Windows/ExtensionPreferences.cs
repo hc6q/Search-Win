@@ -9,8 +9,30 @@ partial class Browser
     static readonly string[] PortableKeys = [
         "theme", "darkMode", "colorScheme", "language", "locale", "fontSize", "zoom",
         "enabled", "showBadge", "showIcon", "notifications", "showNotifications",
-        "compactMode", "autoUpdate", "autoReload", "accentColor", "sidebarPosition"
+        "compactMode", "autoUpdate", "autoReload", "accentColor", "sidebarPosition",
+        "fontFamily", "fontScale", "textSize", "showToolbar", "showContextMenu",
+        "contextMenuEnabled", "showCounter", "badgeColor", "showTooltips", "useSystemTheme",
+        "colorMode", "animations", "layout", "sortOrder", "density"
     ];
+
+    static readonly string[] PreferenceGroups = ["options", "settings", "preferences", "appearance", "ui"];
+
+    static IEnumerable<string> PreferenceNames(JsonElement values, string group = "")
+    {
+        foreach (var pair in values.EnumerateObject())
+        {
+            if (group.Length == 0 && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var key in PreferenceNames(pair.Value, pair.Name + ".")) yield return key;
+                continue;
+            }
+            if (!PortableKeys.Contains(pair.Name) ||
+                pair.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False) ||
+                pair.Value.GetRawText().Length > 256)
+                throw new InvalidDataException("Unsupported preference: " + group + pair.Name);
+            yield return group + pair.Name;
+        }
+    }
 
     static async Task<JsonElement> ExtensionValue(CoreWebView2 core, string id, string code)
     {
@@ -44,16 +66,7 @@ partial class Browser
         if (!json.TryGetProperty("extensionId",out var identity) || identity.GetString() != id ||
             !json.TryGetProperty("preferences",out var values) || values.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Choose a Search settings backup for this extension.");
-        int count = 0;
-        foreach (var pair in values.EnumerateObject())
-        {
-            if (!PortableKeys.Contains(pair.Name) ||
-                pair.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False) ||
-                pair.Value.GetRawText().Length > 256)
-                throw new InvalidDataException("Unsupported preference: "+pair.Name);
-            count++;
-        }
-        if (count == 0) throw new InvalidDataException("No portable preferences found. Use this extension’s own backup tools.");
+        if (PreferenceNames(values).Count() == 0) throw new InvalidDataException("No portable preferences found. Use this extension’s own backup tools.");
     }
 
     static async Task<JsonElement> ReadPreferences(CoreWebView2 core, string id)
@@ -64,9 +77,19 @@ partial class Browser
             const api = await import(chrome.runtime.getURL('js/backup-restore.js'));
             return await api.backupToObject(self.cachedRulesetData);
             """ : $$"""
-            const values = await chrome.storage.local.get({{JsonSerializer.Serialize(PortableKeys)}});
-            const preferences = Object.fromEntries(Object.entries(values).filter(([,v]) =>
-                ['string','number','boolean'].includes(typeof v) && JSON.stringify(v).length <= 256));
+            const names = {{JsonSerializer.Serialize(PortableKeys)}};
+            const groups = {{JsonSerializer.Serialize(PreferenceGroups)}};
+            const values = await chrome.storage.local.get([...names,...groups]);
+            const select = obj => Object.fromEntries(names.filter(k =>
+                ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
+                .map(k => [k,obj[k]]));
+            const preferences = select(values);
+            for (const group of groups) {
+                const obj = values[group];
+                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+                const selected = select(obj);
+                if (Object.keys(selected).length) preferences[group] = selected;
+            }
             return {extensionId:chrome.runtime.id,preferences};
             """;
         var json = await ExtensionValue(core,id,code);
@@ -83,9 +106,24 @@ partial class Browser
             await api.restoreFromObject(data);
             return true;
             """ : """
-            await chrome.storage.local.set(data.preferences);
-            const actual = await chrome.storage.local.get(Object.keys(data.preferences));
-            return Object.entries(data.preferences).every(([key,value])=>actual[key]===value);
+            const keys = Object.keys(data.preferences);
+            const before = await chrome.storage.local.get(keys);
+            const update = {};
+            for (const [key,value] of Object.entries(data.preferences)) {
+                if (key in before && (typeof before[key] !== typeof value || before[key] === null ||
+                    Array.isArray(before[key]))) return false;
+                if (typeof value === 'object') {
+                    const current = before[key] ?? {};
+                    if (Object.entries(value).some(([k,v]) => k in current && typeof current[k] !== typeof v))
+                        return false;
+                    update[key] = {...current,...value};
+                } else update[key] = value;
+            }
+            await chrome.storage.local.set(update);
+            const actual = await chrome.storage.local.get(keys);
+            return Object.entries(data.preferences).every(([key,value]) => typeof value === 'object'
+                ? Object.entries(value).every(([k,v]) => actual[key]?.[k] === v)
+                : actual[key] === value);
             """;
         if ((await ExtensionValue(core,id,code)).ValueKind != JsonValueKind.True)
             throw new IOException("The extension did not save all selected settings.");
@@ -142,7 +180,13 @@ partial class Browser
         if (restore)
         {
             ValidatePreferences(id,incoming);
-            if (!Confirm($"Restore settings for {extension.Name} in {name}? This overwrites the corresponding preferences.")) return;
+            string detail = "This replaces the uBlock Origin Lite configuration.";
+            if (id != LiteId)
+            {
+                var keys = PreferenceNames(incoming.GetProperty("preferences")).ToList();
+                detail = $"{keys.Count} preferences · " + string.Join(", ",keys.Take(8)) + (keys.Count > 8 ? "…" : "");
+            }
+            if (!Confirm($"Restore settings for {extension.Name} in {name}?\n{detail}")) return;
         }
         if (!SameProfile(name)) return;
         using var host = new Form { Text = extension.Name, StartPosition = FormStartPosition.CenterParent,

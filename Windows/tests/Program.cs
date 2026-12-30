@@ -120,7 +120,7 @@ try
         var (id, bytes) = CrxFixture.Make(ec);
         var package = StorePackage.Prepare(bytes, id, fixtureRoot.FullName);
         Check(package.Name == "Search fixture" && package.Version == "1.0", "verified metadata");
-        Check(package.Permissions.Length == 3 && package.Permissions.Contains("sidePanel") && package.Permissions.Contains("storage"), "permissions");
+        Check(package.Permissions.Length == 4 && package.Permissions.Contains("contextMenus") && package.Permissions.Contains("sidePanel") && package.Permissions.Contains("storage"), "permissions");
         Check(File.Exists(Path.Combine(package.DirectoryPath, "content.js")) && !Directory.Exists(Path.Combine(package.DirectoryPath, "_metadata")), "file layout");
         Refuse(sample, bytes, "wrong id");
         Refuse(id, bytes[..15], "truncated header");

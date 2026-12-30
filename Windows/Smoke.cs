@@ -431,12 +431,12 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
-        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',other:'keep'}); return true;");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',other:'keep',settings:{fontSize:14,ignored:'skip'}}); return true;");
         var backup = await ReadPreferences(storage,extension.Id);
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
-        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light'}); return true;");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',settings:{fontSize:10,ignored:'keep'}}); return true;");
         await WritePreferences(storage,extension.Id,backup);
-        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other']); return v.theme==='dark' && v.other==='keep';")).GetBoolean())
+        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings']); return v.theme==='dark' && v.other==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
             throw new Exception("Extension preferences not merged");
         ClosePanels(web.Profile.ProfileName,extension.Id);
         if (extensionWindows.Count != 0) throw new Exception("Extension windows left open");
@@ -625,9 +625,6 @@ partial class Browser
             if(retry==100)throw new Exception("Scroll restore");
             await Task.Delay(50);
         }
-        await extension.EnableAsync(false);
-        await extension.RemoveAsync();
-        if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(library.History.First().Url!=current.Url)throw new Exception("History");
         Activate();active!.View.Focus();
         await Task.Delay(150);
@@ -653,6 +650,20 @@ partial class Browser
         if(!File.Exists("menu-page.png"))await Task.Delay(2000);
         if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
         await WaitFor(()=>openPopups==0);
+        await WaitFor(()=>extensionWindows.Values.Any(w=>w.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>()
+            .Any(v=>v.CoreWebView2?.DocumentTitle is "Missing" or "Verified" or "Options")));
+        var openedOptions = extensionWindows.Values.Single();
+        if (openedOptions.FormBorderStyle != FormBorderStyle.Sizable) throw new Exception("Wrong extension command");
+        openedOptions.Close();
+        await extension.EnableAsync(false);
+        using (var disabled = Popup())
+        {
+            await AddPageExtensions(disabled, active.View, current, _ => { });
+            if (disabled.Items.OfType<ToolStripMenuItem>().Any(i => i.Text == "Search fixture"))
+                throw new Exception("Disabled extension in page menu");
+        }
+        await extension.RemoveAsync();
+        if((await web.Profile.GetBrowserExtensionsAsync()).Any(x=>x.Id==fixture.Id))throw new Exception("Extension removal");
         if(await web.ExecuteScriptAsync("1+1")!="2")throw new Exception("Page menu deferral");
         data.BookmarksBar=true;
         library.Bookmarks.Add(new("Local",current.Url,"Folder"));
