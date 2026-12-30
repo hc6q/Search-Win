@@ -51,6 +51,8 @@ partial class Browser
             if (view.IsDisposed) return;
             var c = view.CoreWebView2;
             Configure(p, c);
+            await ApplyLimits(l);
+            if (view.IsDisposed) return;
             view.ZoomFactor = p.Zoom;
             c.IsMuted = p.Muted;
             c.IsDocumentPlayingAudioChanged += (_, _) =>
@@ -382,11 +384,12 @@ partial class Browser
     }
     async void Sleep()
     {
-        if (data.SleepMinutes <= 0) return;
+        bool pressure = data.RamMiB > 0 && MemoryMiB() > data.RamMiB;
+        if (!pressure && data.SleepMinutes <= 0) return;
         foreach (var (p, l) in live.ToArray())
         {
             if (l.Core is not { } c || panes.Contains(p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
-                (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes || Rules(p).Awake) continue;
+                (!pressure && (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes) || Rules(p).Awake) continue;
             try
             {
                 l.Suspended = await c.TrySuspendAsync();

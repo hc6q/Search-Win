@@ -3,7 +3,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Text.Json;
 namespace Search;
 
-sealed record ExtensionPages(Uri? Popup, Uri? Options)
+sealed record ExtensionPages(Uri? Popup, Uri? Options, Uri? Side = null, bool Storage = false)
 {
     public static ExtensionPages Read(string id, string directory)
     {
@@ -18,7 +18,9 @@ sealed record ExtensionPages(Uri? Popup, Uri? Options)
             return Uri.TryCreate(new Uri($"chrome-extension://{id}/"), node.GetString(), out var url) && Owns(url, id) ? url : null;
         }
         return new(Page("action", "default_popup") ?? Page("browser_action", "default_popup") ?? Page("page_action", "default_popup"),
-            Page("options_ui", "page") ?? Page("options_page"));
+            Page("options_ui", "page") ?? Page("options_page"), Page("side_panel", "default_path"),
+            doc.RootElement.TryGetProperty("permissions", out var permissions) && permissions.ValueKind == JsonValueKind.Array &&
+            permissions.EnumerateArray().Any(p => p.ValueKind == JsonValueKind.String && p.GetString() == "storage"));
     }
     public static bool Owns(Uri uri, string id) => uri.Scheme == "chrome-extension" && uri.Host == id && uri.UserInfo == "" && uri.IsDefaultPort;
 }

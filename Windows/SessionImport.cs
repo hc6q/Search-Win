@@ -75,6 +75,7 @@ sealed record SessionImport(string Name, List<Session> Windows)
         using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         long length = stream.Length;
         if (length > 16 * 1024 * 1024) throw new InvalidDataException("File exceeds 16 MB.");
+        if (ChromiumSession.IsSession(file)) return [ChromiumSession.Read(stream, destination)];
         if (!Compressed(file))
         {
             using var plain = JsonDocument.Parse(stream);

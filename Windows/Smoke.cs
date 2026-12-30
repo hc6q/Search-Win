@@ -371,6 +371,15 @@ partial class Browser
         web.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
         library.For("fixture.test").Hidden.Add("#banner");
         await InstallStyles(current,web);
+        ResourcesPanel();
+        await CleanProfile();
+        data.CpuRate = 2;
+        data.NetworkKbps = 5000;
+        if (!await ApplyLimits(active!)) throw new Exception("Failed to apply page limits");
+        data.CpuRate = 1;
+        data.NetworkKbps = 0;
+        if (!await ApplyLimits(active!)) throw new Exception("Failed to reset page limits");
+        await web.Profile.ClearBrowsingDataAsync(Microsoft.Web.WebView2.Core.CoreWebView2BrowsingDataKinds.DiskCache);
         var fixture=CrxFixture.Make();
         var package=StorePackage.Prepare(fixture.Bytes,fixture.Id,Path.Combine(Program.Root,"Extensions",web.Profile.ProfileName));
         var extension=await web.Profile.AddBrowserExtensionAsync(package.DirectoryPath);
@@ -418,6 +427,17 @@ partial class Browser
         if (extensionWindows.Values.Single() != optionsHost) throw new Exception("Options window replaced");
         if (await optionsView.CoreWebView2.ExecuteScriptAsync("document.querySelector('#draft')?.value === 'Pending edits'") != "true")
             throw new Exception("Options form state lost");
+        if (pages.Side == null || !pages.Storage) throw new Exception("Extension capabilities missing");
+        await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
+        if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
+        var storage = optionsView.CoreWebView2;
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',other:'keep'}); return true;");
+        var backup = await ReadPreferences(storage,extension.Id);
+        if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light'}); return true;");
+        await WritePreferences(storage,extension.Id,backup);
+        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other']); return v.theme==='dark' && v.other==='keep';")).GetBoolean())
+            throw new Exception("Extension preferences not merged");
         ClosePanels(web.Profile.ProfileName,extension.Id);
         if (extensionWindows.Count != 0) throw new Exception("Extension windows left open");
         library.ExtensionPins.Clear();data.Toolbar=false;LayoutFrame();

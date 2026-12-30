@@ -4,7 +4,7 @@ namespace Search;
 
 partial class Browser
 {
-    readonly Dictionary<(string profile, string id, bool settings), Form> extensionWindows = [];
+    readonly Dictionary<(string profile, string id, bool settings, bool side), Form> extensionWindows = [];
     Form? extensionPopup;
     Page? popupTab;
     string? popupAddress;
@@ -58,12 +58,12 @@ partial class Browser
         catch (Exception) { return new(null, null); }
     }
     bool SameProfile(string profile) => !IsDisposed && !current.Private && session.Profile.Equals(profile, StringComparison.OrdinalIgnoreCase);
-    async Task ShowExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension, Uri page, bool settings, Control anchor)
+    async Task ShowExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension, Uri page, bool settings, Control anchor, bool side = false)
     {
         string name = profile.ProfileName, id = extension.Id;
         if (!SameProfile(name) || !extension.IsEnabled) return;
         var source = web;
-        var key = (name, id, settings);
+        var key = (name, id, settings, side);
         extensionPopup?.Close();
         if (settings && extensionWindows.TryGetValue(key, out var old))
         {
@@ -73,7 +73,7 @@ partial class Browser
         }
         var area = Screen.FromControl(anchor).WorkingArea;
         var lite = !settings && id == LiteId && page.AbsolutePath == "/popup.html";
-        var size = new Size(Math.Min(Px(settings ? 950 : lite ? 280 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : lite ? 300 : 535), area.Height - Px(84)));
+        var size = new Size(Math.Min(Px(side ? 390 : settings ? 950 : lite ? 280 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : lite ? 300 : 535), area.Height - Px(84)));
         var host = new Form
         {
             Text = extension.Name,
@@ -87,6 +87,12 @@ partial class Browser
         var point = anchor == this ? Cursor.Position : anchor.PointToScreen(new Point(anchor.Width, anchor.Height));
         host.Location = settings ? new Point(area.Left + (area.Width - host.Width) / 2, area.Top + (area.Height - host.Height) / 2) :
             new Point(Math.Clamp(point.X - host.Width, area.Left, Math.Max(area.Left, area.Right - host.Width)), Math.Clamp(point.Y + Px(4), area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+        if (side)
+        {
+            host.Height = Math.Min(Height, area.Height);
+            host.Location = new Point(Math.Clamp(Right - host.Width,area.Left,area.Right-host.Width),
+                Math.Clamp(Top,area.Top,area.Bottom-host.Height));
+        }
         extensionWindows[key] = host;
         if (!settings)
         {
@@ -125,6 +131,21 @@ partial class Browser
             if (!settings) host.Deactivate += (_, _) => { if (!host.IsDisposed) host.BeginInvoke(() => { if (!host.IsDisposed && !host.ContainsFocus) host.Close(); }); };
             if (!settings)
             {
+                if (!lite)
+                {
+                    try
+                    {
+                        var popup = await ExtensionValue(view.CoreWebView2,id,
+                            "return chrome.action?.getPopup ? await chrome.action.getPopup({}) : '';");
+                        if (!host.IsDisposed && Uri.TryCreate(page,popup.GetString(),out var updated) &&
+                            updated != page && ExtensionPages.Owns(updated,id))
+                        {
+                            view.CoreWebView2.Navigate(updated.AbsoluteUri);
+                            return;
+                        }
+                    }
+                    catch (Exception) when (!host.IsDisposed) { /* Keep the declared popup on older runtimes. */ }
+                }
                 if (lite) await LitePanel(view.CoreWebView2, page, source);
                 if (host.IsDisposed) return;
                 var resized = false;
@@ -204,17 +225,24 @@ partial class Browser
             if (shortcut != null && shortcut != id) continue;
             var pages = PagesFor(profile, id);
             var enabled = ext.IsEnabled;
-            if (shortcut != null && !manage && enabled && (pages.Popup ?? pages.Options) is { } target)
+            if (shortcut != null && !manage && enabled && (pages.Popup ?? pages.Side ?? pages.Options) is { } target)
             {
                 menu.Dispose();
-                await ShowExtension(profile, ext, target, pages.Popup == null, anchor); return null;
+                await ShowExtension(profile, ext, target, pages.Popup == null, anchor, pages.Popup == null && pages.Side != null); return null;
             }
             ToolStrip sub = shortcut == null ? Branch(menu, ext.Name + (enabled ? "" : " · Off")) : menu;
             if (shortcut != null) { Entry(sub, ext.Name, enabled: false); Rule(sub); }
             void Open(Uri? uri, bool options) { if (uri != null) ExtensionTask(() => ShowExtension(profile, ext, uri, options, anchor)); }
             Entry(sub, "Open panel", () => Open(pages.Popup, false), enabled: enabled && pages.Popup != null).Tag = "window";
             Entry(sub, "Options…", () => Open(pages.Options, true), enabled: enabled && pages.Options != null).Tag = "gearshape";
-            if (pages.Popup == null && pages.Options == null) Entry(sub, "No declared panel or options", enabled: false);
+            if (pages.Side is { } sidePage)
+                Entry(sub, "Open side panel", () => ExtensionTask(() => ShowExtension(profile,ext,sidePage,true,anchor,true)), enabled: enabled);
+            if ((pages.Options ?? pages.Popup ?? pages.Side) is { } storagePage && (pages.Storage || id == LiteId))
+            {
+                Entry(sub,"Export preferences…", () => ExtensionTask(() => TransferPreferences(profile,ext,storagePage,false)),enabled:enabled);
+                Entry(sub,"Import preferences…", () => ExtensionTask(() => TransferPreferences(profile,ext,storagePage,true)),enabled:enabled);
+            }
+            if (pages.Popup == null && pages.Options == null && pages.Side == null) Entry(sub, "No declared panel or options", enabled: false);
             Rule(sub);
             var owner = library;
             bool pinned = owner.ExtensionPins.ContainsKey(id);
@@ -267,8 +295,9 @@ partial class Browser
     {
         foreach (var browser in Program.Open.ToArray())
         {
-            if (browser.extensionWindows.TryGetValue((name, id, false), out var panel)) panel.Close();
-            if (browser.extensionWindows.TryGetValue((name, id, true), out var options)) options.Close();
+            if (browser.extensionWindows.TryGetValue((name, id, false, false), out var panel)) panel.Close();
+            if (browser.extensionWindows.TryGetValue((name, id, true, false), out var options)) options.Close();
+            if (browser.extensionWindows.TryGetValue((name, id, true, true), out var side)) side.Close();
         }
     }
     static void RefreshExtensionBars()

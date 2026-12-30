@@ -46,6 +46,12 @@ partial class Browser
                         if(reopened!=$"\"{target}\"")throw new Exception("Site mode did not persist");
                     }
                 }
+                if (page == pages.Options)
+                {
+                    var backup = await ReadPreferences(c,id);
+                    await WritePreferences(c,id,backup);
+                    Report("uBlock Origin Lite native backup restored");
+                }
                 host.Close();
             }
             var first = current;

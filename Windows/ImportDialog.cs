@@ -186,10 +186,10 @@ partial class Browser
             folders.SelectedIndex = first;
         }
         var tabsFile=ActionButton("Tabs file…",async ()=>{
-            using var file=new OpenFileDialog{Filter="Sessions, links or bookmarks|*.json;*.jsonlz4;*.baklz4;*.txt;*.html;*.htm"};
+            using var file=new OpenFileDialog{Filter="Sessions, links or bookmarks|*.json;*.jsonlz4;*.baklz4;Session_*;*.txt;*.html;*.htm|All files|*.*"};
             if(file.ShowDialog(f)!=DialogResult.OK)return;
             try{
-                if (SessionImport.Compressed(file.FileName) || Path.GetExtension(file.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase))
+                if (ChromiumSession.IsSession(file.FileName) || SessionImport.Compressed(file.FileName) || Path.GetExtension(file.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase))
                 {
                     var layouts = await ReadLayouts(file.FileName);
                     if (layouts != null) AddSessions(layouts);
@@ -229,7 +229,7 @@ partial class Browser
             foreach (var file in result.SessionFiles)
             {
                 detected.Add(groups.Count, file);
-                string label = file.Name switch
+                string label = ChromiumSession.IsSession(file.Name) ? "Chromium session" : file.Name switch
                 {
                     "sessionstore.jsonlz4" => "Saved session",
                     "previous.jsonlz4" => "Previous session",
@@ -272,12 +272,16 @@ partial class Browser
                 f.Close();
                 return;
             }
-            folders.SelectedIndex=1;
+            folders.SelectedIndex = 1;
+            while (readingSession) await Task.Delay(30);
+            if (sessions[1].Count != 3 || sessions[1].Windows.Count != 2) throw new Exception("Chromium session preview");
+            CaptureControls(f,"chromium-import");
+            folders.SelectedIndex=2;
             f.Refresh();
             using var image=new Bitmap(f.Width,f.Height);
             f.DrawToBitmap(image,f.ClientRectangle);
             image.Save("panel-import.png",System.Drawing.Imaging.ImageFormat.Png);
-            if(!import.Enabled || groups[1].Count!=2 || !bookmarks.Checked || !preferences.Checked || history.Checked)
+            if(!import.Enabled || groups[2].Count!=2 || !bookmarks.Checked || !preferences.Checked || history.Checked)
                 throw new Exception("Browser import preview");
             string export = Path.Combine(Program.Root,"Work.json");
             File.WriteAllText(export, """{"name":"Work","windows":[{"tabs":[{"url":"https://one.example/","pinned":true}]},{"tabs":[{"url":"https://two.example/"}]}]}""");
@@ -299,6 +303,8 @@ partial class Browser
             var mock=Directory.CreateDirectory(Path.Combine(Program.Root,"Google","Chrome","User Data","Default")).FullName;
             File.WriteAllText(Path.Combine(mock,"Bookmarks"),"""{"roots":{"bar":{"name":"My tabs","children":[{"name":"One","url":"https://one.example/"},{"name":"Two","url":"https://two.example/"}]}}}""");
             File.WriteAllText(Path.Combine(mock,"Preferences"),"""{"bookmark_bar":{"show_on_all_tabs":true}}""");
+            var chromeSessions = Directory.CreateDirectory(Path.Combine(mock,"Sessions")).FullName;
+            File.WriteAllBytes(Path.Combine(chromeSessions,"Session_12345"),ChromiumFixture.Build());
             var firefox = Directory.CreateDirectory(Path.Combine(Program.Root,"Mozilla","Firefox","Profiles","Example")).FullName;
             File.WriteAllBytes(Path.Combine(firefox,"places.sqlite"), []);
             File.WriteAllBytes(Path.Combine(firefox,"sessionstore.jsonlz4"), FirefoxFixture.Session());

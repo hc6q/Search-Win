@@ -19,7 +19,7 @@ sealed record BrowserProfile(string Browser, string Folder, bool Firefox = false
                     var name = Path.GetFileName(dir);
                     if (name is "System Profile" or "Guest Profile" || File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)) continue;
                     bool Has(string file) => File.Exists(Path.Combine(dir, file));
-                    if (firefox ? Has("places.sqlite") : Has("Bookmarks") || Has("Preferences") || Has("History"))
+                    if (firefox ? Has("places.sqlite") : Has("Bookmarks") || Has("Preferences") || Has("History") || Directory.Exists(Path.Combine(dir,"Sessions")))
                         output.Add(new(browser, dir, firefox));
                 }
             }
@@ -190,6 +190,19 @@ sealed class BrowserImport
             result.SessionFiles.Sort((a,b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
         }
         else{
+            void AddSession(string path)
+            {
+                var file = new FileInfo(path);
+                if (file.Exists && file.Length > 8) result.SessionFiles.Add(file);
+            }
+            Try("Sessions", folder =>
+            {
+                foreach (var path in Directory.EnumerateFiles(folder, "Session_*").Where(ChromiumSession.IsSession))
+                    Try(Path.Combine("Sessions", Path.GetFileName(path)), AddSession);
+            });
+            Try("Last Session", AddSession);
+            Try("Current Session", AddSession);
+            result.SessionFiles.Sort((a,b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
             Try("Bookmarks",path=>{
                 using var doc=Json(path);
                 if(Get(doc.RootElement,"roots") is not {ValueKind:JsonValueKind.Object} roots)throw new JsonException();

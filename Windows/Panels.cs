@@ -288,12 +288,11 @@ partial class Browser
         });
         Toggle(7, "Offer to save passwords", data.Passwords, () => data.Passwords = !data.Passwords);
         Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
-        Item(8, "Clear browsing data", async () =>
+        Item(1, "Resource controls · RAM, CPU and bandwidth", ResourcesPanel);
+        Item(8, "Clear browsing data and cache", async () =>
         {
-            if (ProfileView is { } c && !current.Private && Confirm("Excluir cookies, cache, senhas e histórico do perfil atual?"))
-            {
-                library.History.Clear(); library.Archive.Clear(); library.Downloads.Clear(); await c.Profile.ClearBrowsingDataAsync();
-            }
+            try { await CleanProfile(); }
+            catch (Exception error) { if (!IsDisposed) MessageBox.Show(this,error.Message,"Clear browsing data"); }
         });
         Item(10, "Shortcuts", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>
         {

@@ -79,12 +79,30 @@ static class ImportTests
             malformed = compressed.ToArray();
             System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(malformed.AsSpan(8), int.MaxValue);
             Reject(malformed, "Expanded size limit");
+            string sessionFolder = Directory.CreateDirectory(Path.Combine(chrome,"Sessions")).FullName;
+            File.WriteAllBytes(Path.Combine(sessionFolder,"Session_1234"),ChromiumFixture.Build());
+            File.WriteAllBytes(Path.Combine(sessionFolder,"Tabs_1234"),ChromiumFixture.Build());
+            File.WriteAllBytes(Path.Combine(chrome,"Last Session"),ChromiumFixture.Build(1));
+            using (var encrypted = new MemoryStream(ChromiumFixture.Build(5)))
+            {
+                try { ChromiumSession.Read(encrypted,target27); throw new Exception("Accepted unknown SNSS version"); }
+                catch (InvalidDataException) { check(true,"Protected session rejected"); }
+            }
             string[] Fingerprints()=>Directory.GetFiles(root,"*",SearchOption.AllDirectories).Order().Select(f=>f+Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)))+File.GetLastWriteTimeUtc(f).Ticks).ToArray();
             var before=Fingerprints();
             var profiles=BrowserProfile.Detect(root,root);
             check(profiles.Count==2,"Browser discovery");
             var src=profiles.Single(x=>!x.Firefox);
             var result=BrowserImport.Read(src);
+            check(result.SessionFiles.Count == 2,"Current and legacy Chromium sessions");
+            foreach (var file in result.SessionFiles)
+            {
+                var layout = SessionImport.Read(file.FullName,target27).Single();
+                check(layout.Count == 3 && layout.Windows.Count == 2 && layout.Pins == 1,"SNSS windows and closure");
+                var first = layout.Windows[0];
+                check(first.Visible[0].Pinned && first.Tabs[first.Selected].Url=="https://work.example/","SNSS position and navigation");
+                check(layout.Windows[1].Tabs.Single().Title=="Test","SNSS pruning and UTF16");
+            }
             check(result.Warnings.Count==0,"Read safe SQLite snapshot");
             check(result.History.Single().Title=="Seen","Chrome history");
             check(result.Bookmarks.Single().Group=="Toolbar / Work"&&result.Folders.Contains("Toolbar / Empty"),"Nested and empty bookmark folders");

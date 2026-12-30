@@ -7,7 +7,7 @@ internal static class CrxFixture
     const string Manifest = """
         {"name":"Search fixture","version":"1.0","manifest_version":3,
          "action":{"default_popup":"panel.html"},"options_ui":{"page":"options.html"},
-         "permissions":["storage"],"host_permissions":["https://fixture.test/*"],
+         "side_panel":{"default_path":"side.html"},"permissions":["storage","sidePanel"],"host_permissions":["https://fixture.test/*"],
          "content_scripts":[{"matches":["https://fixture.test/*"],"js":["content.js"]}]}
         """;
     static byte[] Number(int n)
@@ -32,6 +32,7 @@ internal static class CrxFixture
             Put(path, "document.documentElement.dataset.searchFixture='on';");
             Put("panel.html","<title>Panel</title><button id='toggle'>Enable</button><script src='panel.js'></script>");
             Put("panel.js","document.querySelector('button').onclick=()=>chrome.storage.local.set({enabled:true},()=>document.title='Saved');");
+            Put("side.html","<title>Side panel</title>");
             Put("options.html","<title>Options</title><script src='options.js'></script>");
             Put("options.js","chrome.storage.local.get('enabled',v=>document.title=v.enabled?'Verified':'Missing');");
             Put("_metadata/test", "metadata");

@@ -112,6 +112,8 @@ sealed class Live
     public ulong Navigation;
     public bool Audible, CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
+    public readonly SemaphoreSlim LimitLock = new(1,1);
+    public int CpuRate = 1, NetworkKbps;
     public int Downloads;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
 }
@@ -504,7 +506,7 @@ partial class Browser : Form
                     bounds.Y = height; bounds.Height = Math.Max(1, bounds.Height - height);
                 }
                 if (l.View.Bounds != bounds) l.View.Bounds = bounds;
-                if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
+                if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; _ = ApplyLimits(l); }
                 if (!l.View.Visible)
                 {
                     l.View.BringToFront();
