@@ -1,6 +1,25 @@
-# Search para Windows · Alpha 38
+# Search para Windows · Alpha 39
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.38) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.39) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Mudanças do original incorporadas na Alpha 39
+
+A referência desta rodada é [6c3c82f](https://github.com/driceroland/Search/commit/6c3c82f6819f5fc4fb3971fbd5d51e5bb8b2e1f0). A última versão publicada na comparação era 1.0.31. O port adapta mudanças ainda não lançadas da branch main. O diretório Swift do fork continua na base anterior.
+
+| Área | Implementado no Windows | Limites |
+| --- | --- | --- |
+| Extensões | Ctrl+Shift+E abre a lista. Com Ctrl e Shift pressionados, novos toques em E percorrem as extensões com painel ou opções. Soltar abre a seleção. | A automação verifica abertura e encerramento da lista. Falta testar o gesto completo com muitas extensões. |
+| Navegação | Ctrl+K mostra a trilha de visitas e preserva as posições ao selecionar uma aba da trilha. Ctrl+L oferece comandos com move ou group. | Selecione a sugestão antes de confirmar. Enter sem seleção continua pesquisando. Use View → Undo Group Move para desfazer o último movimento. |
+| Espaços | Settings → Spaces & Pins → Spaces and profiles → Delete Space… pede confirmação e move abas e pins para o destino indicado. | Preserva o último espaço do perfil. O destino é o primeiro espaço restante. |
+| Abas | Em Spaces & Pins, ative Show pin folders in the horizontal tab bar. Clique no pin ativo para recolher a pasta e arraste sobre um pin para entrar na pasta. Em Appearance, Bookmarks in the column of icons controla os favoritos na lateral compacta. | As pastas usam os rótulos das abas. A barra de favoritos do Windows continua acima da página. |
+| Sessão | O Search lê novamente arquivos ocupados, tenta recuperar a gravação pendente quando possível, grava por último a janela ativa e mantém ícones de abas abertas. | A recuperação depende de uma cópia temporária íntegra. Não é um histórico de backups. |
+| Feedback e PDF | Help → Send Feedback… ou give feedback prepara um rascunho local. Exportar PDF usa margem de 6,35 mm. | O fork está com Issues desativado. OK copia o rascunho. Impressoras físicas continuam sob controle do WebView2. |
+
+### Acompanhamento
+
+O ajuste Smoother speed changes do Mac usa uma preferência privada do WebKit sem equivalente público no WebView2. Permanecem pendentes testes de tela cheia em múltiplos monitores, navegação por gestos, ajustes de acessibilidade da lista de extensões e equivalência visual das pastas. Os commits sobre rascunhos na barra de endereço que chegaram depois da revisão de referência ficam para a próxima comparação.
+
+[Testes do aplicativo](https://github.com/hc6q/Search-Win/actions/runs/52998548212) · [Empacotamento e atualização](https://github.com/hc6q/Search-Win/actions/runs/52998705060)
 
 ## Atualizações automáticas
 
