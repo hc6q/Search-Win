@@ -505,6 +505,12 @@ partial class Browser
                     document.body.append(f);
                     const frameCanvas=f.contentDocument.createElement('canvas');
                     const childDenied=denied(()=>frameCanvas.toDataURL());
+                    if(gl) {
+                        gl.clearColor(0,0,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
+                        if(gl.getError()!==gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL drawing failed');
+                        if(childDenied && gl.getSupportedExtensions().some(x=>x.toLowerCase()==='webgl_debug_renderer_info'))
+                            throw Error('Debug renderer still listed');
+                    }
                     f.remove();
                     return [denied(()=>c.toDataURL()),denied(()=>ctx.getImageData(0,0,1,1)),childDenied,
                         !!gl && !gl.getExtension('WEBGL_debug_renderer_info') &&
@@ -528,6 +534,9 @@ partial class Browser
                     ctx.font='14px TestCanvas';
                     const canvas=blocked(()=>ctx.measureText('abc'));
                     const check=blocked(()=>document.fonts.check('14px TestCheck'));
+                    const rect=blocked(()=>sample.getClientRects());
+                    const scroll=blocked(()=>sample.scrollHeight);
+                    if(rect!==check || scroll!==check)throw Error('Inconsistent DOM font guard');
                     sample.style.fontFamily='TestFamily0';
                     if(!sample.offsetWidth)throw Error('Existing measurement unavailable');
                     const face=new FontFace('WebInter','url(/inter.ttf)');
@@ -910,6 +919,18 @@ partial class Browser
         if(State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single().SideIcons)throw new Exception("Pending autosave superseded final state");
         if (State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single().Tabs.Single().Url!=url)
             throw new Exception("Restore");
+        HardwareTest();
+        await WaitFor(()=>web?.Source.EndsWith("hardware.html")==true && active?.Loading==false);
+        string report="null";
+        for(int attempt=0;attempt<130;attempt++)
+        {
+            report=await web!.ExecuteScriptAsync("document.querySelector('button:enabled') && document.querySelectorAll('section div').length===7 ? document.querySelector('section').innerText : null");
+            if(report!="null")break;
+            await Task.Delay(100);
+        }
+        if(report=="null")throw new Exception("Hardware diagnostics");
+        File.AppendAllText("compatibility.log","Hardware report "+report+Environment.NewLine);
+        CaptureFrame("panel-hardware");
     }
 }
 #endif

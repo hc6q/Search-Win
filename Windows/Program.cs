@@ -405,6 +405,7 @@ partial class Browser : Form
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }
     static bool IsEmpty(Page p) => !p.Private && !p.Pinned && p.Url == "" && p.Title == "" && p.Alias == "" && p.Group == "";
+    void HardwareTest() => New(new Uri(Path.Combine(AppContext.BaseDirectory, "hardware.html")).AbsoluteUri);
     public void New(string url = "", bool secret = false)
     {
         var p = new Page { Url = url, Draft = current != null && current.Draft && current.Url == url, Private = secret, Profile = session.Profile, Space = session.Space };

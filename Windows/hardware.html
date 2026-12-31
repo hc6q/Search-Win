@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gráficos e mídia · Search</title>
+<style>
+:root {color-scheme:light dark;font:15px/1.5 Inter,system-ui; background:light-dark(#fafafa,#1d1d1d)}
+body {margin:8vh auto;padding:0 24px;max-width:660px}
+h1 {font-size:24px;letter-spacing:-.6px}
+p {opacity:.75}
+section {border:1px solid #8885;border-radius:14px;overflow:hidden;margin:24px 0}
+div {padding:13px 18px;display:flex;gap:20px;justify-content:space-between}
+div+div {border-top:1px solid #8884}
+span {text-align:right;font-weight:500}
+.ok {color:light-dark(#006b4b,#71ddb1)}
+button {background:CanvasText;color:Canvas;border:none;border-radius:20px;padding:10px 18px;font:inherit;cursor:pointer}
+button:disabled {opacity:.55}
+</style>
+<h1>Gráficos e mídia</h1>
+<p>Este teste usa o motor do Search neste computador. A página não envia o relatório a um servidor.</p>
+<section></section>
+<p>A disponibilidade de uma API pode variar entre sites. O acesso ao módulo de DRM não confirma que um serviço fornecerá uma licença ou reproduzirá um vídeo protegido.</p>
+<button>Testar novamente</button>
+<script>
+const button=document.querySelector('button'), list=document.querySelector('section');
+async function run(){
+ button.disabled=true;
+ list.replaceChildren();
+ const tests={
+  'WebGL 2':()=>{const gl=document.createElement('canvas').getContext('webgl2');if(!gl)return false;
+   gl.clearColor(0,0,1,1);gl.clear(gl.COLOR_BUFFER_BIT);return !gl.isContextLost()&&gl.getError()===gl.NO_ERROR},
+  'WebGPU':async()=>{const a=await navigator.gpu?.requestAdapter();if(!a)return false;
+   const d=await a.requestDevice();d.destroy();return a.info?.isFallbackAdapter?'Adaptador alternativo':'Dispositivo disponível'},
+  'WebCodecs · H.264':async()=> (await VideoDecoder.isConfigSupported({codec:'avc1.42E01E',codedWidth:640,codedHeight:360})).supported,
+  'Media Source · H.264':()=>MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"'),
+  'WebUSB · API':()=>!!navigator.usb
+ };
+ for(const [name,key] of [['Widevine','com.widevine.alpha'],['PlayReady','com.microsoft.playready']]){
+  tests[name]=async()=>!!await navigator.requestMediaKeySystemAccess(key,[{initDataTypes:['cenc'],videoCapabilities:[{contentType:'video/mp4; codecs="avc1.42E01E"'}]}]);
+ }
+ await Promise.all(Object.entries(tests).map(async ([name,test])=>{
+  const row=document.createElement('div'), status=document.createElement('span');
+  row.append(name,status);list.append(row);status.textContent='Verificando…';
+  let timer;
+  try {
+   const value=await Promise.race([test(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),10000)})]);
+   status.textContent=typeof value==='string'?value:value?'Disponível':'Indisponível';
+   if(value)status.className='ok';
+  } catch(e){status.textContent=e.message==='timeout'?'Tempo esgotado':'Indisponível'}
+  finally{clearTimeout(timer)}
+ }));
+ button.disabled=false;
+}
+button.onclick=run;
+run();
+</script></html>

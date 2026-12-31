@@ -263,6 +263,7 @@ partial class Browser
         Item(9, "Restore extension preferences…", ImportPreferenceFiles);
         Item(9, "Open extension restore tools…", RestoreAddon);
         Item(11, "Search for Windows · hc6q", () => New("https://github.com/hc6q/Search-Win"));
+        Item(11, "Graphics and media test", HardwareTest);
         Item(5, "Search engine", () => Pick("Pesquisa", Address.Engines, x => Address.Host(x), x => { data.Engine = x; }, null, ("Personalizar", () =>
         {
             var s = Ask("URL HTTPS · use %s para a consulta", data.Engine)?.Replace("{searchTerms}", "%s");
