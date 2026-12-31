@@ -433,7 +433,7 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
-        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip'}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit'}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
         var actionBadge = await ExtensionValue(storage,extension.Id,"if(!chrome.action?.setBadgeText || !chrome.action?.getBadgeText) return false; await chrome.action.setBadgeText({text:'42'}); return await chrome.action.getBadgeText({})==='42';");
         if (actionBadge.GetBoolean())
         {
@@ -444,10 +444,11 @@ partial class Browser
         }
         File.AppendAllText("compatibility.log","Action badge: "+actionBadge+Environment.NewLine);
         var backup = await ReadPreferences(storage,extension.Id);
+        if (backup.GetRawText().Contains("privateField") || !BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
-        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',dark_mode:false,'show-badge':true,settings:{fontSize:10,ignored:'keep'}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'normal',ignored:'keep'}}); return true;");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',dark_mode:false,'show-badge':true,settings:{fontSize:10,ignored:'keep',appearance:{line_height:1,privateField:'keep'}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'normal',ignored:'keep'}}); return true;");
         await WritePreferences(storage,extension.Id,backup);
-        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings','dark_mode','show-badge']); return v.theme==='dark' && v.dark_mode===true && v['show-badge']===false && v.other==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
+        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings','dark_mode','show-badge']); return v.theme==='dark' && v.dark_mode===true && v['show-badge']===false && v.other==='keep' && v.settings.appearance.line_height===1.5 && v.settings.appearance.privateField==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
             throw new Exception("Extension preferences not merged");
         var syncResult = await ExtensionValue(storage,extension.Id,"if(!chrome.storage.sync) return 'unavailable'; const {ui}=await chrome.storage.sync.get('ui'); return ui.density==='compact' && ui.ignored==='keep'?'verified':'failed';");
         if (syncResult.GetString()=="failed") throw new Exception("Sync merge failed");

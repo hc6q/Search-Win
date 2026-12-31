@@ -12,7 +12,8 @@ partial class Browser
         "compactMode", "autoUpdate", "autoReload", "accentColor", "sidebarPosition",
         "fontFamily", "fontScale", "textSize", "showToolbar", "showContextMenu",
         "contextMenuEnabled", "showCounter", "badgeColor", "showTooltips", "useSystemTheme",
-        "colorMode", "animations", "layout", "sortOrder", "density"
+        "colorMode", "animations", "layout", "sortOrder", "density", "lineHeight", "fontWeight", "textAlign", "tabSize", "wordWrap",
+        "showLineNumbers", "reducedMotion", "highContrast", "iconSize", "showLabels"
     ];
 
     static readonly string[] PortableKeys = BaseKeys.SelectMany(key => new[] {
@@ -24,9 +25,9 @@ partial class Browser
     {
         foreach (var pair in values.EnumerateObject())
         {
-            if (group.Length == 0 && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
+            if (group.Count(c => c == '.') < 2 && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
             {
-                foreach (var key in PreferenceNames(pair.Value, pair.Name + ".")) yield return key;
+                foreach (var key in PreferenceNames(pair.Value, group + pair.Name + ".")) yield return key;
                 continue;
             }
             if (!PortableKeys.Contains(pair.Name) ||
@@ -95,14 +96,17 @@ partial class Browser
                 const select = obj => Object.fromEntries(names.filter(k =>
                     ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
                     .map(k => [k,obj[k]]));
-                const preferences = select(values);
-                for (const group of groups) {
-                    const obj = values[group];
-                    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
-                    const selected = select(obj);
-                    if (Object.keys(selected).length) preferences[group] = selected;
+                function collect(source, depth) {
+                    const result = select(source);
+                    if (depth < 2) for (const group of groups) {
+                        const obj = source[group];
+                        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+                        const selected = collect(obj,depth+1);
+                        if (Object.keys(selected).length) result[group] = selected;
+                    }
+                    return result;
                 }
-                return preferences;
+                return collect(values,0);
             };
             const result = {extensionId:chrome.runtime.id,preferences:await read(chrome.storage.local)};
             if (chrome.storage.sync) {
@@ -127,23 +131,26 @@ partial class Browser
             await api.restoreFromObject(data);
             return true;
             """ : """
+            function merge(current, incoming) {
+                if (current !== undefined && (typeof current !== typeof incoming || current === null || Array.isArray(current)))
+                    throw Error('Incompatible setting');
+                if (typeof incoming !== 'object') return incoming;
+                const result = {...current};
+                for (const [key,value] of Object.entries(incoming)) result[key] = merge(current?.[key],value);
+                return result;
+            }
+            function matches(actual, expected) {
+                return typeof expected === 'object'
+                    ? Object.entries(expected).every(([key,value])=>matches(actual?.[key],value))
+                    : actual === expected;
+            }
             const changes = [];
             for (const [area,values] of [[chrome.storage.local,data.preferences],[chrome.storage.sync,data.sync]]) {
                 if (!values || !Object.keys(values).length) continue;
                 if (!area) return false;
                 const keys = Object.keys(values);
                 const before = await area.get(keys);
-                const update = {};
-                for (const [key,value] of Object.entries(values)) {
-                    if (key in before && (typeof before[key] !== typeof value || before[key] === null ||
-                        Array.isArray(before[key]))) return false;
-                    if (typeof value === 'object') {
-                        const current = before[key] ?? {};
-                        if (Object.entries(value).some(([k,v]) => k in current && typeof current[k] !== typeof v))
-                            return false;
-                        update[key] = {...current,...value};
-                    } else update[key] = value;
-                }
+                const update = merge(before, values);
                 changes.push({area,keys,values,before,update});
             }
             const applied = [];
@@ -153,9 +160,7 @@ partial class Browser
                     await area.set(update);
                     applied.push(step);
                     const actual = await area.get(keys);
-                    if (!Object.entries(values).every(([key,value]) => typeof value === 'object'
-                        ? Object.entries(value).every(([k,v]) => actual[key]?.[k] === v)
-                        : actual[key] === value)) throw Error('Verification failed');
+                    if (!matches(actual,values)) throw Error('Verification failed');
                 }
                 return true;
             } catch {
