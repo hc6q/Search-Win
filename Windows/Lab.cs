@@ -31,6 +31,49 @@ partial class Browser
         try
         {
             Log("WebView2 "+(await Program.Engine.Value).BrowserVersionString+" CPU threads "+Environment.ProcessorCount);
+            if (suite=="session")
+            {
+                sleep.Stop();
+                var tabs = new List<Page>();
+                var file = Path.Combine(Program.Root, "session.html");
+                File.WriteAllText(file, "<input id='draft'><script>window.buf=new Uint8Array(16*1024*1024).fill(7)</script>");
+                for (int i=0; i<10; i++)
+                {
+                    New(new Uri(file).AbsoluteUri+"?tab="+i);
+                    tabs.Add(current);
+                    for (int j=0;j<200 && (web==null || await JS("!!document.querySelector('#draft')")!="true");j++) await Task.Delay(50);
+                    if (await JS($"document.querySelector('#draft').value='draft{i}'")!=$"draft{i}") throw new Exception("fixture");
+                }
+                await Task.Delay(2000);
+                data.SleepMinutes=0;
+                data.RamMiB=1000;
+                int checks=0;
+                await SleepEligible(()=>++checks==1 ? 1100 : 900);
+                if (checks!=2 || !live[tabs[0]].Suspended || live.Values.Count(l=>l.Suspended)!=1) throw new Exception("pressure order");
+                Log("Pressure stopped after oldest tab");
+                SelectPage(tabs[0]);
+                SelectPage(tabs[^1]);
+                data.RamMiB=1;
+                for (int pass=1;pass<=3;pass++)
+                {
+                    await Task.Delay(5000);
+                    Log($"Round {pass} awake MiB {MemoryMiB()}");
+                    await SleepEligible(MemoryMiB);
+                    if (live.Values.Count(l=>l.Suspended)!=9 || active!.Suspended) throw new Exception("sleep");
+                    await Task.Delay(30000);
+                    Log($"Round {pass} sleeping MiB {MemoryMiB()}");
+                    var clock=System.Diagnostics.Stopwatch.StartNew();
+                    for (int i=0;i<tabs.Count;i++)
+                    {
+                        SelectPage(tabs[i]);
+                        if (active!.Suspended || await JS("document.querySelector('#draft').value+':'+buf[0]")!=$"draft{i}:7")
+                            throw new Exception("lost draft");
+                    }
+                    Log($"Round {pass} 10 drafts verified in {clock.ElapsedMilliseconds} ms");
+                }
+                Log("Session OK");
+                return;
+            }
             if (suite=="privacy")
             {
                 foreach (bool enabled in new[]{false,true})
@@ -200,7 +243,7 @@ partial class Browser
                 Log("EFF "+await JS("""JSON.stringify({result:/your results|our tests indicate|within our dataset/i.test(document.body.innerText),unique:/your browser fingerprint appears to be unique|has a unique fingerprint/i.test(document.body.innerText),protection:document.body.innerText.match(/(strong|partial|some|little|no) protection/i)?.[0]})"""));
             }else Log("EFF unavailable");
         }
-        catch(Exception e){Log(e.GetType().Name);}
+        catch(Exception e){Log(e.GetType().Name); if(suite=="session"){Log(e.Message);Environment.Exit(1);}}
     }
 }
 #endif

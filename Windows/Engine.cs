@@ -478,22 +478,60 @@ partial class Browser
         }
         if (reloadPage && !IsDisposed && web == original) original?.Reload();
     }
-    async void Sleep()
+    bool scanningTabs;
+
+    bool CanSleep(Page p, Live l) =>
+        live.GetValueOrDefault(p) == l && !panes.Contains(p) && !l.Suspended && !l.Suspending &&
+        !l.Loading && l.Downloads == 0 && l.Core is { IsDocumentPlayingAudio: false } &&
+        !live.Values.Any(child => child.Opener == p);
+
+    async Task<bool> SuspendTab(Page p, Live l)
     {
-        bool pressure = data.RamMiB > 0 && MemoryMiB() > data.RamMiB;
-        if (!pressure && data.SleepMinutes <= 0) return;
-        var openers = live.Values.Select(child => child.Opener).OfType<Page>().ToHashSet();
-        foreach (var (p, l) in live.ToArray())
+        try
         {
-            if (l.Core is not { } c || panes.Contains(p) || openers.Contains(p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
-                (!pressure && (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes) || Rules(p).Awake) continue;
+            if (!CanSleep(p, l) || l.Core is not { } core) return false;
+            l.Suspending = true;
             try
             {
-                l.Suspended = await c.TrySuspendAsync();
-                if (l.Suspended && panes.Contains(p) && !l.View.IsDisposed) { c.Resume(); l.Suspended = false; }
+                if (!await core.TrySuspendAsync() || l.View.IsDisposed) return false;
+                if (panes.Contains(p) || l.Loading || l.Downloads > 0 || core.IsDocumentPlayingAudio ||
+                    live.Values.Any(child => child.Opener == p))
+                {
+                    core.Resume();
+                    return false;
+                }
+                return l.Suspended = true;
             }
-            catch (InvalidOperationException) { }
+            finally { l.Suspending = false; }
         }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { return false; }
+    }
+
+    async void Sleep() => await SleepEligible(MemoryMiB);
+
+    async Task SleepEligible(Func<long> memory)
+    {
+        if (scanningTabs || IsDisposed) return;
+        scanningTabs = true;
+        try
+        {
+            bool pressure = data.RamMiB > 0 && memory() > data.RamMiB;
+            if (!pressure && data.SleepMinutes <= 0) return;
+            foreach (var (p, l) in live.OrderBy(pair => pair.Value.Last).ToArray())
+            {
+                if (IsDisposed) break;
+                bool expired = data.SleepMinutes > 0 && (DateTime.UtcNow - l.Last).TotalMinutes >= data.SleepMinutes;
+                if (!expired && !pressure) continue;
+                if (p.Pinned || panes.Contains(p) || l.Suspended || live.GetValueOrDefault(p) != l || Rules(p).Awake) continue;
+                if (await SuspendTab(p, l) && pressure)
+                {
+                    // Allow the renderer to trim its working set before deciding on another tab.
+                    await Task.Delay(250);
+                    pressure = !IsDisposed && data.RamMiB > 0 && memory() > data.RamMiB;
+                }
+            }
+        }
+        finally { scanningTabs = false; }
     }
     async void Reader()
     {

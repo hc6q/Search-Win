@@ -125,7 +125,7 @@ sealed class Live
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public ulong Navigation;
-    public bool Audible, CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
+    public bool Audible, CanBack, CanForward, Suspending, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
     public readonly SemaphoreSlim ScriptLock = new(1,1);
     public readonly SemaphoreSlim LimitLock = new(1,1);

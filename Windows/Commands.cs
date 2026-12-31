@@ -341,12 +341,7 @@ partial class Browser
         Item(p.Muted ? "Unmute Tab" : "Mute Tab", () => ToggleTabAudio(p));
         if (live.TryGetValue(p, out var l) && l.Core is { } c)
         {
-            Item("Put to Sleep", async () =>
-            {
-                if (panes.Contains(p) || l.View.IsDisposed) return;
-                try { l.Suspended = await c.TrySuspendAsync(); if (l.Suspended && panes.Contains(p) && !l.View.IsDisposed) { c.Resume(); l.Suspended = false; } }
-                catch (InvalidOperationException) { }
-            }, !panes.Contains(p) && !l.Loading && !l.Suspended && l.Downloads == 0 && !c.IsDocumentPlayingAudio);
+            Item("Put to Sleep", async () => await SuspendTab(p, l), CanSleep(p, l));
         }
         Rule(menu);
         if (!p.Private && !p.Draft && Address.Web(p.Url)) Item("Archive Tab", () => Archive(p), (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
