@@ -97,6 +97,13 @@ partial class Browser
         }
         if(!Font.Name.StartsWith("Inter") || !input.Font.Name.StartsWith("Inter"))throw new Exception("Bundled Inter not active: "+Font.Name);
         CheckTypography();
+        foreach(bool update in new[]{false,true})
+        {
+            using var prompt=new DropWindow(Updates.Current,update,true,true,true);
+            prompt.Show(this);
+            prompt.TestDrop(update?"update":"install");
+            prompt.Close();
+        }
         var originalTheme=data.Theme;
         data.Theme="Claro";Theme();LayoutFrame();
         var empty=current;

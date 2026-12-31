@@ -11,6 +11,11 @@ AppUpdatesURL=https://github.com/hc6q/Search-Win/releases
 VersionInfoVersion=0.1.0.{#Alpha}
 DefaultDirName={localappdata}\Programs\SearchWin
 DisableDirPage=yes
+ShowLanguageDialog=no
+DisableWelcomePage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
+DisableStartupPrompt=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -32,14 +37,50 @@ Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Files]
+Source: "DropPrompt.exe"; Flags: dontcopy
 Source: "..\..\full\Search\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{userprograms}\Search"; Filename: "{app}\Search.exe"
 Name: "{userdesktop}\Search"; Filename: "{app}\Search.exe"; Tasks: desktopicon
 [Run]
-Filename: "{app}\Search.exe"; Description: "{cm:LaunchProgram,Search}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Search.exe"; Description: "{cm:LaunchProgram,Search}"; Flags: nowait skipifsilent
 Filename: "{app}\Search.exe"; Flags: nowait; Check: IsSearchUpdate
 [Code]
+var
+  CreateDesktop: Boolean;
+
+function InitializeSetup: Boolean;
+var
+  Code: Integer;
+begin
+  Result := True;
+  if WizardSilent then exit;
+  Result := False;
+  ExtractTemporaryFile('DropPrompt.exe');
+  if not Exec(ExpandConstant('{tmp}\DropPrompt.exe'), '{#Alpha} ' + ActiveLanguage,
+              ExpandConstant('{tmp}'), SW_SHOW, ewWaitUntilTerminated, Code) then begin
+    MsgBox(SysErrorMessage(Code), mbError, MB_OK);
+    exit;
+  end;
+  Result := (Code = 101) or (Code = 102);
+  CreateDesktop := Code = 102;
+  if not Result and (Code <> 0) then
+    MsgBox('Search Installer (' + IntToStr(Code) + ')', mbError, MB_OK);
+end;
+
+procedure InitializeWizard;
+begin
+  if not WizardSilent then begin
+    if CreateDesktop then WizardSelectTasks('desktopicon')
+    else WizardSelectTasks('!desktopicon');
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := PageID = wpSelectTasks;
+end;
+
 function IsSearchUpdate: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:SEARCHUPDATE|0}') = '1');

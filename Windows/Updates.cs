@@ -113,15 +113,10 @@ static class Updates
                 if(!manual) Notify();
             }
             if(!manual || ready is not { } update || Program.Open.Count==0) return;
-            var restart=new TaskDialogButton("Restart to update");
             bool installed=File.Exists(Path.Combine(AppContext.BaseDirectory,"unins000.exe"));
-            var dialog=new TaskDialogPage {
-                Caption="Search", Heading=$"Alpha {update.Release.Alpha} is ready",
-                Text=(installed?"":"This will install Search for your Windows account. Your ZIP folder will stay unchanged.\n\n")+
-                    "Regular tabs will reopen. Save any unfinished work. Private tabs will close. The installer is verified against GitHub’s SHA-256 digest and is not digitally signed.",
-                Buttons={restart,TaskDialogButton.Cancel}, DefaultButton=TaskDialogButton.Cancel
-            };
-            if(TaskDialog.ShowDialog(Program.Open[0],dialog)!=restart) return;
+            bool pt=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="pt";
+            using var prompt=new DropWindow(update.Release.Alpha,true,!installed,pt,Program.MotionEnabled);
+            if(prompt.ShowDialog(Program.Open[0])!=DialogResult.OK) return;
             var file=Open(update.Path);
             try
             {
