@@ -27,11 +27,14 @@ Em **Settings → Spaces & Pins → Edit Space… → Gradient…**, escolha um 
 ## Instalação
 
 1. Use Windows 10 ou 11 x64 com [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/). O Windows 11 normalmente já o inclui.
-2. Escolha o ZIP com .NET incluído ou o pacote leve. O leve exige o [Desktop Runtime .NET 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0).
-3. Extraia a pasta inteira para um local permanente. Abra `Search.exe`. O executável ainda não tem assinatura de distribuição.
+2. Para instalar, abra `Search-Setup-x64.exe`. Desde a Alpha 43, marque a opção de atalho se quiser e arraste o Search até **Aplicativos**. A pasta representa `%LOCALAPPDATA%\Programs\SearchWin`. Ctrl+Enter confirma pelo teclado. Esc cancela o gesto ou fecha a janela. O instalador ainda não tem assinatura digital.
+3. Se preferir a versão portátil, escolha o ZIP com .NET incluído ou o pacote leve. O leve exige o [Desktop Runtime .NET 8 x64](https://dotnet.microsoft.com/download/dotnet/8.0).
+   Extraia a pasta inteira para um local permanente. Abra `Search.exe`. O executável ainda não tem assinatura de distribuição.
 4. Para associar links externos, abra **Settings → General → Make default** e escolha o aplicativo nas configurações do Windows. Essa ação opcional registra HTTP e HTTPS no usuário atual. Mover a pasta depois exige repetir o registro.
 
-Para atualizar, feche o aplicativo e extraia a nova versão em outra pasta. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Para desinstalar, escolha outro navegador padrão antes de remover a pasta do programa. Os dados locais permanecem até serem apagados pelo usuário.
+Para atualizar, abra **Settings → About → Check for updates**. Salve o trabalho antes de confirmar. A partir da Alpha 43, arraste o ícone até a pasta para autorizar o reinício. Abas privadas serão fechadas. A atualização pelo aplicativo instala a versão por usuário, inclusive quando iniciada pelo ZIP. Para manter o uso portátil, feche o aplicativo e extraia o novo ZIP em outra pasta.
+
+Para remover a versão instalada, use **Aplicativos instalados** no Windows. Para o ZIP, remova a pasta extraída. O perfil fica separado em `%LOCALAPPDATA%\SearchWin`. Se o aplicativo for o navegador padrão, refaça o registro após trocar o caminho. Escolha outro navegador padrão antes de desinstalar. Os dados locais permanecem até serem apagados pelo usuário.
 
 ## Importação de outro navegador
 

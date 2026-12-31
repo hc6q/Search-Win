@@ -1,6 +1,28 @@
-# Search para Windows · Alpha 42
+# Search para Windows · Alpha 43
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.42) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.43) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 43 · Instalador e atualização por arraste
+
+Arraste o ícone do Search para a pasta Aplicativos. Soltar fora da pasta devolve o ícone ao início. Esc cancela o arraste e, fora dele, fecha a janela. Ctrl+Enter confirma. Na instalação manual, use a caixa de seleção ou a barra de espaço para escolher o atalho na área de trabalho.
+
+A pasta representa a instalação por usuário em `%LOCALAPPDATA%\Programs\SearchWin`. O instalador mantém o Inno Setup para a cópia e o progresso. A janela de confirmação usa o ícone do Search e uma pasta desenhada para o port. O idioma acompanha o Windows em português ou inglês.
+
+No navegador, a janela aparece ao revisar uma nova versão, antes de salvar a sessão e fechar. A verificação SHA-256, a proteção contra reinício durante downloads e a abertura automática continuam ativas. A atualização silenciosa após o gesto evita uma segunda confirmação. A Alpha 42 ainda usa a confirmação anterior para atualizar para a 43. A nova janela do atualizador vale para a próxima atualização feita a partir da 43.
+
+![Instalador](docs/windows-alpha43/panel-install.png)
+
+![Confirmação de atualização de uma cópia ZIP](docs/windows-alpha43/panel-update.png)
+
+![Arraste em andamento](docs/windows-alpha43/panel-update-drag.png)
+
+[Interface no Windows](https://github.com/hc6q/Search-Win/actions/runs/53006798190) · [Instalação e atualização da Alpha 42](https://github.com/hc6q/Search-Win/actions/runs/53006810449)
+
+### Próximas etapas
+
+1. Permitir arrastar pastas inteiras de pins e recuperar o estado recolhido ao reiniciar.
+2. Ampliar os formatos de preferências de extensões com testes de restauração.
+3. Comparar a interface com o macOS em diferentes escalas. Validar múltiplos monitores, GPU física e conteúdo protegido. A assinatura digital segue pendente.
 
 ## Alpha 42 · Pastas de pins e arraste
 
