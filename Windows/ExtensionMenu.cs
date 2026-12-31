@@ -33,7 +33,10 @@ partial class Browser
             var dir = ExtensionDirectory(session.Profile, id);
             using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir, "manifest.json")));
             var root = doc.RootElement;
-            if (!(root.TryGetProperty("action", out var action) && action.TryGetProperty("default_icon", out var icons)) && !root.TryGetProperty("icons", out icons)) return null;
+            System.Text.Json.JsonElement icons = default;
+            foreach (var kind in new[] {"action","browser_action","page_action"})
+                if (root.TryGetProperty(kind,out var action) && action.TryGetProperty("default_icon",out icons)) break;
+            if (icons.ValueKind == System.Text.Json.JsonValueKind.Undefined && !root.TryGetProperty("icons",out icons)) return null;
             var file = icons.ValueKind == System.Text.Json.JsonValueKind.String ? icons.GetString() : icons.EnumerateObject().OrderBy(x => int.TryParse(x.Name, out var size) ? Math.Abs(size - 32) : int.MaxValue).First().Value.GetString();
             if (string.IsNullOrWhiteSpace(file) || !file.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
             string path = dir;
@@ -112,14 +115,14 @@ partial class Browser
         host.Show(this);
         try
         {
-            var optionsPage = settings ? null : PagesFor(profile, id).Options;
+            var optionsPage = settings && !side ? null : PagesFor(profile, id).Options;
             bool OpenOptions(Uri target)
             {
                 if (optionsPage == null || target.AbsolutePath != optionsPage.AbsolutePath) return false;
                 // Leave the WebView2 navigation callback before closing its host.
                 BeginInvoke(() =>
                 {
-                    if (extensionPopup == host && SameProfile(name))
+                    if (!host.IsDisposed && (side || extensionPopup == host) && SameProfile(name))
                         ExtensionTask(() => ShowExtension(profile, extension, target, true, this));
                 });
                 return true;
@@ -135,14 +138,38 @@ partial class Browser
                 {
                     try
                     {
-                        var popup = await ExtensionValue(view.CoreWebView2,id,
-                            "return chrome.action?.getPopup ? await chrome.action.getPopup({}) : '';");
+                        var info = await ExtensionValue(view.CoreWebView2,id,"""
+                            const action = chrome.action ?? chrome.browserAction;
+                            const read = async key => {
+                                try { return (await action?.[key]?.({})) || ''; } catch { return ''; }
+                            };
+                            return {popup:await read('getPopup'), title:await read('getTitle'), badge:await read('getBadgeText')};
+                            """);
+                        if (host.IsDisposed || !SameProfile(name)) return;
+                        var title = info.GetProperty("title").GetString()?.Trim();
+                        var badge = info.GetProperty("badge").GetString();
+                        if (title is { Length: >0 and <=128 } && !title.Any(char.IsControl))
+                            host.Text = title == extension.Name ? title : extension.Name+" · "+title;
+                        if (pinKeys.FirstOrDefault(b=>Equals(b.Tag,id)) is {} pin)
+                        {
+                            tip.SetToolTip(pin,host.Text);
+                            SetPinBadge(pin,badge);
+                        }
+                        var popup = info.GetProperty("popup");
                         if (!host.IsDisposed && !string.IsNullOrWhiteSpace(popup.GetString()) &&
                             Uri.TryCreate(new Uri($"chrome-extension://{id}/"),popup.GetString(),out var updated) &&
                             updated != page && ExtensionPages.Owns(updated,id))
                         {
-                            view.CoreWebView2.Navigate(updated.AbsoluteUri);
-                            return;
+                            var core = view.CoreWebView2;
+                            var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            void Loaded(object? sender,CoreWebView2NavigationCompletedEventArgs e) => ready.TrySetResult(e.IsSuccess);
+                            core.NavigationCompleted += Loaded;
+                            try
+                            {
+                                core.Navigate(updated.AbsoluteUri);
+                                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(8)) || host.IsDisposed) return;
+                            }
+                            finally { if (!host.IsDisposed) core.NavigationCompleted -= Loaded; }
                         }
                     }
                     catch (Exception) when (!host.IsDisposed) { /* Keep the declared popup on older runtimes. */ }

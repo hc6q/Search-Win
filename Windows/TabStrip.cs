@@ -58,6 +58,9 @@ sealed partial class TabStrip : Panel
         var cell = Cell(index);
         return CloseTarget(cell).Contains(point);
     }
+    long hoverStart;
+    int fadeOut = -1;
+    double hoverAmount = 1;
     void HoverAt(int index)
     {
         var next = pages.ElementAtOrDefault(index);
@@ -65,6 +68,15 @@ sealed partial class TabStrip : Panel
         speakerHot = false;
         dwell.Stop(); closeVisible = false; closeHot = false;
 
+        DirtyCell(fadeOut);
+        fadeOut = -1; hoverAmount = 1; hoverStart = 0;
+        if (Motion && !dragging && wheelStart == 0)
+        {
+            fadeOut = hoverIndex;
+            hoverStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            hoverAmount = 0;
+            pulse.Start();
+        }
         DirtyCell(hoverIndex); hoverIndex = index; DirtyCell(index);
         hover = next; plusHover = index == pages.Count;
         if (icons && hover != null && !hover.Pinned && hover == selected) dwell.Start();
@@ -113,6 +125,7 @@ sealed partial class TabStrip : Panel
     void StopMotion()
     {
         pulse.Stop();
+        hoverStart = 0; fadeOut = -1; hoverAmount = 1;
         highlight = Rectangle.Empty;
         wheelStart = 0;
     }
@@ -146,7 +159,14 @@ sealed partial class TabStrip : Panel
             dirty.Inflate(2, 2);
             Invalidate(dirty);
         }
-        if (wheelStart == 0 && highlight.IsEmpty) pulse.Stop();
+        if (hoverStart != 0)
+        {
+            double t = Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(hoverStart).TotalMilliseconds/115,0,1);
+            hoverAmount = 1 - Math.Pow(1-t,3);
+            DirtyCell(fadeOut); DirtyCell(hoverIndex);
+            if (t >= 1) { fadeOut = -1; hoverStart = 0; }
+        }
+        if (wheelStart == 0 && highlight.IsEmpty && hoverStart == 0) pulse.Stop();
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
@@ -285,10 +305,13 @@ sealed partial class TabStrip : Panel
             var p = plus ? null : pages[i];
             if (icons && p?.Pinned == true) pin = true;
             bool active = lifted || p != null && p == selected, hot = !dragging && (plus ? plusHover : hover == p);
-            if ((pin && !active || active && highlight.IsEmpty || hot && !active) && !cell.IntersectsWith(highlight))
+            bool fading = !dragging && i == fadeOut && !hot;
+            if ((pin && !active || active && highlight.IsEmpty || (hot || fading) && !active) && !cell.IntersectsWith(highlight))
             {
                 var lens = cell;
-                Tile(lens, active || pin && hot ? wash : hoverFill);
+                if (active || pin) Tile(lens,active ? wash : hoverFill);
+                if (!active && (hot || fading))
+                    Tile(lens,Color.FromArgb((int)(255 * (hot ? hoverAmount : 1-hoverAmount)),pin ? wash : hoverFill));
             }
             int mid = cell.Y + cell.Height / 2;
             int cx = icons || pin || (!vertical && plus) ? cell.X + cell.Width / 2 : cell.X + U(17);

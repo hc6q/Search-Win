@@ -71,6 +71,13 @@ partial class Browser
     readonly BufferedPanel toolbar = new() { Visible = false };
     readonly List<ToolKey> keysBar = [];
     readonly List<SettingButton> pinKeys = [];
+    readonly Dictionary<SettingButton,string> pinBadges = new();
+    void SetPinBadge(SettingButton pin,string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl)) pinBadges.Remove(pin);
+        else pinBadges[pin] = value.Length <= 4 ? value : value[..3]+"…";
+        pin.Invalidate();
+    }
     string? displayedPins;
     string PinSignature() => current == null || current.Private ? "" : session.Profile + ":" + string.Join(",", library.ExtensionPins.Keys);
     void PositionPins(int step, int end)
@@ -99,14 +106,24 @@ partial class Browser
                         e.Graphics.DrawImage(b.Image, new Rectangle((b.Width - size) / 2, (b.Height - size) / 2, size, size));
                     }
                     else InterfaceText.Draw(e.Graphics, b.Text, Font, b.ClientRectangle, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                    if (pinBadges.TryGetValue(b,out var badge))
+                    {
+                        using var font = Typography.UI(9f * DeviceDpi / 96,true,GraphicsUnit.Pixel);
+                        int w = Math.Clamp(InterfaceText.Width(e.Graphics,badge,font)+Px(6),Px(13),b.Width);
+                        var rect = new Rectangle(b.Width-w,b.Height-Px(13),w,Px(13));
+                        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        Surface.Fill(e.Graphics,rect,Px(5),Color.FromArgb(192,48,48));
+                        InterfaceText.Draw(e.Graphics,badge,font,rect,Color.White,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
+                    }
                 };
-                b.Disposed += (_, _) => b.Image?.Dispose();
+                b.Disposed += (_, _) => { pinBadges.Remove(b); b.Image?.Dispose(); };
                 pinKeys.Add(b); toolbar.Controls.Add(b);
             }
             var button = pinKeys[i];
             var (id, title) = pins[i];
-            if (!Equals(button.Tag, id))
+            if (!Equals(button.Tag, id) || button.AccessibleDescription != session.Profile)
             {
+                button.AccessibleDescription = session.Profile; pinBadges.Remove(button);
                 button.Image?.Dispose(); button.Image = ReadExtensionIcon(id);
                 button.Tag = id; button.AccessibleName = title;
                 button.Text = title.Length > 0 ? System.Globalization.StringInfo.GetNextTextElement(title) : "•";

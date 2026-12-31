@@ -53,6 +53,14 @@ partial class Browser
         return value.Clone();
     }
 
+    static IEnumerable<string> BackupKeys(JsonElement data)
+    {
+        foreach (var key in PreferenceNames(data.GetProperty("preferences"))) yield return key;
+        if (!data.TryGetProperty("sync",out var sync)) yield break;
+        if (sync.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Invalid sync preferences.");
+        foreach (var key in PreferenceNames(sync)) yield return "sync." + key;
+    }
+
     static void ValidatePreferences(string id, JsonElement json)
     {
         if (json.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected an extension settings object.");
@@ -66,7 +74,7 @@ partial class Browser
         if (!json.TryGetProperty("extensionId",out var identity) || identity.GetString() != id ||
             !json.TryGetProperty("preferences",out var values) || values.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Choose a Search settings backup for this extension.");
-        if (PreferenceNames(values).Count() == 0) throw new InvalidDataException("No portable preferences found. Use this extension’s own backup tools.");
+        if (BackupKeys(json).Count() == 0) throw new InvalidDataException("No portable preferences found. Use this extension’s own backup tools.");
     }
 
     static async Task<JsonElement> ReadPreferences(CoreWebView2 core, string id)
@@ -79,18 +87,26 @@ partial class Browser
             """ : $$"""
             const names = {{JsonSerializer.Serialize(PortableKeys)}};
             const groups = {{JsonSerializer.Serialize(PreferenceGroups)}};
-            const values = await chrome.storage.local.get([...names,...groups]);
-            const select = obj => Object.fromEntries(names.filter(k =>
-                ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
-                .map(k => [k,obj[k]]));
-            const preferences = select(values);
-            for (const group of groups) {
-                const obj = values[group];
-                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
-                const selected = select(obj);
-                if (Object.keys(selected).length) preferences[group] = selected;
+            const read = async area => {
+                const values = await area.get([...names,...groups]);
+                const select = obj => Object.fromEntries(names.filter(k =>
+                    ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
+                    .map(k => [k,obj[k]]));
+                const preferences = select(values);
+                for (const group of groups) {
+                    const obj = values[group];
+                    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+                    const selected = select(obj);
+                    if (Object.keys(selected).length) preferences[group] = selected;
+                }
+                return preferences;
+            };
+            const result = {extensionId:chrome.runtime.id,preferences:await read(chrome.storage.local)};
+            if (chrome.storage.sync) {
+                const sync = await read(chrome.storage.sync);
+                if (Object.keys(sync).length) result.sync = sync;
             }
-            return {extensionId:chrome.runtime.id,preferences};
+            return result;
             """;
         var json = await ExtensionValue(core,id,code);
         ValidatePreferences(id,json);
@@ -106,24 +122,44 @@ partial class Browser
             await api.restoreFromObject(data);
             return true;
             """ : """
-            const keys = Object.keys(data.preferences);
-            const before = await chrome.storage.local.get(keys);
-            const update = {};
-            for (const [key,value] of Object.entries(data.preferences)) {
-                if (key in before && (typeof before[key] !== typeof value || before[key] === null ||
-                    Array.isArray(before[key]))) return false;
-                if (typeof value === 'object') {
-                    const current = before[key] ?? {};
-                    if (Object.entries(value).some(([k,v]) => k in current && typeof current[k] !== typeof v))
-                        return false;
-                    update[key] = {...current,...value};
-                } else update[key] = value;
+            const changes = [];
+            for (const [area,values] of [[chrome.storage.local,data.preferences],[chrome.storage.sync,data.sync]]) {
+                if (!values || !Object.keys(values).length) continue;
+                if (!area) return false;
+                const keys = Object.keys(values);
+                const before = await area.get(keys);
+                const update = {};
+                for (const [key,value] of Object.entries(values)) {
+                    if (key in before && (typeof before[key] !== typeof value || before[key] === null ||
+                        Array.isArray(before[key]))) return false;
+                    if (typeof value === 'object') {
+                        const current = before[key] ?? {};
+                        if (Object.entries(value).some(([k,v]) => k in current && typeof current[k] !== typeof v))
+                            return false;
+                        update[key] = {...current,...value};
+                    } else update[key] = value;
+                }
+                changes.push({area,keys,values,before,update});
             }
-            await chrome.storage.local.set(update);
-            const actual = await chrome.storage.local.get(keys);
-            return Object.entries(data.preferences).every(([key,value]) => typeof value === 'object'
-                ? Object.entries(value).every(([k,v]) => actual[key]?.[k] === v)
-                : actual[key] === value);
+            const applied = [];
+            try {
+                for (const step of changes) {
+                    const {area,keys,values,update} = step;
+                    await area.set(update);
+                    applied.push(step);
+                    const actual = await area.get(keys);
+                    if (!Object.entries(values).every(([key,value]) => typeof value === 'object'
+                        ? Object.entries(value).every(([k,v]) => actual[key]?.[k] === v)
+                        : actual[key] === value)) throw Error('Verification failed');
+                }
+                return true;
+            } catch {
+                for (const {area,keys,before} of applied.reverse()) {
+                    await area.set(before);
+                    await area.remove(keys.filter(key=>!(key in before)));
+                }
+                return false;
+            }
             """;
         if ((await ExtensionValue(core,id,code)).ValueKind != JsonValueKind.True)
             throw new IOException("The extension did not save all selected settings.");
@@ -183,9 +219,11 @@ partial class Browser
             string detail = "This replaces the uBlock Origin Lite configuration.";
             if (id != LiteId)
             {
-                var keys = PreferenceNames(incoming.GetProperty("preferences")).ToList();
+                var keys = BackupKeys(incoming).ToList();
                 detail = $"{keys.Count} preferences · " + string.Join(", ",keys.Take(8)) + (keys.Count > 8 ? "…" : "");
             }
+            if (id != LiteId && incoming.TryGetProperty("sync",out _))
+                detail += "\nIncludes chrome.storage.sync settings for this extension.";
             if (!Confirm($"Restore settings for {extension.Name} in {name}?\n{detail}")) return;
         }
         if (!SameProfile(name)) return;
