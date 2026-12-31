@@ -1,18 +1,26 @@
-# Search para Windows · Alpha 37
+# Search para Windows · Alpha 38
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.37) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.38) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
 
-## Etapas e evidências
+## Atualizações automáticas
+
+A Alpha 38 verifica novas versões e baixa o instalador em segundo plano. A instalação depende de confirmação. Em **Settings → About**, use **Automatic updates** para mudar essa preferência. O canal acompanha as prévias Alpha do Windows 0.1.0. A validação usa o SHA-256 informado pelo próprio GitHub. A assinatura digital permanece pendente.
+
+O [teste de upgrade no Windows](https://github.com/hc6q/Search-Win/actions/runs/52995551694) instalou a Alpha 37 publicada, abriu uma aba, executou o instalador da Alpha 38 em modo de atualização e verificou a reabertura e a persistência do endereço. O teste inicia o instalador diretamente. O clique na notificação de uma versão futura ainda precisa de validação de ponta a ponta.
+
+O [teste prolongado](https://github.com/hc6q/Search-Win/actions/runs/52910283272/job/163805823260) terminou em 120,4 minutos. Nas [24 medições](docs/windows-alpha38/session.csv), duas abas ficaram suspensas e o vídeo sintético na segunda janela continuou avançando. A soma dos conjuntos de trabalho passou de 183 MiB na primeira amostra para 138 MiB na última. Uma execução em máquina virtual não exclui vazamentos em outras condições.
+
+## Etapas e evidências da Alpha 37
 
 | Área | Verificação desta rodada | Ainda falta |
 | --- | --- | --- |
-| Sessões | Três ciclos de dez abas com os 30 rascunhos preservados. Suspensão da aba mais antiga e parada ao atingir a meta simulada. | Teste de duas horas em andamento. |
+| Sessões | Três ciclos de dez abas com os 30 rascunhos preservados. Suspensão da aba mais antiga e parada ao atingir a meta simulada. | Repetir em hardware físico. |
 | Preferências de extensões | Exportação e restauração de campos de interface em dois níveis, preservando campos não selecionados. Armazenamento local e sync verificados. | Formatos próprios e dados fora da lista de preferências conhecidas. |
 | Compatibilidade de extensões | Cor de contador RGBA, entrega de clique em menu nativo, painel por site e backup nativo do uBlock Origin Lite. | Mais extensões e APIs que o WebView2 ainda não expõe ao navegador. |
 | Aparência | Reduce animations em Appearance, arraste imediato com essa opção e destaque de 140 ms seguindo Design.swift. | Comparação quadro a quadro com o macOS em diferentes escalas. |
 | Privacidade | As assinaturas de fontes, Canvas e imagem WebGL deixaram de ser detectadas no BrowserLeaks com as três proteções. Desenho WebGL e captura de mídia continuaram funcionando nos testes. | O relatório WebGL continua detectável. As proteções não cobrem todos os contextos. |
 | Gráficos e mídia | O novo teste em About verificou sete recursos no Windows. | GPU física e reprodução de conteúdo protegido com licença real. |
-| Instalação | Instalação por usuário, reinstalação, abertura e desinstalação aprovadas. O hash da sessão foi preservado. | Assinatura de distribuição e atualização automática. |
+| Instalação | Instalação por usuário, reinstalação, abertura e desinstalação aprovadas. O hash da sessão foi preservado. | Assinatura de distribuição. |
 
 ## Resultados no Windows virtual
 

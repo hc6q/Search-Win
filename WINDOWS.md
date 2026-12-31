@@ -1,6 +1,6 @@
 # Search para Windows x64
 
-Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização, telemetria própria ou atualizador do aplicativo.
+Versão experimental do fork de hc6q. O projeto original, de Office Commun, permanece em `Sources/Search`. A implementação Windows usa C#, Windows Forms e o Microsoft Edge WebView2 Evergreen. Não há sincronização iCloud nem telemetria própria. A partir da Alpha 38, o atualizador consulta o GitHub Releases.
 
 A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.1) corresponde a `0e55bcb`. A Alpha 2 traz a interface atualizada, a instalação de extensões da Chrome Web Store e a restauração da rolagem e dos divisores. A Alpha 3 traz páginas internas, menus contextuais e a barra lateral redimensionável. A Alpha 5 adiciona o modo só com ícones e grava a sessão em segundo plano. [Downloads para Windows](https://github.com/hc6q/Search-Win/releases).
 
@@ -221,10 +221,21 @@ A seleção das abas e os realces de configurações respeitam as opções de an
 
 ## Instalação e diagnóstico da Alpha 37
 
-Baixe **Search-Setup-x64.exe** na página de releases para instalar no perfil do Windows. Feche o Search antes de atualizar. O pacote inclui o .NET e requer WebView2 Evergreen. O atalho do menu Iniciar é automático e o da área de trabalho é opcional. A desinstalação em **Aplicativos instalados** preserva a pasta de dados em `%LOCALAPPDATA%\SearchWin`. O programa fica em `%LOCALAPPDATA%\Programs\SearchWin`. A versão de testes ainda não tem assinatura de distribuição ou atualização automática.
+Baixe **Search-Setup-x64.exe** na página de releases para instalar no perfil do Windows. Feche o Search antes de atualizar. O pacote inclui o .NET e requer WebView2 Evergreen. O atalho do menu Iniciar é automático e o da área de trabalho é opcional. A desinstalação em **Aplicativos instalados** preserva a pasta de dados em `%LOCALAPPDATA%\SearchWin`. O programa fica em `%LOCALAPPDATA%\Programs\SearchWin`. A versão de testes ainda não tem assinatura de distribuição.
 
 Em **Settings → Appearance → Reduce animations**, desative as transições de abas, menus e controles do Search. As preferências de acessibilidade do Windows continuam valendo.
 
 Em **Settings → About → Graphics and media test**, verifique WebGL 2, WebGPU, WebCodecs, Media Source, WebUSB e o acesso aos módulos Widevine e PlayReady. Essa página local não testa licenças de plataformas de streaming.
 
 A restauração de extensões aceita preferências de interface conhecidas em até dois níveis de grupos, como `settings.appearance.line_height`. Verifica os valores gravados e preserva outros campos. As extensões com formatos próprios podem exigir a ferramenta de backup do desenvolvedor.
+
+## Alpha 38 · Atualizações automáticas
+
+Instale esta versão manualmente uma vez. A Alpha 37 ainda não tem o atualizador. Feche o Search e execute **Search-Setup-x64.exe** com o mesmo usuário do Windows para reutilizar o perfil.
+
+- Em **Settings → About**, o controle **Automatic updates** vem ligado. O Search consulta o GitHub 30 segundos depois de abrir e a cada seis horas. Inclui prévias públicas da série Windows 0.1.0 Alpha.
+- O instalador é baixado em segundo plano. O Search verifica o tamanho e o SHA-256 publicado pelo GitHub e confere novamente antes da instalação. Isso não substitui uma assinatura digital.
+- Clique na notificação ou use **Check for updates** em About ou no menu de ajuda. **Restart to update** salva a sessão, instala e reabre o Search. Finalize os downloads e salve formulários antes. As abas privadas são encerradas.
+- Se você estiver usando o ZIP, ao confirmar uma atualização futura o instalador cria ou atualiza a instalação por usuário. A pasta extraída permanece intacta. Para continuar exclusivamente pelo ZIP, desative a opção e baixe novas versões manualmente.
+
+O instalador e o ZIP completo incluem .NET. O ZIP light requer .NET Desktop Runtime 8 x64. Todas as versões precisam do WebView2 Evergreen. Prévia sem assinatura digital.
