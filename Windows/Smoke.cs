@@ -8,6 +8,7 @@ partial class Browser
     static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr WindowFromPoint(Point point);
+    bool testOutsideClick;
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool IsChild(IntPtr parent,IntPtr child);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -1052,8 +1053,20 @@ partial class Browser
             }
             if(!File.Exists("menu-page.png"))await Task.Delay(2000);
             if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
+            if (testOutsideClick)
+            {
+                var view = active!.View;
+                var target = WindowFromPoint(view.PointToScreen(new Point(view.Width-30,view.Height-40)));
+                if (openPopups == 0 || !IsChild(view.Handle,target)) throw new Exception("Missing page click target");
+                PostMessage(target,0x201,1,0);
+                PostMessage(target,0x202,0,0);
+            }
             await WaitFor(()=>openPopups==0);
         }
+        testOutsideClick = true;
+        await OpenPageMenu();
+        testOutsideClick = false;
+        File.AppendAllText("compatibility.log","Outside left click dismissed WebView2 menu"+Environment.NewLine);
         await OpenPageMenu();
         await WaitFor(()=>extensionWindows.Values.Any(w=>w.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>()
             .Any(v=>v.CoreWebView2?.DocumentTitle is "Missing" or "Verified" or "Options")));

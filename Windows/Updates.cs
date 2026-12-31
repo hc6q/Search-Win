@@ -150,7 +150,7 @@ static class Updates
         {
             try
             {
-                Process.Start(new ProcessStartInfo(locked.Name,"/SILENT /NORESTART /SP- /SEARCHUPDATE=1")
+                Process.Start(new ProcessStartInfo(locked.Name,"/SILENT /NORESTART /SP- /SEARCHUPDATE=1 /SEARCHTHEME="+(Program.Data.Theme=="Escuro" ? "dark" : Program.Data.Theme=="Claro" ? "light" : "system"))
                     {UseShellExecute=false,WorkingDirectory=Folder});
             }
             catch(Exception ex){MessageBox.Show(ex.Message,"Search · Could not launch installer");}
