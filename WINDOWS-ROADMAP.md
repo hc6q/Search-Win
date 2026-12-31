@@ -1,6 +1,34 @@
-# Search para Windows · Alpha 43
+# Search para Windows · Alpha 44
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.43) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.44) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 44 · Pastas e falhas de conexão
+
+### Pastas de pins
+
+Arraste o cabeçalho de uma pasta sobre outra pasta, um de seus pins ou um pin em lista. Ao mover para baixo, a pasta fica depois do destino. Ao mover para cima, fica antes. A ordem dos pins dentro dela permanece igual e a aba ativa continua selecionada. O gesto funciona na lateral expandida e na barra horizontal com **Show pin folders in the horizontal tab bar** habilitado.
+
+O Search salva as pastas recolhidas na sessão local de cada janela. Pastas homônimas de outros perfis ou espaços continuam independentes. A gravação exclui pastas sem pins persistentes. No modo compacto os ícones continuam acessíveis.
+
+![Movimento de uma pasta na lateral](docs/windows-alpha44/panel-folder-moving.png)
+
+### Tela de conexão
+
+O Search mostra uma tela nativa em vez da página padrão do WebView2 quando a conexão falha. A tela acompanha o tema, exibe o domínio e mantém o endereço na barra superior. **Tentar novamente** abre o endereço completo, incluindo o caminho e os parâmetros. O botão faz uma nova navegação e não reenvia dados de formulário. As proteções de certificado continuam ativas.
+
+O teste no Windows usa uma porta local sem servidor, troca de aba e volta. Depois inicia o servidor na mesma porta, aciona o botão e verifica o pedido HTTP e o carregamento da página. O teste não acessa a rede particular do usuário.
+
+![Falha de conexão no tema escuro](docs/windows-alpha44/panel-connection-dark.png)
+
+![Falha de conexão no tema claro](docs/windows-alpha44/panel-connection-light.png)
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53039266577) · [Instalador e atualização da Alpha 43](https://github.com/hc6q/Search-Win/actions/runs/53039314228)
+
+### Próximas etapas
+
+1. Ampliar os formatos de preferências de extensões e identificar campos incompatíveis antes da restauração.
+2. Continuar a comparação visual com o macOS em diferentes escalas e monitores.
+3. Validar GPU física e reprodução protegida. A assinatura digital continua pendente.
 
 ## Alpha 43 · Instalador e atualização por arraste
 
@@ -17,12 +45,6 @@ No navegador, a janela aparece ao revisar uma nova versão, antes de salvar a se
 ![Arraste em andamento](docs/windows-alpha43/panel-update-drag.png)
 
 [Interface no Windows](https://github.com/hc6q/Search-Win/actions/runs/53006798190) · [Instalação e atualização da Alpha 42](https://github.com/hc6q/Search-Win/actions/runs/53006810449)
-
-### Próximas etapas
-
-1. Permitir arrastar pastas inteiras de pins e recuperar o estado recolhido ao reiniciar.
-2. Ampliar os formatos de preferências de extensões com testes de restauração.
-3. Comparar a interface com o macOS em diferentes escalas. Validar múltiplos monitores, GPU física e conteúdo protegido. A assinatura digital segue pendente.
 
 ## Alpha 42 · Pastas de pins e arraste
 
