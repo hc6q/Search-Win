@@ -416,7 +416,20 @@ partial class Browser
         if (data.Shield) code.Append("if(shield)css+=" + JsonSerializer.Serialize("\n" + string.Join(',', shield["slots"]) + "{display:none!important}") + ";");
         code.Append("""
             if(css){
-              const attach=()=>{const s=document.createElement('style');s.textContent=css;document.documentElement.append(s)};
+              // Inserting a style before <head> changes :first-child and sibling selectors.
+              const attach=()=>{
+                if (!css.includes('@import') && 'adoptedStyleSheets' in document) {
+                  try {
+                    const sheet=new CSSStyleSheet();
+                    sheet.replaceSync(css);
+                    document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
+                    return;
+                  } catch {}
+                }
+                const s=document.createElement('style');
+                s.textContent=css;
+                (document.head||document.documentElement).append(s);
+              };
               if(document.documentElement) attach();
               else {const o=new MutationObserver(()=>{if(document.documentElement){o.disconnect();attach()}});o.observe(document,{childList:true})}
             }}
