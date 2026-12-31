@@ -82,8 +82,43 @@ public class Page
     }
 }
 
+public readonly record struct FolderKey(string Profile, string Space, string Group)
+{
+    public static FolderKey Of(Page p) => new(p.Profile,p.Space,p.Group);
+}
+
 public class Session
 {
+    public HashSet<FolderKey> CollapsedPins { get; set; } = [];
+
+    // Reorder listed pins without touching other profiles, spaces or ordinary tabs.
+    public Action? MovePinFolder(FolderKey source, Page target)
+    {
+        bool Listed(Page p) => p.Pinned && p.PinRow && !p.Private && p.Space == Space && p.Profile == Profile;
+        if (source.Group == "" || source.Space != Space || source.Profile != Profile ||
+            !Listed(target) || FolderKey.Of(target) == source) return null;
+        var slots = Enumerable.Range(0,Tabs.Count).Where(i => Listed(Tabs[i])).ToArray();
+        var before = slots.Select(i => Tabs[i]).ToArray();
+        if (!before.Contains(target)) return null;
+        // The strip groups interleaved pins by first occurrence. Loose pins each own a slot.
+        var blocks = before.GroupBy(p => (p.Group, Loose: p.Group == "" ? p : null)).ToList();
+        int from = blocks.FindIndex(b => b.Key.Group == source.Group);
+        int to = blocks.FindIndex(b => b.Contains(target));
+        if (from < 0 || to < 0 || from == to) return null;
+        var moving = blocks[from];
+        blocks.RemoveAt(from);
+        blocks.Insert(to,moving);
+        var after = blocks.SelectMany(b => b).ToArray();
+        for (int i=0; i<slots.Length; i++) Tabs[slots[i]] = after[i];
+        return () =>
+        {
+            if (Profile != source.Profile || Space != source.Space) return;
+            for (int i=0; i<slots.Length; i++)
+                if (slots[i] >= Tabs.Count || Tabs[slots[i]] != after[i] || !Listed(after[i])) return;
+            for (int i=0; i<slots.Length; i++) Tabs[slots[i]] = before[i];
+        };
+    }
+
     public List<Page> Tabs { get; set; } = [];
     public List<int> SplitTabs { get; set; } = [];
     public List<double> Dividers { get; set; } = [];
@@ -127,6 +162,9 @@ public class Session
     {
         var copy = (Session)MemberwiseClone();
         copy.Tabs = Tabs.Where(t => !t.Private && !t.Draft).ToList();
+        copy.CollapsedPins = CollapsedPins.Count == 0 ? [] : copy.Tabs
+            .Where(p => p.Pinned && p.PinRow && p.Group != "")
+            .Select(FolderKey.Of).Where(CollapsedPins.Contains).ToHashSet();
         copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
         copy.Dividers = cuts != null && ValidDividers(cuts, copy.SplitTabs.Count) ? [.. cuts] : [];
         int selected = copy.Tabs.IndexOf(current!);

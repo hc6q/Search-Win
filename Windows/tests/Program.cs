@@ -79,6 +79,33 @@ state.Profiles["Other"] = new();
 var path = Path.GetTempFileName();
 try
 {
+    {
+        var a=new Page{Title="a",Pinned=true,PinRow=true,Group="Work"};
+        var b=new Page{Title="b",Pinned=true,PinRow=true,Group="Work"};
+        var c=new Page{Title="c",Pinned=true,PinRow=true,Group="Read"};
+        var other=new Page{Pinned=true,PinRow=true,Group="Work",Space="Other"};
+        var prof=new Page{Pinned=true,PinRow=true,Group="Work",Profile="Other"};
+        var loose=new Page{Pinned=true,PinRow=true};
+        var hidden=new Page{Pinned=true,PinRow=true,Group="secret44",Private=true};
+        var win=new Session{Tabs=[a,other,c,p1,prof,b,loose,hidden]};
+        var original=win.Tabs.ToArray();
+        win.CollapsedPins.UnionWith([FolderKey.Of(a),FolderKey.Of(hidden),new("Default","Principal","Gone")]);
+        var undo=win.MovePinFolder(FolderKey.Of(a),c);
+        Check(undo!=null && win.Tabs.SequenceEqual(new[]{c,other,a,p1,prof,b,loose,hidden}),"Move interleaved pins across folder");
+        var snapshot=win.Snapshot(b);
+        win.CollapsedPins.Clear();
+        new State{Windows=[snapshot]}.Save(path);
+        var reloaded=State.Load(path).Windows.Single();
+        Check(reloaded.CollapsedPins.SetEquals([FolderKey.Of(a)]) && !File.ReadAllText(path).Contains("secret44"),"Persist existing nonprivate folded pins only");
+        Check(reloaded.Tabs[reloaded.Selected].Title=="b" && reloaded.Tabs[0].Title=="c","Preserve active pin and order on restart");
+        Check(!reloaded.CollapsedPins.Contains(FolderKey.Of(other)) && !reloaded.CollapsedPins.Contains(FolderKey.Of(prof)),"Independent folder namespaces");
+        undo!();
+        Check(win.Tabs.SequenceEqual(original),"Undo restores interleaving");
+        Check(win.MovePinFolder(FolderKey.Of(a),b)==null && win.MovePinFolder(FolderKey.Of(a),other)==null &&
+            win.MovePinFolder(FolderKey.Of(a),hidden)==null && win.MovePinFolder(FolderKey.Of(a),p1)==null,"Reject invalid folder targets");
+        win.MovePinFolder(FolderKey.Of(a),loose);
+        Check(win.Tabs[5]==a && win.Tabs[6]==b && loose.Group=="","Move past loose listed pin");
+    }
     state.Windows[0].SideIcons=true;
     var writing=state.SaveAsync(path);
     state.Windows[0].SideIcons=false;

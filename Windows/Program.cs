@@ -134,6 +134,7 @@ static class Program
 sealed class Live
 {
     public required WebView2 View;
+    public ConnectionPage? Failure;
     public Page? Opener;
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
@@ -254,6 +255,16 @@ partial class Browser : Form
         tabs.Divide += p => Split(p);
         tabs.Reorder += (from, to) =>
         {
+            if (from is PinHeader folder)
+            {
+                var target = to is PinHeader row ? row.Members[0] : to;
+                if (session.MovePinFolder(GroupId(folder),target) is { } undo)
+                {
+                    undoGroup = () => { undo(); Changed(); };
+                    Changed();
+                }
+                return;
+            }
             if(from.Private && to.Pinned)return;
             bool intoFolder = to is PinHeader;
             if (to is PinHeader header) to = header.Members[0];
@@ -337,6 +348,7 @@ partial class Browser : Form
         foreach (var (p, l) in live) if (l.Core is { } c)
             {
                 l.View.DefaultBackgroundColor = paper;
+                if (l.Failure is { } error) { error.BackColor=paper; error.ForeColor=ink; error.Invalidate(true); }
                 Configure(p, c);
             }
         Invalidate(true);
@@ -527,7 +539,7 @@ partial class Browser : Form
         {
             if (p.Private && l.Core is {} core && !live.Values.Any(other => other.Core?.Profile.ProfileName == core.Profile.ProfileName))
                 core.Profile.Delete();
-            l.Favicon?.Dispose(); l.View.Dispose();
+            l.Failure?.Dispose(); l.Favicon?.Dispose(); l.View.Dispose();
         }
         if (current == p)
         {
@@ -598,12 +610,18 @@ partial class Browser : Form
                     l.View.BringToFront();
                     l.View.Show();
                 }
-                if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
+                if (l.Failure is { } error)
+                {
+                    error.Bounds=bounds;
+                    error.Show(); error.BringToFront();
+                    if (focusPage && panes[i]==current) error.Retry.Focus();
+                }
+                else if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
             }
             if (i < cuts.Count) dividers[i].SetBounds(right, 0, Px(5), stage.Height);
             left = right + Px(5);
         }
         // Keep the outgoing renderer behind the new page until the focus handoff.
-        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.View.Hide(); }
+        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.Failure?.Hide(); l.View.Hide(); }
     }
 }

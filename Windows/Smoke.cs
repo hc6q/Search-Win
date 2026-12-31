@@ -263,6 +263,32 @@ partial class Browser
         UndoGroup();
         if (session.Tabs[4]!=draggedPin || draggedPin.Pinned || draggedPin.Group!="") throw new Exception("Folder undo");
         ToggleGroup(testPins[0]);
+        var work44=new Page{Pinned=true,PinRow=true,Group="Work",Title="Notes"};
+        var loose44=new Page{Pinned=true,PinRow=true,Title="Calendar"};
+        session.Tabs.AddRange([work44,loose44]);
+        ToggleGroup(work44);
+        var before44=session.Tabs.ToArray();
+        var selected44=current;
+        tabs.TestDrag(4,7,false);
+        await Task.Delay(130);
+        CaptureFrame("panel-folder-moving");
+        tabs.TestDrag(4,7,true);
+        await Task.Delay(270);
+        if (!session.Tabs.TakeLast(4).SequenceEqual(new[]{work44,testPins[0],testPins[1],loose44}) ||
+            current!=selected44 || !FoldedGroup(work44)) throw new Exception("Move open folder past closed folder");
+        CaptureFrame("panel-folder-moved");
+        UndoGroup();
+        if(!session.Tabs.SequenceEqual(before44)) throw new Exception("Undo folder reorder");
+        session.Side=false; LayoutFrame(); RefreshTabs();
+        tabs.TestDrag(7,5,false); tabs.TestDrag(7,5,true);
+        await Task.Delay(260);
+        if (DisplayGroups(session.Visible)[4] is not PinHeader {Group:"Work"} ||
+            !FoldedGroup(work44)) throw new Exception("Move closed folder over child");
+        CaptureFrame("panel-folder-row");
+        UndoGroup();
+        ToggleGroup(work44);
+        session.Tabs.Remove(work44);session.Tabs.Remove(loose44);
+        session.Side=true;
         session.SideIcons=true;
         if (DisplayGroups(session.Visible).Any(p=>p is PinHeader)) throw new Exception("Compact folder");
         foreach(var pin in testPins) session.Tabs.Remove(pin);
@@ -1029,6 +1055,42 @@ partial class Browser
         if(own==null || live.Count!=1)throw new Exception("History renderer");
         ClosePage(current);
         if(current!=first || own!=null)throw new Exception("Restore site after history");
+        using (var local = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
+        {
+            local.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0));
+            string refused = "http://"+local.LocalEndPoint+"/retry?q=44";
+            New(refused);
+            var failureTab=current;
+            await WaitFor(()=>active?.Failure is { Visible:true });
+            var failurePanel=active!.Failure!;
+            if (web!.Settings.IsBuiltInErrorPageEnabled || current.Url!=refused || library.History.Any(x=>x.Url==refused))
+                throw new Exception("Network failure URL/history");
+            var savedTheme=data.Theme;
+            data.Theme="Escuro"; Theme();
+            CaptureFrame("panel-connection-dark");
+            SelectPage(first);
+            if(failurePanel.Visible)throw new Exception("Failure leaked across tabs");
+            SelectPage(failureTab);
+            if (!failurePanel.Visible)throw new Exception("Failure missing after switch");
+            data.Theme="Claro";Theme();
+            CaptureFrame("panel-connection-light");
+            data.Theme=savedTheme;Theme();
+            local.Listen(4);
+            failurePanel.Retry.PerformClick();
+            using var socket=await local.AcceptAsync().WaitAsync(TimeSpan.FromSeconds(8));
+            using var stream=new System.Net.Sockets.NetworkStream(socket);
+            using var reader=new StreamReader(stream);
+            var line=await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            if (line!="GET /retry?q=44 HTTP/1.1")throw new Exception("Retry destination "+line);
+            while (!string.IsNullOrEmpty(await reader.ReadLineAsync())) { }
+            await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<title>Recovered</title>"u8.ToArray());
+            socket.Shutdown(System.Net.Sockets.SocketShutdown.Send);
+            await WaitFor(()=>web?.DocumentTitle=="Recovered" && active is { Loading:false, Failure:null });
+            if(!failurePanel.IsDisposed) throw new Exception("Failure overlay leaked");
+            ClosePage(failureTab);
+            File.AppendAllText("compatibility.log","Search network error, tab isolation and retry OK"+Environment.NewLine);
+        }
         string md=Path.Combine(Program.Root,"test.md");
         File.WriteAllText(md,"# Markdown test\n\n<script>document.title='fail'</script>");
         Navigate(new Uri(md).AbsoluteUri);

@@ -322,7 +322,7 @@ sealed partial class TabStrip : Panel
             if (p is PinHeader header)
             {
                 bool closed = Folded?.Invoke(header) == true;
-                if (dragging && i == dropIndex) Tile(cell, wash);
+                if (dragging && pressed is not PinHeader && i == dropIndex) Tile(cell, wash);
                 Symbols.Draw(g, "folder", icon, color);
                 int right = cell.Right - U(14), d = U(3);
                 using var pen = new Pen(color, Math.Max(1f, DeviceDpi / 80f));
@@ -428,7 +428,18 @@ sealed partial class TabStrip : Panel
         for (int i = firstPin; i < lastPin; i++) Draw(i);
         int first = pins + Math.Max(0, (Offset - rowsTop) / extent);
         for (int i = first; i <= pages.Count && (i - pins) * extent + rowsTop < Offset + Length; i++) Draw(i);
-        if (dragging) Draw(sourceIndex, true);
+        if (dragging)
+        {
+            if (pressed is PinHeader && FolderDrop().Destination is int slot && slot != sourceIndex)
+            {
+                var hint = Cell(slot);
+                Surface.Fill(g, hint, U(9), Color.FromArgb(32, ForeColor));
+                using var outline = new Pen(Color.FromArgb(115, ForeColor), Math.Max(1,U(1))) { DashStyle = DashStyle.Dot };
+                using var shape = Surface.Round(hint, U(9));
+                g.DrawPath(outline,shape);
+            }
+            Draw(sourceIndex, true);
+        }
         else if (landing != null && pages.IndexOf(landing) is int index && index >= 0)
             Draw(index, true);
     }

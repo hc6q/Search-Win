@@ -65,6 +65,8 @@ partial class Browser
                 tabs.RedrawPage(p);
             };
             c.Settings.AreHostObjectsAllowed = false;
+            c.Settings.IsBuiltInErrorPageEnabled = false;
+            string requested = "";
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
@@ -118,6 +120,8 @@ partial class Browser
                     return;
                 }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
+                requested = e.Uri;
+                l.Failure?.Dispose(); l.Failure = null;
                 restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Navigation = e.NavigationId; l.Loading = true; l.Reading = false; tabs.RedrawPage(p);
@@ -177,6 +181,7 @@ partial class Browser
             };
             c.DocumentTitleChanged += (_, _) =>
             {
+                if (l.Failure != null) return;
                 p.Title = c.DocumentTitle;
                 Program.Dirty = true;
                 if (current == p) Text = p.Label + " — Search" + (p.Private ? " · Privada" : "");
@@ -187,7 +192,15 @@ partial class Browser
 #if SMOKE
                 File.AppendAllText("trace.log","Finished "+c.DocumentTitle+" "+e.WebErrorStatus+"\n");
 #endif
-                if (l.Navigation == e.NavigationId) { l.Loading = false; tabs.RedrawPage(p); }
+                if (l.Navigation == e.NavigationId && !view.IsDisposed)
+                {
+                    l.Loading = false; tabs.RedrawPage(p);
+                    if (!e.IsSuccess && !l.Preview && Address.Web(requested) && e.HttpStatusCode == 0 &&
+                        e.WebErrorStatus is not (CoreWebView2WebErrorStatus.OperationCanceled or
+                            CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired or
+                            CoreWebView2WebErrorStatus.ValidProxyAuthenticationRequired))
+                        ShowConnectionError(p,l,requested,e.WebErrorStatus);
+                }
                 if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
                     if (restoreY > 0 && p.Url == c.Source)

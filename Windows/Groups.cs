@@ -8,10 +8,10 @@ sealed class PinHeader : Page
 
 partial class Browser
 {
-    readonly HashSet<(string Profile, string Space, string Group)> foldedGroups = [];
-    (string, string, string) GroupId(Page p) => (p.Profile, p.Space, p.Group);
-    readonly HashSet<(string Profile,string Space,string Group)> foldedPins=[];
-    readonly Dictionary<(string,string,string),PinHeader> headers = [];
+    readonly HashSet<FolderKey> foldedGroups = [];
+    static FolderKey GroupId(Page p) => FolderKey.Of(p);
+    HashSet<FolderKey> foldedPins => session.CollapsedPins;
+    readonly Dictionary<FolderKey,PinHeader> headers = [];
     bool IsFolderPin(Page p)=>(session.Side ? !Compact : data.HorizontalPinFolders) && p.Pinned && p.PinRow && p.Group!="";
     bool FoldedGroup(Page page) => page.Pinned ? IsFolderPin(page) && foldedPins.Contains(GroupId(page)) :
         page.Group != "" && foldedGroups.Contains(GroupId(page));
@@ -21,7 +21,7 @@ partial class Browser
         var folders = pages.Where(IsFolderPin).ToLookup(GroupId);
         foreach (var key in headers.Keys.Where(k => !folders.Contains(k)).ToArray()) headers.Remove(key);
         if (foldedGroups.Count == 0 && folders.Count == 0) return pages;
-        var seen = new HashSet<(string,string,string)>();
+        var seen = new HashSet<FolderKey>();
         var shown = new List<Page>();
         foreach (var page in pages)
         {
@@ -49,7 +49,7 @@ partial class Browser
         Entry(menu, "Rename Folder…", () =>
         {
             if (Ask("Rename Folder", header.Group)?.Trim() is not { Length: > 0 } name) return;
-            if (foldedPins.Remove(GroupId(header))) foldedPins.Add((header.Profile, header.Space, name));
+            if (foldedPins.Remove(GroupId(header))) foldedPins.Add(new(header.Profile, header.Space, name));
             foreach (var member in header.Members) member.Group = name;
             Changed();
         });
@@ -62,7 +62,7 @@ partial class Browser
         Rule(menu);
         foreach (var member in header.Members)
             Entry(menu, member.Label, () => {
-                foldedPins.Remove(GroupId(header));
+                if (foldedPins.Remove(GroupId(header))) Program.Dirty = true;
                 SelectPage(member);
                 RefreshTabs();
             }, check: member == current);
@@ -70,6 +70,7 @@ partial class Browser
     }
     void ToggleGroup(Page page)
     {
+        if (page.Pinned) Program.Dirty = true;
         var set=page.Pinned ? foldedPins : foldedGroups;
         if (!set.Remove(GroupId(page))) set.Add(GroupId(page));
         RefreshTabs();
@@ -89,7 +90,7 @@ partial class Browser
             Entry(group, "Rename Group…", () =>
             {
                 if (Ask("Rename Group", g.Key)?.Trim() is not { Length: > 0 } name) return;
-                if (foldedGroups.Remove(GroupId(g.First()))) foldedGroups.Add((session.Profile, session.Space, name));
+                if (foldedGroups.Remove(GroupId(g.First()))) foldedGroups.Add(new(session.Profile, session.Space, name));
                 foreach (var p in g) p.Group = name; Changed();
             });
             Entry(group, "Ungroup", () => { foldedGroups.Remove(GroupId(g.First())); foreach (var p in g) p.Group = ""; Changed(); });

@@ -44,7 +44,7 @@ partial class TabStrip
     }
     void StartDrag(int i, Point pt)
     {
-        if (i < 0 || i >= pages.Count || closeDown || pages[i] is PinHeader) return;
+        if (i < 0 || i >= pages.Count || closeDown) return;
         StopLanding();
         sourceIndex = i; anchor = mouse = pt; var cell = Cell(i);
         grab = new(pt.X - cell.X, pt.Y - cell.Y);
@@ -79,6 +79,27 @@ partial class TabStrip
         else n = pins + (along - rowsTop) / Math.Max(1, extent);
         dropIndex = Math.Clamp(n, 0, pages.Count - 1);
     }
+    // Preview the same block permutation as Session.MovePinFolder. Child rows
+    // slide into the new slots while the folder header follows the pointer.
+    (int Count,int Destination) FolderDrop()
+    {
+        if (pages[sourceIndex] is not PinHeader source) return (0,sourceIndex);
+        int count = Folded?.Invoke(source) == true ? 1 : 1 + source.Members.Count;
+        var target = pages[dropIndex];
+        if (!target.Pinned || !target.PinRow || target.Private || source.Group == target.Group ||
+            !ClientRectangle.Contains(mouse)) return (count,sourceIndex);
+        bool down = dropIndex > sourceIndex;
+        int edge = dropIndex;
+        if (target.Group != "")
+        {
+            int step = down ? 1 : -1;
+            while (edge+step >= 0 && edge+step < pages.Count &&
+                pages[edge+step] is { Pinned:true, PinRow:true } next && next.Group == target.Group)
+                edge += step;
+        }
+        return (count, down ? edge-count+1 : edge);
+    }
+
     void StepDrag()
     {
         if (landing != null)
@@ -97,6 +118,12 @@ partial class TabStrip
         if (next != offset) { offset = next; LocateDrop(); }
         // Only animate visible neighbours and those returning to their slots.
         int low = Math.Min(sourceIndex, dropIndex), high = Math.Max(sourceIndex, dropIndex);
+        var (count, destination) = FolderDrop();
+        if (count > 0)
+        {
+            low = Math.Min(sourceIndex,destination);
+            high = Math.Max(sourceIndex,destination) + count - 1;
+        }
         int start = Math.Min(low, shifts.Count == 0 ? low : shifts.Keys.Min());
         int end = Math.Max(high, shifts.Count == 0 ? high : shifts.Keys.Max());
         for (int i = start; i <= end && i < pages.Count; i++)
@@ -105,6 +132,10 @@ partial class TabStrip
             var from = Cell(i);
             if (!from.IntersectsWith(ClientRectangle) && !shifts.ContainsKey(i)) continue;
             int dest = pages[dropIndex] is PinHeader || i < low || i > high ? i : i + (dropIndex > sourceIndex ? -1 : 1);
+            if (count > 0 && i >= low && i <= high)
+                dest = i >= sourceIndex && i < sourceIndex+count
+                    ? destination + (i-sourceIndex)
+                    : i + (destination < sourceIndex ? count : -count);
             var to = Cell(dest);
             var prev = shifts.GetValueOrDefault(i);
             PointF shift = new(prev.X + (to.X - from.X - prev.X) * t, prev.Y + (to.Y - from.Y - prev.Y) * t);
@@ -131,8 +162,9 @@ partial class TabStrip
         mouse = pt;
         LocateDrop();
         var from = pressed; var target = pages.ElementAtOrDefault(dropIndex);
+        if (from is PinHeader && FolderDrop().Destination == sourceIndex) target = null;
         pressed = null; CancelDrag();
-        if (vertical ? (RightColumn ? pt.X < 0 : pt.X > Width) : pt.Y > Height) Divide?.Invoke(from);
+        if (from is not PinHeader && (vertical ? (RightColumn ? pt.X < 0 : pt.X > Width) : pt.Y > Height)) Divide?.Invoke(from);
         else
         {
             if (target != null && target != from) Reorder?.Invoke(from, target);
