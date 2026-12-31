@@ -6,7 +6,7 @@ partial class Browser
 {
     // Only portable UI settings. Never bulk-copy a storage database, credentials,
     // or another extension's data. Unknown keys stay with the source extension.
-    static readonly string[] PortableKeys = [
+    static readonly string[] BaseKeys = [
         "theme", "darkMode", "colorScheme", "language", "locale", "fontSize", "zoom",
         "enabled", "showBadge", "showIcon", "notifications", "showNotifications",
         "compactMode", "autoUpdate", "autoReload", "accentColor", "sidebarPosition",
@@ -15,6 +15,9 @@ partial class Browser
         "colorMode", "animations", "layout", "sortOrder", "density"
     ];
 
+    static readonly string[] PortableKeys = BaseKeys.SelectMany(key => new[] {
+        key, JsonNamingPolicy.SnakeCaseLower.ConvertName(key), JsonNamingPolicy.KebabCaseLower.ConvertName(key)
+    }).Distinct(StringComparer.Ordinal).ToArray();
     static readonly string[] PreferenceGroups = ["options", "settings", "preferences", "appearance", "ui"];
 
     static IEnumerable<string> PreferenceNames(JsonElement values, string group = "")
@@ -103,8 +106,10 @@ partial class Browser
             };
             const result = {extensionId:chrome.runtime.id,preferences:await read(chrome.storage.local)};
             if (chrome.storage.sync) {
-                const sync = await read(chrome.storage.sync);
-                if (Object.keys(sync).length) result.sync = sync;
+                try {
+                    const sync = await read(chrome.storage.sync);
+                    if (Object.keys(sync).length) result.sync = sync;
+                } catch { result.syncUnavailable = true; }
             }
             return result;
             """;
@@ -252,6 +257,8 @@ partial class Browser
             var json = await ReadPreferences(core,id);
             host.Close();
             if (!SameProfile(name)) return;
+            if (id != LiteId && json.TryGetProperty("syncUnavailable",out _) &&
+                !Confirm("The extension’s sync area could not be read. Save local preferences only?")) return;
             using var file = new SaveFileDialog { Filter = "Extension preferences|*.json",
                 FileName = id == LiteId ? "my-ubol-settings.json" : id+"-preferences.json" };
             if (file.ShowDialog(this) == DialogResult.OK)

@@ -162,14 +162,20 @@ partial class Browser
                     row.TabStop = true;
                     int rowHeight = item.Title == "Ask where to save each file" ? 28 : description == "" ? 40 : 52;
                     row.SetBounds(0, y, body.ClientSize.Width, Px(rowHeight) + (item != items[^1] ? 1 : 0));
+                    row.AnimateHover = true;
                     row.Render += (_, e) =>
                     {
                         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
                         using var pen = new Pen(line);
                         bool first = item == items[0], last = item == items[^1];
                         using var path = Surface.Round(new RectangleF(.5f, first ? .5f : -Px(12), row.Width - 1, row.Height - 1 + (first ? 0 : Px(12)) + (last ? 0 : Px(12))), Px(11));
-                        using var background = new SolidBrush(row.Hot ? selected : paper);
+                        using var background = new SolidBrush(paper);
                         g.FillPath(background, path);
+                        if (row.HoverAmount > 0)
+                        {
+                            using var tint = new SolidBrush(Color.FromArgb((int)(255*row.HoverAmount),selected));
+                            g.FillPath(tint,path);
+                        }
                         g.DrawPath(pen, path);
                         if (!last) g.DrawLine(pen, 1, row.Height - 1, row.Width - 1, row.Height - 1);
                         int mid = row.Height / 2;
@@ -232,13 +238,13 @@ partial class Browser
                 settingsSection = section; current.Url = "search://settings/" + SectionIds[section]; Program.Dirty = true;
                 if (filter.TextLength == 0) Build(); else filter.Clear();
             });
-            b.AccessibleName = Sections[section]; b.BackColor = rail;
+            b.AnimateHover = true; b.AccessibleName = Sections[section]; b.BackColor = rail;
             b.SetBounds(Px(8), Px(top), Px(180), Px(30));
             b.Render += (_, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 bool active = section == settingsSection && filter.Text.Length == 0;
-                if (active || b.Hot)
+                if (active || b.HoverAmount > 0)
                 {
                     var rect = Rectangle.Inflate(b.ClientRectangle, -1, -1);
                     if (active)
@@ -246,7 +252,7 @@ partial class Browser
                         var shadow = rect; shadow.Offset(0, 1);
                         Surface.Fill(e.Graphics, shadow, Px(9), Color.FromArgb(dark ? 30 : 14, Color.Black));
                     }
-                    Surface.Fill(e.Graphics, rect, Px(9), active ? paper : Color.FromArgb(dark ? 19 : 12, ink));
+                    Surface.Fill(e.Graphics, rect, Px(9), active ? paper : Color.FromArgb((int)((dark ? 19 : 12)*b.HoverAmount), ink));
                 }
                 var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
                 Symbols.Draw(e.Graphics, Symbols.Sections[section], new(Px(10), Px(7), Px(16), Px(16)), active ? ink : muted);

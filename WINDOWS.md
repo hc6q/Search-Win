@@ -210,3 +210,11 @@ Com **Settings → Appearance → Show Toolbar** ativado, clique no endereço ou
 ### Login com Google na Alpha 32
 
 Se uma versão anterior ficou parada em `accounts.google.com/gsi/transform`, feche a aba cinza e inicie o login novamente pelo site. A aba auxiliar mantém o perfil da aba original e permite que o WebView2 entregue a resposta pelo canal aberto pelo site. Quando a página solicita o fechamento, o Search volta à aba original se a janela de login ainda estiver selecionada. As abas auxiliares de contas do Google ficam fora do histórico e da restauração de sessão do Search. O provedor ainda pode restringir o login em navegadores incorporados.
+
+### Alpha 33 · Extensões e interface
+
+**Settings → Extensions** aceita backups do Search que separam `chrome.storage.local` e `chrome.storage.sync`. O nome da segunda área vem da API da extensão. O Search não inicia sincronização com Google nem iCloud. Somente opções simples reconhecidas são exportadas, com a grafia original, inclusive `darkMode`, `dark_mode` e `dark-mode`. Se a leitura de sync falhar, o Search avisa antes de exportar só a parte local. A restauração valida ambas as áreas antes da gravação, confere o resultado e tenta reverter as alterações em caso de erro. Preserve um backup da extensão antes de sobrescrever preferências.
+
+Ao abrir o painel de uma extensão fixada, o Search consulta o título e o contador global da ação. O contador representa a última leitura do painel. A API de cada extensão e o WebView2 determinam os recursos disponíveis. Não há atualização contínua ou contador individual por aba. Links de opções declaradas em painéis laterais podem abrir uma janela de configuração separada.
+
+A seleção das abas e os realces de configurações respeitam as opções de animação e alto contraste do Windows. As transições param quando terminam. Os testes web são executados somente na compilação de laboratório, separada da versão distribuída.

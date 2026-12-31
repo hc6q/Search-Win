@@ -93,12 +93,12 @@ partial class Browser
         {
             if (i == pinKeys.Count)
             {
-                var b = new SettingButton { Cursor = Cursors.Hand };
+                var b = new SettingButton { Cursor = Cursors.Hand, AnimateHover = true };
                 b.Click += (_, _) => ExtensionTask(() => OpenExtensions(b, (string)b.Tag!));
                 b.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) ExtensionTask(() => OpenExtensions(b, (string)b.Tag!, true)); };
                 b.Render += (_, e) =>
                 {
-                    if (b.Hot) Surface.Fill(e.Graphics, Rectangle.Inflate(b.ClientRectangle, -1, -1), Px(7), selected);
+                    if (b.HoverAmount > 0) Surface.Fill(e.Graphics, Rectangle.Inflate(b.ClientRectangle, -1, -1), Px(7), Color.FromArgb((int)(255*b.HoverAmount),selected));
                     if (b.Image != null)
                     {
                         int size = Px(18);
