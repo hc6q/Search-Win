@@ -121,7 +121,7 @@ sealed partial class TabStrip : Panel
     Rectangle origin, destination, highlight;
     long started, wheelStart;
     int wheelFrom, wheelTarget;
-    bool Motion => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
+    bool Motion => Program.MotionEnabled;
     void StopMotion()
     {
         pulse.Stop();
@@ -161,7 +161,7 @@ sealed partial class TabStrip : Panel
         }
         if (hoverStart != 0)
         {
-            double t = Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(hoverStart).TotalMilliseconds/115,0,1);
+            double t = Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(hoverStart).TotalMilliseconds/140,0,1);
             hoverAmount = 1 - Math.Pow(1-t,3);
             DirtyCell(fadeOut); DirtyCell(hoverIndex);
             if (t >= 1) { fadeOut = -1; hoverStart = 0; }

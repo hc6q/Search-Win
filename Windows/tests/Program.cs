@@ -219,7 +219,8 @@ ImportTests.Run(Check);
     var mac=Transfer.ReadBundle("""{"format":"search-spaces","version":1,"profiles":[{"name":"Mac","spaces":[{"name":"Study","colour":1,"icon":"book"},{"name":"Unknown","colour":99,"icon":"invalid"},{"name":"Old"}]}]}""");
     Check(mac[0].Look==new SpaceLook("reader",0x3384ee) && mac[1].Look==null && mac[2].Look==null,"Mac palette and legacy fallback");
     var settings23=new State();
-    Transfer.Apply(Transfer.Settings(new State{WindowButtonsRight=true,Toolbar=true},new Session()),settings23,new Session());
+    Transfer.Apply(Transfer.Settings(new State{WindowButtonsRight=true,Toolbar=true,ReduceAnimations=true},new Session()),settings23,new Session());
+    Check(settings23.ReduceAnimations,"Transfer reduced motion");
     Check(settings23.WindowButtonsRight && settings23.Toolbar,"Transfer window buttons and toolbar");
     foreach(var (symbol,_) in SpacePalette.SpaceIcons)
         foreach(var (_,rgb) in SpacePalette.SpaceColors){

@@ -197,6 +197,7 @@ public class State
     public bool MemoryHint { get; set; }
     public bool HomeGrid { get; set; } = true;
     public bool LiveFolders { get; set; } = true;
+    public bool ReduceAnimations { get; set; }
     public bool WindowButtonsRight { get; set; }
     public bool Toolbar { get; set; }
     public bool Cards { get; set; } = true;

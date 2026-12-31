@@ -18,7 +18,7 @@ sealed class SettingButton : Button
     {
         from = HoverAmount;
         Hot = hot;
-        if (!AnimateHover || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        if (!AnimateHover || !Program.MotionEnabled)
         {
             transition?.Stop();
             Invalidate();

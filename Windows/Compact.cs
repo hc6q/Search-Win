@@ -41,7 +41,7 @@ partial class Browser
     void ToggleIcons()
     {
         EndMorph();
-        bool animate = session.Side && !session.Folded && !full && chrome.Visible && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession;
+        bool animate = session.Side && !session.Folded && !full && chrome.Visible && Program.MotionEnabled && !SystemInformation.TerminalServerSession;
         oldWidth = chrome.Width; morphRight = session.RightSide;
         Bitmap Rail()
         {

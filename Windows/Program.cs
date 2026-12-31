@@ -14,6 +14,7 @@ static class Program
 #endif
     static readonly string FileName = Path.Combine(Root, "session.json");
     public static State Data = new();
+    public static bool MotionEnabled => !Data.ReduceAnimations && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
     public static readonly List<Browser> Open = [];
     public static readonly Lazy<Task<CoreWebView2Environment>> Engine = new(() =>
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Root, "Web"), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true }));

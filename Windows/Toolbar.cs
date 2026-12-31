@@ -12,7 +12,7 @@ sealed class ToolKey : Button
     {
         from = amount; goal = down ? 1 : hot ? .6f : 0;
         since = Environment.TickCount64;
-        if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) { amount = goal; motion.Stop(); Invalidate(); return; }
+        if (!Program.MotionEnabled) { amount = goal; motion.Stop(); Invalidate(); return; }
         motion.Start();
     }
     void Tick(object? sender, EventArgs e)

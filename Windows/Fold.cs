@@ -79,7 +79,7 @@ partial class Browser
         startFraction = shownFraction;
         movingSince = Stopwatch.GetTimestamp();
         edgeTimer.Interval = 15;
-        if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        if (!Program.MotionEnabled)
         {
             movingSince = 0;
             shownFraction = showing ? 1 : 0;

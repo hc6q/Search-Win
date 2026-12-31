@@ -208,6 +208,12 @@ partial class Browser
             tabs.TestDrag(6,4,false);
             tabs.TestDrag(6,4,true);
         }
+        data.ReduceAnimations = true;
+        tabs.TestDrag(4,5,false);
+        tabs.TestDrag(4,6,true,6);
+        if(tabs.IsLanding)throw new Exception("Reduced motion drag");
+        tabs.TestDrag(6,4,false); tabs.TestDrag(6,4,true);
+        data.ReduceAnimations = false;
         var beforeCancel=session.Tabs.ToArray();
         tabs.TestCancelClose(4);
         if(!session.Tabs.SequenceEqual(beforeCancel)) throw new Exception("Cancelled close changed tabs");

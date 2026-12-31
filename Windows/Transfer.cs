@@ -134,6 +134,7 @@ public static class Transfer
         sidebar = s.Side,
         sidebarHides = s.Folded,
         sideIcons = s.SideIcons,
+        reduceAnimations = data.ReduceAnimations,
         windowButtonsRight = data.WindowButtonsRight,
         showToolbar = data.Toolbar,
         sideWidth = s.SideWidth,
@@ -150,6 +151,7 @@ public static class Transfer
         bool? Flag(string key) => root.TryGetProperty(key, out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False ? flag.GetBoolean() : null;
         data.Theme = Text(root, "look") switch { "dark" => "Escuro", "light" => "Claro", "system" => "Sistema", _ => data.Theme };
         data.BookmarksBar = Flag("showsBookmarksBar") ?? data.BookmarksBar;
+        data.ReduceAnimations = Flag("reduceAnimations") ?? data.ReduceAnimations;
         data.WindowButtonsRight = Flag("windowButtonsRight") ?? data.WindowButtonsRight;
         data.Toolbar = Flag("showToolbar") ?? data.Toolbar;
         session.SideIcons = Flag("sideIcons") ?? session.SideIcons;

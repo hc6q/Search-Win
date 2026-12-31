@@ -65,7 +65,7 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         var r = new Rectangle(Point.Empty, e.Item.Size);
         if (e.ToolStrip is ToolStripDropDown drop) r.Width = Math.Min(r.Width, drop.ClientSize.Width - e.Item.Bounds.Left);
         r.Inflate(-U(e.ToolStrip, 4), 0);
-        bool animate = e.ToolStrip is ToolStripDropDown && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
+        bool animate = e.ToolStrip is ToolStripDropDown && Program.MotionEnabled;
         if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), animate ? Highlight(e.Item) : focus);
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)

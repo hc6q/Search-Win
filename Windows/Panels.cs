@@ -296,6 +296,7 @@ partial class Browser
         });
         Toggle(2, "Window buttons on the right", data.WindowButtonsRight, () => data.WindowButtonsRight = !data.WindowButtonsRight);
         Toggle(2, "Show Toolbar", data.Toolbar, () => data.Toolbar = !data.Toolbar);
+        Toggle(2, "Reduce animations", data.ReduceAnimations, () => data.ReduceAnimations = !data.ReduceAnimations);
         Toggle(2, "Show pages as cards", data.Cards, () => data.Cards = !data.Cards);
         Toggle(2, "Bookmarks bar", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
         Item(2, "Appearance · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));

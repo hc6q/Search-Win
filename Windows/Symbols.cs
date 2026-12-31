@@ -10,6 +10,7 @@ static class Symbols
     {
         "Window buttons on the right" => "window",
         "Edit Space…" => "paintbrush",
+        "Reduce animations" => "sparkle",
         "Show Toolbar" => "link",
         "Show pages as cards" => "inset",
         "Bookmarks bar" => "bookmark",
