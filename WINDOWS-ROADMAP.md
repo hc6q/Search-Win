@@ -1,6 +1,28 @@
-# Search para Windows · Alpha 45
+# Search para Windows · Alpha 46
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.45) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.46) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 46 · Instalação e menus
+
+![Progresso da instalação](docs/windows-alpha46/progress.png)
+
+![Seleção em Settings](docs/windows-alpha46/menu-settings.png)
+
+- Durante a instalação e a atualização, o Search mostra uma janela compacta com a etapa, a porcentagem e uma barra fina. A tela de arrastar continua sendo a confirmação.
+- A seleção azul nos menus tem mais espaço nas bordas, cantos suavizados e atalhos com fundo mais discreto.
+- O clique esquerdo fora do menu de contexto sobre a página fecha o menu. Também é possível continuar usando Esc ou escolher uma ação de extensão.
+
+O instalador manual segue o tema dos aplicativos do Windows. A Alpha 45 ainda não envia a preferência do Search à etapa de progresso, então essa etapa usa o tema do Windows ao atualizar da 45 para a 46. Atualizações iniciadas na 46 já enviam essa preferência.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar pelo menu **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53043703072) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53043731537)
+
+### Próximas etapas
+
+1. Testar extensões com Windows Hello, chaves de segurança, leitura em voz alta e foco em subquadros. O suporte nativo do WebView2 varia por API. A gestão de processos e listas do Safari não se transfere diretamente.
+2. Avaliar seleção de arquivos, preenchimento de formulários dinâmicos e impressão em impressora física. As integrações exclusivas do macOS com Apple Passwords e Touch ID não estão incluídas.
+3. Validar o vídeo flutuante em mais sites, a mudança entre monitores e o comportamento em hardware físico. Ampliar os formatos de preferências de extensões e prosseguir com a comparação visual. A assinatura digital continua pendente.
 
 ## Alpha 45 · Adaptações para Windows e temas da instalação
 
@@ -46,12 +68,6 @@ A janela acompanha mudanças do sistema enquanto aberta. A passagem da Alpha 44 
 Algumas funções já estavam presentes no Windows. Entre elas estão a navegação de extensões pelo teclado, os comandos de grupo, o histórico de abas visitadas, os favoritos em modo compacto, as pastas horizontais, os comandos de feedback, as margens de PDF e a preservação de ícones de abas abertas.
 
 O teste da página de opções de uma extensão local confirmou um contexto seguro com as APIs chrome.tts.speak e PublicKeyCredential disponíveis. Esse resultado não garante que uma chave física ou uma voz específica funcione. A validação do tema simula as preferências opostas do Windows e do navegador e captura as quatro janelas.
-
-### Próximas etapas
-
-1. Testar extensões com Windows Hello, chaves de segurança, leitura em voz alta e foco em subquadros. O suporte nativo do WebView2 varia por API. A gestão de processos e listas do Safari não se transfere diretamente.
-2. Avaliar seleção de arquivos, preenchimento de formulários dinâmicos e impressão em impressora física. As integrações exclusivas do macOS com Apple Passwords e Touch ID não estão incluídas.
-3. Validar o vídeo flutuante em mais sites, a mudança entre monitores e o comportamento em hardware físico. Ampliar os formatos de preferências de extensões e prosseguir com a comparação visual. A assinatura digital continua pendente.
 
 [Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53041760376) · [Instalador e atualização da Alpha 44](https://github.com/hc6q/Search-Win/actions/runs/53041851469)
 
