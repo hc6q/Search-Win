@@ -191,6 +191,7 @@ public record Archived(string Title, string Url, DateTime Closed);
 public sealed record SpaceLook(string Symbol, int Rgb, SpaceGradient? Gradient=null);
 public class Library
 {
+    public Dictionary<string,string> Replacements { get; set; } = [];
     public HashSet<string> FoldedSpaces { get; set; } = [];
     public Dictionary<string,SpaceLook> SpaceLooks { get; set; } = [];
     public List<string> SpaceOrder { get; set; } = [];

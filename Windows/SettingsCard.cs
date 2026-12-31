@@ -149,6 +149,9 @@ partial class Browser
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         "Strict tracking prevention" => (item.Title, "Use WebView2 Strict instead of Balanced. Some sites may break.", ""),
                         "Limit font enumeration" => (item.Title, "Limit bulk font measurements after reload. Editors may need an exception.", ""),
+                        "Text replacements…" => (item.Title,"Use Space or Enter in fields with spell check off. Stored locally per profile.", ""),
+                        "Smoother speed changes" => (item.Title,"Change playback speed gradually from the Media menu.", ""),
+                        "Float a playing video when I scroll past it" => (item.Title,"Requires a recent interaction with the page.", ""),
                         "Automatic updates" => (item.Title,"Check GitHub on startup and every six hours. Restart when ready.", ""),
                         "Limit fingerprinting" => (item.Title, "Restrict Canvas and WebGL after reload. Allow exceptions in Site Information.", ""),
                         _ => (item.Title, "", "")

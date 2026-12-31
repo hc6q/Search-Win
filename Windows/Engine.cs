@@ -372,6 +372,7 @@ partial class Browser
             if (popup == null) InstallShield(p, c, env);
             if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
+            if (!view.IsDisposed) await InstallReplacements(p,l);
             if (view.IsDisposed) return;
             if (popup != null && opener != null)
             {

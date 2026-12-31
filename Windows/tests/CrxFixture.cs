@@ -7,7 +7,7 @@ internal static class CrxFixture
     const string Manifest = """
         {"name":"Search fixture","version":"1.0","manifest_version":3,
          "action":{"default_popup":"panel.html"},"options_ui":{"page":"options.html"},
-         "side_panel":{"default_path":"side.html"},"background":{"service_worker":"worker.js"},"permissions":["storage","sidePanel","contextMenus"],"host_permissions":["https://fixture.test/*"],
+         "side_panel":{"default_path":"side.html"},"background":{"service_worker":"worker.js"},"permissions":["storage","sidePanel","contextMenus","tts"],"host_permissions":["https://fixture.test/*"],
          "content_scripts":[{"matches":["https://fixture.test/*"],"js":["content.js"]}]}
         """;
     static byte[] Number(int n)

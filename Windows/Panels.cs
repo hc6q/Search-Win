@@ -339,6 +339,7 @@ partial class Browser
             try { await CleanProfile(); }
             catch (Exception error) { if (!IsDisposed) MessageBox.Show(this,error.Message,"Clear browsing data"); }
         });
+        Item(10, "Text replacements…", TextReplacements);
         Item(10, "Shortcuts", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>
         {
             var converter = new KeysConverter();

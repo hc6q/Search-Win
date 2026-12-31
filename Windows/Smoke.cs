@@ -604,6 +604,8 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
+        var caps45=await storage.ExecuteScriptAsync("({tts:typeof chrome.tts?.speak==='function',webAuthn:typeof PublicKeyCredential==='function',secure:isSecureContext})");
+        File.AppendAllText("compatibility.log","Extension APIs "+caps45+Environment.NewLine);
         await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit',UI:{Editor:{ShowMinimap:true,privateField:'omit',display:{theme:'omit'}}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
         var actionBadge = await ExtensionValue(storage,extension.Id,"if(!chrome.action?.setBadgeText || !chrome.action?.getBadgeText) return false; await chrome.action.setBadgeText({text:'42'}); if(chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({color:'#ffcc00'}); return await chrome.action.getBadgeText({})==='42';");
         if (actionBadge.GetBoolean())
@@ -642,9 +644,27 @@ partial class Browser
             await WaitFor(()=>core.DocumentTitle=="Verified");
             window.Close();
         }
+        library.Replacements["omw"]="On my way!";
+        await InstallReplacements(current,active!);
+        if (active!.ReplacementScript==null) throw new Exception("Missing isolated text script");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         await Task.Delay(300);
+        active.View.Focus();
+        if (await web.ExecuteScriptAsync("typeof window.stopSearchReplacements")!="\"undefined\"") throw new Exception("Replacements visible to page");
+        await web.ExecuteScriptAsync("var field45=document.createElement('textarea');field45.spellcheck=false;document.body.prepend(field45);field45.focus()");
+        foreach(char ch in "omw ")
+        {
+            string key=ch.ToString();
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new {type="keyDown",key,text=key}));
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new {type="keyUp",key}));
+        }
+        string expanded=await web.ExecuteScriptAsync("field45.value");
+        if (expanded!="\"On my way! \"") throw new Exception("Replacement failed "+expanded);
+        await web.ExecuteScriptAsync("field45.remove()");
+        library.Replacements.Clear();
+        await InstallReplacements(current,active);
+        File.AppendAllText("compatibility.log","Text expansion in isolated WebView2 world OK"+Environment.NewLine);
         foreach(var corner in corners){
             var cornerHit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
