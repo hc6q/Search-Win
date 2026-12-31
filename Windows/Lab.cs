@@ -31,6 +31,40 @@ partial class Browser
         try
         {
             Log("WebView2 "+(await Program.Engine.Value).BrowserVersionString+" CPU threads "+Environment.ProcessorCount);
+            if(suite=="media")
+            {
+                foreach (var format in new[]{"dash","hls"})
+                {
+                    if(!await Visit("https://bitmovin.com/demos/stream-test/")){Log(format+" unavailable");continue;}
+                    await Task.Delay(5000);
+                    Log(format+" "+await JS($$"""
+                        (()=>{
+                          const opt=document.querySelector('input[name="stream-format"][value="{{format}}"]');
+                          if(!opt) return 'format missing';
+                          opt.click();
+                          const input=document.querySelector('#manifest-input');
+                          if(typeof source==='object' && source.{{format}}) input.value=source.{{format}};
+                          const btn=document.querySelector('#manifest-load');
+                          btn.scrollIntoView({block:'center'});
+                          btn.click();
+                          return JSON.stringify({player:typeof window.player,load:typeof window.player?.load,
+                              sdk:typeof window.bitmovin,format:input.value.endsWith('{{(format=="dash"?".mpd":".m3u8")}}')});
+                        })()
+                        """));
+                    for(int i=0;i<4;i++){
+                        await Task.Delay(5000);
+                        Log(format+" "+await JS("""
+                            (()=>{
+                              const v=document.querySelector('#player video');
+                              if(v && v.paused){v.muted=true;v.play().catch(()=>{});}
+                              return JSON.stringify({video:!!v,advanced:v?.currentTime>1,ready:v?.readyState,error:v?.error?.code,
+                                  source:!!document.querySelector('#player source'),playerErrors:document.querySelectorAll('[class*=ui-error]').length});
+                            })()
+                            """));
+                    }
+                }
+                return;
+            }
             if(suite!="checks")
             {
                 var (path,button,result) = suite switch {
