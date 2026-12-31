@@ -10,7 +10,7 @@ Em **Settings → Appearance → Window buttons on the right**, mova os botões 
 
 Em **Settings → General → Resource controls**, ajuste os limites para todas as janelas. **Reset limits → Apply** desliga os controles.
 
-- **RAM target** mostra a soma aproximada dos conjuntos de trabalho do Search e do WebView2, que pode contar memória compartilhada mais de uma vez. Acima da meta, o Search tenta suspender abas em segundo plano a cada 30 segundos. Abas visíveis, fixadas, reproduzindo áudio, carregando, com downloads ativos ou marcadas para ficar acordadas são preservadas. O consumo pode ultrapassar a meta.
+- **RAM target** mostra a soma aproximada dos conjuntos de trabalho do Search e do WebView2, que pode contar memória compartilhada mais de uma vez. Acima da meta, o Search verifica as abas a cada 30 segundos. Começa pela mais antiga em segundo plano e mede novamente 250 ms depois de cada suspensão. Abas visíveis, fixadas, reproduzindo áudio, carregando, com downloads ativos ou marcadas para ficar acordadas são preservadas. O consumo pode ultrapassar a meta.
 - **CPU cap** usa um Job Object do Windows para limitar de 10% a 90% a CPU do Search e dos processos que herdarem o limite. Se o WebView2 já iniciou, reinicie o Search ao ativar pela primeira vez. **Page CPU slowdown** aplica uma desaceleração adicional de 2× a 12× às páginas.
 - **Bandwidth per tab** controla envio e recebimento por aba web, de 256 Kbps a 100 Mbps. A taxa total pode ser maior com várias abas. Requisições do aplicativo, extensões e downloads externos podem ficar fora desse controle.
 
@@ -218,3 +218,13 @@ Se uma versão anterior ficou parada em `accounts.google.com/gsi/transform`, fec
 Ao abrir o painel de uma extensão fixada, o Search consulta o título e o contador global da ação. O contador representa a última leitura do painel. A API de cada extensão e o WebView2 determinam os recursos disponíveis. Não há atualização contínua ou contador individual por aba. Links de opções declaradas em painéis laterais podem abrir uma janela de configuração separada.
 
 A seleção das abas e os realces de configurações respeitam as opções de animação e alto contraste do Windows. As transições param quando terminam. Os testes web são executados somente na compilação de laboratório, separada da versão distribuída.
+
+## Instalação e diagnóstico da Alpha 37
+
+Baixe **Search-Setup-x64.exe** na página de releases para instalar no perfil do Windows. Feche o Search antes de atualizar. O pacote inclui o .NET e requer WebView2 Evergreen. O atalho do menu Iniciar é automático e o da área de trabalho é opcional. A desinstalação em **Aplicativos instalados** preserva a pasta de dados em `%LOCALAPPDATA%\SearchWin`. O programa fica em `%LOCALAPPDATA%\Programs\SearchWin`. A versão de testes ainda não tem assinatura de distribuição ou atualização automática.
+
+Em **Settings → Appearance → Reduce animations**, desative as transições de abas, menus e controles do Search. As preferências de acessibilidade do Windows continuam valendo.
+
+Em **Settings → About → Graphics and media test**, verifique WebGL 2, WebGPU, WebCodecs, Media Source, WebUSB e o acesso aos módulos Widevine e PlayReady. Essa página local não testa licenças de plataformas de streaming.
+
+A restauração de extensões aceita preferências de interface conhecidas em até dois níveis de grupos, como `settings.appearance.line_height`. Verifica os valores gravados e preserva outros campos. As extensões com formatos próprios podem exigir a ferramenta de backup do desenvolvedor.
