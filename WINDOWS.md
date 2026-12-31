@@ -206,3 +206,7 @@ A lente da aba ativa refrata as cores da lateral. A seleção muda de forma dura
 ### Barra de endereços na Alpha 31
 
 Com **Settings → Appearance → Show Toolbar** ativado, clique no endereço ou pressione **Ctrl+L** para editar a URL completa, pesquisar ou abrir sugestões. **Enter** confirma e **Esc** cancela. Uma nova aba mantém a busca central. Com a barra oculta, Ctrl+L abre o campo central. Com os controles da janela à direita e a barra visível, use o botão no canto superior esquerdo para alternar entre abas horizontais e laterais.
+
+### Login com Google na Alpha 32
+
+Se uma versão anterior ficou parada em `accounts.google.com/gsi/transform`, feche a aba cinza e inicie o login novamente pelo site. A aba auxiliar mantém o perfil da aba original e permite que o WebView2 entregue a resposta pelo canal aberto pelo site. Quando a página solicita o fechamento, o Search volta à aba original se a janela de login ainda estiver selecionada. As abas auxiliares de contas do Google ficam fora do histórico e da restauração de sessão do Search. O provedor ainda pode restringir o login em navegadores incorporados.

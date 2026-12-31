@@ -471,6 +471,11 @@ partial class Browser
             window.signin=window.open('https://identity.test/callback.html','login','width=500,height=600');
             """);
         await WaitFor(()=>parentCore.DocumentTitle=="Returned" && current==parentPage && live.Values.All(x=>x.Opener!=parentPage));
+        await parentCore.ExecuteScriptAsync("document.title='Blank flow'; window.signin=window.open('about:blank','secondLogin');");
+        await WaitFor(()=>current!=parentPage && active?.Opener==parentPage && web!=null);
+        await parentCore.ExecuteScriptAsync("window.signin.location='https://identity.test/callback.html'");
+        await WaitFor(()=>parentCore.DocumentTitle=="Returned" && current==parentPage && live.Values.All(x=>x.Opener!=parentPage));
+        File.AppendAllText("compatibility.log","Sign-in callbacks verified: direct and about:blank"+Environment.NewLine);
         library.For("fixture.test").Popups=false;
         await parentCore.ExecuteScriptAsync("document.title='Local test'");
         var loadedTab=current;

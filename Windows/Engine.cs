@@ -130,6 +130,7 @@ partial class Browser
             c.SourceChanged += (_, _) =>
             {
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
+                if (opener != null && Address.Host(c.Source) == "accounts.google.com") p.Draft = true;
                 if (p.Url != c.Source) p.ScrollY = 0;
                 p.Url = c.Source;
                 if (current == p) CheckPopupTab();
@@ -229,7 +230,8 @@ partial class Browser
                 var url = e.Uri;
                 bool blank = url == "about:blank";
                 if (!blank && !Address.Web(url)) return;
-                if (!blank && !e.WindowFeatures.HasSize && !new Uri(url).IdnHost.Equals("accounts.google.com", StringComparison.OrdinalIgnoreCase))
+                bool google = !blank && Address.Host(url) == "accounts.google.com";
+                if (!blank && !e.WindowFeatures.HasSize && !google)
                 {
                     BeginInvoke(() => { if (p.Private) New(url, true); else OpenLink(url); });
                     return;
@@ -242,7 +244,7 @@ partial class Browser
                     try
                     {
                         if (view.IsDisposed || current != p) return;
-                        var child = new Page { Url = url, Private = p.Private, Profile = p.Profile, Space = p.Space };
+                        var child = new Page { Url = url, Draft = google, Private = p.Private, Profile = p.Profile, Space = p.Space };
                         session.Tabs.Add(child);
                         await ShowPage(child,p,e);
                         if (!live.ContainsKey(child)) session.Tabs.Remove(child);
@@ -327,7 +329,7 @@ partial class Browser
                 Rules(p).Hidden.Add(css); UpdateRules(false);
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
-            InstallShield(p, c, env);
+            if (popup == null) InstallShield(p, c, env);
             if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
             if (view.IsDisposed) return;
@@ -338,6 +340,8 @@ partial class Browser
                     ClosePage(p,false);
                     return;
                 }
+                popup.NewWindow = c;
+                InstallShield(p,c,env);
 #if SMOKE
                 c.SetVirtualHostNameToFolderMapping("identity.test",Path.Combine(Program.Root,"fixture"),CoreWebView2HostResourceAccessKind.DenyCors);
 #endif
@@ -347,7 +351,6 @@ partial class Browser
                     if (current == p && session.Visible.Contains(opener)) SelectPage(opener);
                     ClosePage(p,false);
                 });
-                popup.NewWindow = c;
                 if (current == opener) SelectPage(p);
             }
             else LoadDocument(c, l, p.Url);
@@ -432,9 +435,10 @@ partial class Browser
     {
         bool pressure = data.RamMiB > 0 && MemoryMiB() > data.RamMiB;
         if (!pressure && data.SleepMinutes <= 0) return;
+        var openers = live.Values.Select(child => child.Opener).OfType<Page>().ToHashSet();
         foreach (var (p, l) in live.ToArray())
         {
-            if (l.Core is not { } c || panes.Contains(p) || live.Values.Any(child => child.Opener == p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
+            if (l.Core is not { } c || panes.Contains(p) || openers.Contains(p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
                 (!pressure && (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes) || Rules(p).Awake) continue;
             try
             {
