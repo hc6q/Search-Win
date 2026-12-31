@@ -1061,9 +1061,22 @@ partial class Browser
         {
             local.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0));
             string refused = "http://"+local.LocalEndPoint+"/retry?q=44";
-            New(refused);
+            var language = System.Globalization.CultureInfo.CurrentUICulture;
+            // WebView2 callbacks can execute outside the awaiting code's execution context.
+            var defaultLanguage = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture;
+            try
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture =
+                    System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("pt-BR");
+                New(refused);
+                await WaitFor(()=>active?.Failure is { Visible:true });
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = defaultLanguage;
+                System.Globalization.CultureInfo.CurrentUICulture = language;
+            }
             var failureTab=current;
-            await WaitFor(()=>active?.Failure is { Visible:true });
             var failurePanel=active!.Failure!;
             if (web!.Settings.IsBuiltInErrorPageEnabled || current.Url!=refused || library.History.Any(x=>x.Url==refused))
                 throw new Exception("Network failure URL/history");

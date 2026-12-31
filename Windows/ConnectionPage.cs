@@ -88,7 +88,7 @@ sealed class ConnectionPage : BufferedPanel
         Line(title,heading,-65,34,ForeColor);
         Line(host,name,-30,22,ForeColor);
         if(Height>=U(222)) Line(detail,body,-5,43,muted,true);
-        if(!small) Line(reason,code,112,22,muted);
+        if(!small && reason!=nameof(Error.Unknown)) Line(reason,code,112,22,muted);
     }
 }
 
