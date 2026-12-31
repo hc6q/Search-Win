@@ -605,23 +605,32 @@ partial class Browser : Form
                 }
                 if (l.View.Bounds != bounds) l.View.Bounds = bounds;
                 if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; _ = ApplyLimits(l); }
-                if (!l.View.Visible)
-                {
-                    l.View.BringToFront();
-                    l.View.Show();
-                }
                 if (l.Failure is { } error)
                 {
                     error.Bounds=bounds;
                     error.Show(); error.BringToFront();
+                    l.View.Hide();
                     if (focusPage && panes[i]==current) error.Retry.Focus();
                 }
-                else if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
+                else
+                {
+                    if (!l.View.Visible)
+                    {
+                        l.View.BringToFront();
+                        l.View.Show();
+                    }
+                    if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
+                }
             }
             if (i < cuts.Count) dividers[i].SetBounds(right, 0, Px(5), stage.Height);
             left = right + Px(5);
         }
         // Keep the outgoing renderer behind the new page until the focus handoff.
-        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.Failure?.Hide(); l.View.Hide(); }
+        foreach (var (p, l) in live) if (!panes.Contains(p) && (l.View.Visible || l.Failure?.Visible == true))
+        {
+            l.Last = DateTime.UtcNow;
+            l.Failure?.Hide();
+            l.View.Hide();
+        }
     }
 }

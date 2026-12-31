@@ -1069,7 +1069,18 @@ partial class Browser
                 throw new Exception("Network failure URL/history");
             var savedTheme=data.Theme;
             data.Theme="Escuro"; Theme();
+            Activate();
+            await Task.Delay(170);
+            var retryPoint = failurePanel.Retry.PointToScreen(new Point(failurePanel.Retry.Width/2,failurePanel.Retry.Height/2));
+            if (active.View.Visible || WindowFromPoint(retryPoint) != failurePanel.Retry.Handle)
+                throw new Exception("Retry button obscured");
             CaptureFrame("panel-connection-dark");
+            using (var actual=new Bitmap(520,300))
+            {
+                var at=failurePanel.PointToScreen(new Point((failurePanel.Width-520)/2,(failurePanel.Height-300)/2));
+                using (var graphics=Graphics.FromImage(actual)) graphics.CopyFromScreen(at,Point.Empty,actual.Size);
+                actual.Save("panel-connection-desktop.png",System.Drawing.Imaging.ImageFormat.Png);
+            }
             SelectPage(first);
             if(failurePanel.Visible)throw new Exception("Failure leaked across tabs");
             SelectPage(failureTab);
@@ -1078,7 +1089,9 @@ partial class Browser
             CaptureFrame("panel-connection-light");
             data.Theme=savedTheme;Theme();
             local.Listen(4);
-            failurePanel.Retry.PerformClick();
+            var center = (failurePanel.Retry.Height/2<<16) | (failurePanel.Retry.Width/2);
+            PostMessage(failurePanel.Retry.Handle,0x201,1,center);
+            PostMessage(failurePanel.Retry.Handle,0x202,0,center);
             using var socket=await local.AcceptAsync().WaitAsync(TimeSpan.FromSeconds(8));
             using var stream=new System.Net.Sockets.NetworkStream(socket);
             using var reader=new StreamReader(stream);

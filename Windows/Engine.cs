@@ -121,7 +121,12 @@ partial class Browser
                 }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
                 requested = e.Uri;
-                l.Failure?.Dispose(); l.Failure = null;
+                if (l.Failure is { } failed)
+                {
+                    l.Failure = null;
+                    Arrange();
+                    failed.Dispose();
+                }
                 restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Navigation = e.NavigationId; l.Loading = true; l.Reading = false; tabs.RedrawPage(p);
