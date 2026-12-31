@@ -10,7 +10,7 @@ partial class TabStrip
     readonly System.Windows.Forms.Timer glide = new() { Interval = 15 };
     long glideTime;
     Page? landing;
-    Point releasePoint;
+    Rectangle releaseBounds;
     long releasedAt;
 
     void StopLanding()
@@ -24,24 +24,27 @@ partial class TabStrip
     void SettleTab()
     {
         int index = pages.IndexOf(landing!);
-        double elapsed = (Environment.TickCount64 - releasedAt) / 140d;
+        double elapsed = (Environment.TickCount64 - releasedAt) / 200d;
         if (index < 0 || elapsed >= 1 || !Motion)
         {
             StopLanding();
             return;
         }
         var target = Cell(index);
-        double remaining = Math.Pow(1 - elapsed, 3);
+        // Damped spring with response 0.30s and damping ratio 0.86.
+        double angle = 2 * Math.PI * elapsed * .2 / .30;
+        double remaining = Math.Exp(-.86 * angle) * (Math.Cos(.51 * angle) + .86 / .51 * Math.Sin(.51 * angle));
+        int Blend(int start, int end) => end + (int)Math.Round((start - end) * remaining);
         var dirty = Rectangle.Union(carried, target);
-        carried = target;
-        carried.Offset((int)Math.Round((releasePoint.X - target.X) * remaining),
-                       (int)Math.Round((releasePoint.Y - target.Y) * remaining));
+        carried = new Rectangle(Blend(releaseBounds.X,target.X), Blend(releaseBounds.Y,target.Y),
+            Blend(releaseBounds.Width,target.Width), Blend(releaseBounds.Height,target.Height));
+        dirty = Rectangle.Union(dirty, carried);
         dirty.Inflate(U(8), U(8));
         Invalidate(dirty);
     }
     void StartDrag(int i, Point pt)
     {
-        if (i < 0 || i >= pages.Count || closeDown) return;
+        if (i < 0 || i >= pages.Count || closeDown || pages[i] is PinHeader) return;
         StopLanding();
         sourceIndex = i; anchor = mouse = pt; var cell = Cell(i);
         grab = new(pt.X - cell.X, pt.Y - cell.Y);
@@ -86,9 +89,10 @@ partial class TabStrip
         if (!dragging || sourceIndex >= pages.Count) { CancelDrag(); return; }
         long now = Environment.TickCount64;
         float t = Motion ? (float)(1 - Math.Exp(-(now - glideTime) / 47d)) : 1;
+        int speed = (int)Math.Round(U(7) * Math.Clamp(now - glideTime, 1, 45) / 15d);
         glideTime = now;
         int axis = vertical ? mouse.Y : mouse.X;
-        int delta = axis < U(18) ? -U(7) : axis > Length - U(18) ? U(7) : 0;
+        int delta = axis < U(18) ? -speed : axis > Length - U(18) ? speed : 0;
         int next = Math.Clamp(offset + delta, 0, maximum);
         if (next != offset) { offset = next; LocateDrop(); }
         // Only animate visible neighbours and those returning to their slots.
@@ -100,7 +104,7 @@ partial class TabStrip
             if (i == sourceIndex) continue;
             var from = Cell(i);
             if (!from.IntersectsWith(ClientRectangle) && !shifts.ContainsKey(i)) continue;
-            int dest = i < low || i > high ? i : i + (dropIndex > sourceIndex ? -1 : 1);
+            int dest = pages[dropIndex] is PinHeader || i < low || i > high ? i : i + (dropIndex > sourceIndex ? -1 : 1);
             var to = Cell(dest);
             var prev = shifts.GetValueOrDefault(i);
             PointF shift = new(prev.X + (to.X - from.X - prev.X) * t, prev.Y + (to.Y - from.Y - prev.Y) * t);
@@ -132,11 +136,12 @@ partial class TabStrip
         else
         {
             if (target != null && target != from) Reorder?.Invoke(from, target);
+            if (target is PinHeader && !pages.Contains(from) && pages.Contains(target)) from = target;
             int index = pages.IndexOf(from);
             if (!Motion || index < 0 || Cell(index) == carried || IsDisposed) return true;
             landing = from;
             releasedAt = Environment.TickCount64;
-            releasePoint = carried.Location;
+            releaseBounds = carried;
             glide.Start();
         }
         return true;

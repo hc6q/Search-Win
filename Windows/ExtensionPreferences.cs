@@ -13,19 +13,25 @@ partial class Browser
         "fontFamily", "fontScale", "textSize", "showToolbar", "showContextMenu",
         "contextMenuEnabled", "showCounter", "badgeColor", "showTooltips", "useSystemTheme",
         "colorMode", "animations", "layout", "sortOrder", "density", "lineHeight", "fontWeight", "textAlign", "tabSize", "wordWrap",
-        "showLineNumbers", "reducedMotion", "highContrast", "iconSize", "showLabels"
+        "showLineNumbers", "reducedMotion", "highContrast", "iconSize", "showLabels",
+        "showStatusBar", "showSidebar", "sidebarWidth", "showBookmarks", "showTabCount",
+        "letterSpacing", "paragraphSpacing", "pageWidth", "showMinimap", "smoothScrolling"
     ];
 
     static readonly string[] PortableKeys = BaseKeys.SelectMany(key => new[] {
-        key, JsonNamingPolicy.SnakeCaseLower.ConvertName(key), JsonNamingPolicy.KebabCaseLower.ConvertName(key)
+        key, char.ToUpperInvariant(key[0]) + key[1..], JsonNamingPolicy.SnakeCaseLower.ConvertName(key), JsonNamingPolicy.KebabCaseLower.ConvertName(key)
     }).Distinct(StringComparer.Ordinal).ToArray();
-    static readonly string[] PreferenceGroups = ["options", "settings", "preferences", "appearance", "ui"];
+    const int PreferenceDepth = 4;
+    static readonly string[] PreferenceGroups = new[] {
+        "options", "settings", "preferences", "appearance", "ui", "config", "display",
+        "toolbar", "sidebar", "editor", "reader", "accessibility"
+    }.SelectMany(key => new[] { key, char.ToUpperInvariant(key[0]) + key[1..] }).Append("UI").ToArray();
 
     static IEnumerable<string> PreferenceNames(JsonElement values, string group = "")
     {
         foreach (var pair in values.EnumerateObject())
         {
-            if (group.Count(c => c == '.') < 2 && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
+            if (group.Count(c => c == '.') < PreferenceDepth && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in PreferenceNames(pair.Value, group + pair.Name + ".")) yield return key;
                 continue;
@@ -98,7 +104,7 @@ partial class Browser
                     .map(k => [k,obj[k]]));
                 function collect(source, depth) {
                     const result = select(source);
-                    if (depth < 2) for (const group of groups) {
+                    if (depth < {{PreferenceDepth}}) for (const group of groups) {
                         const obj = source[group];
                         if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
                         const selected = collect(obj,depth+1);

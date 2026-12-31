@@ -239,10 +239,15 @@ partial class Browser : Form
         Deactivate += (_,_)=>StopWalk();
         tabs.Choose += (p, button) =>
         {
+            if (p is PinHeader header)
+            {
+                if (button == MouseButtons.Right) FolderMenu(header);
+                else if (button == MouseButtons.Left) ToggleGroup(header);
+                return;
+            }
             if (button == MouseButtons.Middle) ClosePage(p);
             else if (button == MouseButtons.Right) TabMenu(p);
             else if (FoldedGroup(p)) ToggleGroup(p);
-            else if (HorizontalFolder(p) && p==current) ToggleGroup(p);
             else if (p == current) FocusAddress();
             else SelectPage(p);
         };
@@ -250,12 +255,16 @@ partial class Browser : Form
         tabs.Reorder += (from, to) =>
         {
             if(from.Private && to.Pinned)return;
+            bool intoFolder = to is PinHeader;
+            if (to is PinHeader header) to = header.Members[0];
             int destination = session.Tabs.IndexOf(to);
-            if(!session.Side && data.HorizontalPinFolders && (HorizontalFolder(from) || HorizontalFolder(to)))
+            if (destination < 0 || from == to || !session.Tabs.Contains(from)) return;
+            if (IsFolderPin(from) || IsFolderPin(to))
             {
                 int index=session.Tabs.IndexOf(from);
                 var previous=(from.Pinned,from.PinRow,from.Group);
-                from.Group=HorizontalFolder(to)?to.Group:"";
+                if (intoFolder && index < destination) destination--;
+                from.Group=IsFolderPin(to)?to.Group:"";
                 undoGroup=()=>{
                     if(!session.Tabs.Remove(from))return;
                     (from.Pinned,from.PinRow,from.Group)=previous;
@@ -430,7 +439,11 @@ partial class Browser : Form
         }
         var visible = cycleOrder ?? session.Visible;
         if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
-        tabs.Display(DisplayGroups(visible), current, session.Side, Compact, cycleOrder != null);
+        var rows = DisplayGroups(visible);
+        Page selection = current;
+        if (current.Pinned && FoldedGroup(current) && headers.TryGetValue(GroupId(current), out var folder))
+            selection = folder;
+        tabs.Display(rows, selection, session.Side, Compact, cycleOrder != null);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }

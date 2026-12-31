@@ -235,6 +235,30 @@ partial class Browser
         ToggleGroup(testPins[0]);
         if(DisplayGroups(testPins).Count!=1)throw new Exception("Horizontal folder");
         ToggleGroup(testPins[0]);
+        testPins[0].Title="Design System"; testPins[1].Title="Typography";
+        foreach (var pin in testPins) pin.Group="Design";
+        session.Tabs.AddRange(testPins);
+        session.SideIcons=false;
+        LayoutFrame(); RefreshTabs();
+        var rows42=DisplayGroups(session.Visible);
+        if (rows42[4] is not PinHeader {Members.Count:2} || rows42[5]!=testPins[0]) throw new Exception("Folder order");
+        CaptureFrame("panel-folders-horizontal");
+        session.Side=true; LayoutFrame(); RefreshTabs();
+        CaptureFrame("panel-folders-sidebar");
+        ToggleGroup(testPins[0]);
+        if(DisplayGroups(session.Visible).Contains(testPins[1])) throw new Exception("Sidebar folder collapse");
+        var draggedPin=session.Tabs[4];
+        tabs.TestDrag(5,4,false); tabs.TestDrag(5,4,true);
+        if (!draggedPin.Pinned || draggedPin.Group!="Design" || DisplayGroups(session.Visible).Contains(draggedPin))
+            throw new Exception("Drop into closed folder");
+        await Task.Delay(270);
+        CaptureFrame("panel-folders-closed");
+        UndoGroup();
+        if (session.Tabs[4]!=draggedPin || draggedPin.Pinned || draggedPin.Group!="") throw new Exception("Folder undo");
+        ToggleGroup(testPins[0]);
+        session.SideIcons=true;
+        if (DisplayGroups(session.Visible).Any(p=>p is PinHeader)) throw new Exception("Compact folder");
+        foreach(var pin in testPins) session.Tabs.Remove(pin);
         (session.Side,session.SideIcons,data.BookmarksBar,data.BookmarksInIcons,data.HorizontalPinFolders)=previousLayout;
         LayoutFrame();
         var beforeCancel=session.Tabs.ToArray();
@@ -528,7 +552,7 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
-        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit'}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit',UI:{Editor:{ShowMinimap:true,privateField:'omit',display:{theme:'omit'}}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
         var actionBadge = await ExtensionValue(storage,extension.Id,"if(!chrome.action?.setBadgeText || !chrome.action?.getBadgeText) return false; await chrome.action.setBadgeText({text:'42'}); if(chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({color:'#ffcc00'}); return await chrome.action.getBadgeText({})==='42';");
         if (actionBadge.GetBoolean())
         {
@@ -543,11 +567,11 @@ partial class Browser
         }
         File.AppendAllText("compatibility.log","Action badge: "+actionBadge+Environment.NewLine);
         var backup = await ReadPreferences(storage,extension.Id);
-        if (backup.GetRawText().Contains("privateField") || !BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
+        if (!BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
-        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',dark_mode:false,'show-badge':true,settings:{fontSize:10,ignored:'keep',appearance:{line_height:1,privateField:'keep'}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'normal',ignored:'keep'}}); return true;");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',dark_mode:false,'show-badge':true,settings:{fontSize:10,ignored:'keep',appearance:{line_height:1,privateField:'keep',UI:{Editor:{ShowMinimap:false,privateField:'keep'}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'normal',ignored:'keep'}}); return true;");
         await WritePreferences(storage,extension.Id,backup);
-        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings','dark_mode','show-badge']); return v.theme==='dark' && v.dark_mode===true && v['show-badge']===false && v.other==='keep' && v.settings.appearance.line_height===1.5 && v.settings.appearance.privateField==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
+        if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings','dark_mode','show-badge']); return v.theme==='dark' && v.dark_mode===true && v['show-badge']===false && v.other==='keep' && v.settings.appearance.line_height===1.5 && v.settings.appearance.privateField==='keep' && v.settings.appearance.UI.Editor.ShowMinimap===true && v.settings.appearance.UI.Editor.privateField==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
             throw new Exception("Extension preferences not merged");
         var syncResult = await ExtensionValue(storage,extension.Id,"if(!chrome.storage.sync) return 'unavailable'; const {ui}=await chrome.storage.sync.get('ui'); return ui.density==='compact' && ui.ignored==='keep'?'verified':'failed';");
         if (syncResult.GetString()=="failed") throw new Exception("Sync merge failed");

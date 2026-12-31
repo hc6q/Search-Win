@@ -328,7 +328,7 @@ partial class Browser
         }
         else
         {
-            if(HorizontalFolder(p))Item(FoldedGroup(p)?"Unfold Folder":"Fold Folder",()=>ToggleGroup(p));
+            if(IsFolderPin(p))Item(FoldedGroup(p)?"Unfold Folder":"Fold Folder",()=>ToggleGroup(p));
             if (p.Home != "" && p.Home != p.Url) Item("Back to Pinned Page", () => { SelectPage(p); Navigate(p.Home); });
             Item("Replace Pinned Page with Current URL", () => p.Home = p.Url, p.Home != p.Url);
             Item(p.PinRow ? "Show Pin as Square" : "Show Pin as Row", () => p.PinRow = !p.PinRow);

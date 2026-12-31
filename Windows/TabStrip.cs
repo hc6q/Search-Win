@@ -53,6 +53,7 @@ sealed partial class TabStrip : Panel
     bool OnClose(int index, Point point)
     {
         if (index < 0 || index >= pages.Count) return false;
+        if (pages[index] is PinHeader) return false;
         if (icons) return closeVisible && pages[index] == selected && CloseBox(index).Contains(point);
         if (index < pins) return false;
         var cell = Cell(index);
@@ -318,6 +319,28 @@ sealed partial class TabStrip : Panel
             var color = active ? ForeColor : plus && !hot ? faint : muted;
             var icon = new Rectangle(cx - U(7), mid - U(7), U(15), U(15));
             if (icons) icon = new Rectangle(cx - U(9), mid - U(9), U(18), U(18));
+            if (p is PinHeader header)
+            {
+                bool closed = Folded?.Invoke(header) == true;
+                if (dragging && i == dropIndex) Tile(cell, wash);
+                Symbols.Draw(g, "folder", icon, color);
+                int right = cell.Right - U(14), d = U(3);
+                using var pen = new Pen(color, Math.Max(1f, DeviceDpi / 80f));
+                if (closed) g.DrawLines(pen, new Point[] {new(right-d/2,mid-d),new(right+d/2,mid),new(right-d/2,mid+d)});
+                else g.DrawLines(pen, new Point[] {new(right-d,mid-d/2),new(right,mid+d/2),new(right+d,mid-d/2)});
+                if (cell.Width > U(86))
+                {
+                    InterfaceText.Draw(g, header.Group, font, new Rectangle(cell.X+U(33),cell.Y,cell.Width-U(82),cell.Height),color,flags);
+                    InterfaceText.Draw(g, header.Members.Count.ToString(), small, new Rectangle(right-U(34),cell.Y,U(24),cell.Height),muted,flags|TextFormatFlags.HorizontalCenter);
+                }
+                return;
+            }
+            bool child = vertical && !icons && p is { Pinned:true, PinRow:true, Group.Length:>0 };
+            if (child)
+            {
+                icon.Offset(U(16),0);
+                Surface.Fill(g,new Rectangle(cx,cell.Top,U(1),cell.Height),1,Color.FromArgb(40,ForeColor));
+            }
             bool loading = p != null && IsLoading?.Invoke(p)==true;
             bool tile = icons || pin;
             if (tile && loading)
@@ -380,9 +403,9 @@ sealed partial class TabStrip : Panel
                 return;
             }
             if (pin || plus && !vertical) return;
-            int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
+            int indent = child ? 49 : Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
             var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (loading ? 28 : 10)), cell.Height);
-            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Group == "" || p.Pinned && !vertical && !Program.Data.HorizontalPinFolders ? "" : p.Group + "  /  ") + p.Label;
+            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Group == "" || p.Pinned ? "" : p.Group + "  /  ") + p.Label;
             InterfaceText.Draw(g, text, font, label, color, flags, hot && !plus && !loading ? U(16) : 0);
             if (loading && !hot) Ring(g,i,new Rectangle(cell.Right-U(20),mid-U(5),U(10),U(10)),muted);
             if (hot && !plus)
@@ -468,6 +491,7 @@ sealed partial class TabStrip : Panel
         if (pressed is not Page source) return;
         pressed = null;
         var p = pages.ElementAtOrDefault(index);
+        if (source is PinHeader && source != p) return;
         if (p == null)
         {
             if (e.Button == MouseButtons.Left && (vertical ? (RightColumn ? e.X < 0 : e.X > Width) : e.Y > Height)) Divide?.Invoke(source);
