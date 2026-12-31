@@ -238,14 +238,14 @@ partial class Browser
         owner.ExtensionPins = list.ToDictionary(item => item.Key, item => item.Value);
         RefreshExtensionBars();
     }
-    async Task<ContextMenuStrip?> OpenExtensions(Control anchor, string? shortcut = null, bool manage = false)
+    async Task<ContextMenuStrip?> OpenExtensions(Control anchor, string? shortcut = null, bool manage = false, int? walk = null)
     {
         if (current.Private) { MessageBox.Show(this, "Extensões indisponíveis em abas privadas.", "Extensions"); return null; }
         var tab = current;
         var profile = await ExtensionProfile(session.Profile);
         var name = profile.ProfileName;
         var all = await profile.GetBrowserExtensionsAsync();
-        if (tab != current || !SameProfile(name) || anchor.IsDisposed) return null;
+        if (tab != current || !SameProfile(name) || anchor.IsDisposed || (walk!=null && walk!=walkGeneration)) return null;
         var menu = Popup();
         foreach (var ext in all.OrderBy(e => e.Name))
         {
@@ -259,7 +259,13 @@ partial class Browser
                 await ShowExtension(profile, ext, target, pages.Popup == null, anchor, pages.Popup == null && pages.Side != null); return null;
             }
             ToolStrip sub = shortcut == null ? Branch(menu, ext.Name + (enabled ? "" : " · Off")) : menu;
-            if(shortcut==null && enabled && (pages.Popup ?? pages.Side ?? pages.Options)!=null) menu.Items[^1].AccessibleDescription=id;
+            if(shortcut==null && enabled && (pages.Popup ?? pages.Side ?? pages.Options)!=null)
+            {
+                var row=menu.Items[^1];
+                row.AccessibleName=ext.Name;
+                row.AccessibleDescription=pages.Popup!=null ? "Open panel" : pages.Side!=null ? "Open side panel" : "Options";
+                if(walk!=null)walkTargets.Add((row,id));
+            }
             if (shortcut != null) { Entry(sub, ext.Name, enabled: false); Rule(sub); }
             void Open(Uri? uri, bool options) { if (uri != null) ExtensionTask(() => ShowExtension(profile, ext, uri, options, anchor)); }
             Entry(sub, "Open panel", () => Open(pages.Popup, false), enabled: enabled && pages.Popup != null).Tag = "window";
@@ -316,7 +322,9 @@ partial class Browser
             }));
         }
         else if (!all.Any(e => e.Id == shortcut)) Entry(menu, "Unpin", () => { library.ExtensionPins.Remove(shortcut); RefreshExtensionBars(); });
-        if (anchor == this) menu.Show(this, PointToClient(Cursor.Position));
+        if (anchor == this && walk!=null)
+            menu.Show(this,new Point(ClientSize.Width-Px(12),Px(40)),ToolStripDropDownDirection.BelowLeft);
+        else if (anchor == this) menu.Show(this, PointToClient(Cursor.Position));
         else menu.Show(anchor, new Point(anchor.Width, anchor.Height), ToolStripDropDownDirection.BelowLeft);
         return menu;
     }

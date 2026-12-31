@@ -423,9 +423,70 @@ partial class Browser
         CaptureFrame("sidebar-extension");
         StartExtensionWalk();
         await WaitFor(()=>walkMenu!=null);
-        if(!walkTargets.Values.Contains(extension.Id))throw new Exception("Extension shortcut list");
+        if(!walkTargets.Any(t=>t.Id==extension.Id))throw new Exception("Extension shortcut list");
         walkMenu!.Close();
         if(walkSteps!=0)throw new Exception("Extension shortcut reset");
+        // Two synthetic panels and a disabled extension share an isolated WebView profile.
+        async Task<Microsoft.Web.WebView2.Core.CoreWebView2BrowserExtension> AddFixture(string name)
+        {
+            var item=CrxFixture.Make(manifest:$$"""
+                {"name":"{{name}}","version":"1.0","manifest_version":3,"action":{"default_popup":"panel.html"},"permissions":["storage"]}
+                """);
+            var dir=StorePackage.Prepare(item.Bytes,item.Id,Path.Combine(Program.Root,"Extensions",web.Profile.ProfileName));
+            return await web.Profile.AddBrowserExtensionAsync(dir.DirectoryPath);
+        }
+        var alphaPanel=await AddFixture("Alpha panel");
+        var offPanel=await AddFixture("Beta disabled");
+        await offPanel.EnableAsync(false);
+        const Keys chord=Keys.Control|Keys.Shift|Keys.E;
+        void NextPanel(bool repeat=false)=>WalkKey(Keys.E,Keys.Control|Keys.Shift,true,repeat);
+        void ReleaseControl()=>WalkKey(Keys.ControlKey,Keys.None,false,false);
+        BeginWalk(chord);
+        NextPanel(true);
+        ReleaseControl();
+        await WaitFor(()=>walkMenu!=null);
+        if(walkSteps!=0 || !walkTargets.Select(t=>t.Id).SequenceEqual(new[]{alphaPanel.Id,extension.Id}))
+            throw new Exception("Single press, disabled row or order");
+        NextPanel();
+        if(walkMenu!=null)throw new Exception("Shortcut did not toggle closed");
+        BeginWalk(chord);
+        await WaitFor(()=>walkMenu!=null);
+        NextPanel();
+        NextPanel(true);
+        if(!walkTargets[0].Row.Selected || walkSteps!=1)throw new Exception("Held key skipped first panel");
+        NextPanel();
+        if(!walkTargets[1].Row.Selected)throw new Exception("Did not skip disabled row");
+        NextPanel();
+        if(!walkTargets[0].Row.Selected)throw new Exception("Did not wrap");
+        WalkKey(Keys.ShiftKey,Keys.Control,false,false);
+        if(walkMenu==null || extensionPopup!=null)throw new Exception("Shift activated panel");
+        walkMenu.Update();
+        using(var capture=new Bitmap(walkMenu.Width,walkMenu.Height))
+        {
+            walkMenu.DrawToBitmap(capture,walkMenu.ClientRectangle);
+            capture.Save("menu-extension-walk.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        WalkKey(Keys.Escape,Keys.Control,true,false);
+        ReleaseControl();
+        if(walkMenu!=null || extensionPopup!=null)throw new Exception("Escape failed");
+        BeginWalk(chord);
+        NextPanel();
+        WalkKey(Keys.Menu,Keys.Control|Keys.Shift|Keys.Alt,true,false);
+        ReleaseControl();
+        if(walkTab!=null)throw new Exception("Modifier did not cancel");
+        BeginWalk(chord);
+        NextPanel();
+        NextPanel();
+        ReleaseControl();
+        await WaitFor(()=>extensionPopup?.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>()
+            .Any(v=>v.CoreWebView2?.DocumentTitle=="Panel")==true);
+        if(!extensionWindows.Keys.Any(k=>k.Item2==extension.Id) || extensionWindows.Count!=1)
+            throw new Exception("Release opened wrong panel");
+        await Task.Delay(250);
+        extensionPopup!.Close();
+        await offPanel.RemoveAsync();
+        await alphaPanel.RemoveAsync();
+        File.AppendAllText("compatibility.log","Extension walk: single, repeat, order, disabled, wrap, Shift, Escape, modifier, fast release and panel verified"+Environment.NewLine);
         var actions=await OpenExtensions(pinKeys[0],extension.Id,true)??throw new Exception("No extension menu");
         if(!actions.Items.OfType<ToolStripMenuItem>().Any(i=>i.Text=="Options…" && i.Enabled))throw new Exception("No options command");
         actions.Update();

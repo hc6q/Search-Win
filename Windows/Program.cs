@@ -468,6 +468,7 @@ partial class Browser : Form
     void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
+        if(walkTab!=null && walkTab!=p)StopWalk();
         if (!p.Private && (visitIndex < 0 || visitedTabs[visitIndex] != p))
         {
             visitedTabs.RemoveRange(visitIndex + 1, visitedTabs.Count - visitIndex - 1);
