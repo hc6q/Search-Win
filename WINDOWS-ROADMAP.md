@@ -1,6 +1,59 @@
-# Search para Windows · Alpha 44
+# Search para Windows · Alpha 45
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.44) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.45) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 45 · Adaptações para Windows e temas da instalação
+
+Referência do port nesta rodada — [72 commits do Search original](https://github.com/driceroland/Search/compare/92ae8df...d769fbd). A comparação inclui correções, testes e documentação. A tabela distingue as mudanças entregues das que continuam dependentes do motor ou do sistema operacional.
+
+### Qual tema a janela usa?
+
+| Como a janela foi aberta | Aparência |
+| --- | --- |
+| Executando Search-Setup-x64.exe diretamente | Tema dos aplicativos do Windows, mesmo se já houver uma instalação |
+| Atualização pelo Search em Claro ou Escuro | Preferência do navegador, mesmo se o Windows estiver no tema oposto |
+| Atualização pelo Search em Sistema | Tema dos aplicativos do Windows |
+
+A janela acompanha mudanças do sistema enquanto aberta. A passagem da Alpha 44 para a 45 pelo atualizador ainda usa a janela da 44. O novo instalador manual já usa o tema do Windows. O progresso continua sendo exibido pelo Inno Setup.
+
+![Instalação no tema claro](docs/windows-alpha45/panel-install-light.png)
+
+![Instalação no tema escuro](docs/windows-alpha45/panel-install-dark.png)
+
+![Atualização no tema escuro](docs/windows-alpha45/panel-update-dark-drag.png)
+
+![Atualização no tema claro](docs/windows-alpha45/panel-update-light.png)
+
+### Mudanças do original
+
+| Área | Adaptação no Windows |
+| --- | --- |
+| Espaços e pins, #2946 | Em **Spaces & Pins**, ative **Space name above the tabs** e **Fold pins under the space’s name**. O nome alterna a exibição de favoritos e pins na lateral expandida. As abas comuns ficam disponíveis. O estado fica no perfil local, separado por espaço. |
+| Arraste, #2911 | Solte um pin em lista no primeiro quarto do cabeçalho para inseri-lo antes da pasta. Soltar no centro continua colocando o pin dentro dela. |
+| Espaços | Exclusão pelas configurações com confirmação e transferência das abas. Renomear o espaço conserva o estado das pastas. |
+| Safe Links, #2931 | A regra do espaço considera o destino do Outlook ou Teams. O navegador abre o link protegido original. Destinos ambíguos não definem o espaço. |
+| Vídeo, #2923 e #2889 | **Media** e informações do site permitem desativar Picture in Picture só na aba privada ou por site no perfil normal. **Browsing** oferece transição gradual nos controles de velocidade do Search e vídeo flutuante ao rolar. O WebView2 pode exigir interação recente. A transição de velocidade usa a API de mídia da página, sem acesso ao buffer privado do WebKit. |
+| Conexão, #2945 | Até três tentativas após 1, 3 e 8 segundos para uma navegação GET iniciada pelo Search que falhou por DNS, desconexão ou conexão redefinida. A tentativa espera a aba estar visível. Formulários e redirecionamentos ficam de fora. |
+| Substituições de texto | Em **Keyboard & Mouse → Text replacements…**, adicione uma palavra de até 40 caracteres e uma frase. Espaço ou Enter aplica a substituição em campos de texto compatíveis com corretor desativado. O navegador registra as regras em um contexto isolado, com limite de dois segundos de inatividade. A função ignora campos de senha, abas privadas e documentos incorporados. As frases ficam no arquivo local de sessão. Evite armazenar dados sensíveis. |
+| Sessão | Rejeição de formato mais novo, recuperação de gravação pendente em caso de dados incompletos e preservação da cópia de recuperação durante gravação. |
+| Tela cheia, #2899 | Recalcula o tamanho ao mudar de monitor ou de escala. Falta validar em monitores físicos diferentes. |
+| Scripts | Evita registrar novamente as mesmas regras do Search no mesmo WebView. O ciclo dos scripts internos de cada extensão pertence ao WebView2. |
+
+![Espaço expandido](docs/windows-alpha45/panel-space-open.png)
+
+![Espaço recolhido](docs/windows-alpha45/panel-space-folded.png)
+
+Algumas funções já estavam presentes no Windows. Entre elas estão a navegação de extensões pelo teclado, os comandos de grupo, o histórico de abas visitadas, os favoritos em modo compacto, as pastas horizontais, os comandos de feedback, as margens de PDF e a preservação de ícones de abas abertas.
+
+O teste da página de opções de uma extensão local confirmou um contexto seguro com as APIs chrome.tts.speak e PublicKeyCredential disponíveis. Esse resultado não garante que uma chave física ou uma voz específica funcione. A validação do tema simula as preferências opostas do Windows e do navegador e captura as quatro janelas.
+
+### Próximas etapas
+
+1. Testar extensões com Windows Hello, chaves de segurança, leitura em voz alta e foco em subquadros. O suporte nativo do WebView2 varia por API. A gestão de processos e listas do Safari não se transfere diretamente.
+2. Avaliar seleção de arquivos, preenchimento de formulários dinâmicos e impressão em impressora física. As integrações exclusivas do macOS com Apple Passwords e Touch ID não estão incluídas.
+3. Validar o vídeo flutuante em mais sites, a mudança entre monitores e o comportamento em hardware físico. Ampliar os formatos de preferências de extensões e prosseguir com a comparação visual. A assinatura digital continua pendente.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53041760376) · [Instalador e atualização da Alpha 44](https://github.com/hc6q/Search-Win/actions/runs/53041851469)
 
 ## Alpha 44 · Pastas e falhas de conexão
 
@@ -23,12 +76,6 @@ O teste no Windows usa uma porta local sem servidor, troca de aba e volta. Depoi
 ![Falha de conexão no tema claro](docs/windows-alpha44/panel-connection-light.png)
 
 [Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53039266577) · [Instalador e atualização da Alpha 43](https://github.com/hc6q/Search-Win/actions/runs/53039314228)
-
-### Próximas etapas
-
-1. Ampliar os formatos de preferências de extensões e identificar campos incompatíveis antes da restauração.
-2. Continuar a comparação visual com o macOS em diferentes escalas e monitores.
-3. Validar GPU física e reprodução protegida. A assinatura digital continua pendente.
 
 ## Alpha 43 · Instalador e atualização por arraste
 
