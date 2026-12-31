@@ -47,7 +47,7 @@ partial class Browser
                                 let read=false;
                                 try { read=c.toDataURL().length>0; } catch {}
                                 return JSON.stringify({site:document.title.includes('BrowserLeaks'),canvas:has('canvas-hash'),
-                                    gl:has('gl-report-hash'),font:has('fonts-metrics-hash'),read,debug:!!gl?.getExtension('WEBGL_debug_renderer_info')});
+                                    gl:has('gl-report-hash'),image:has('gl-image-hash'),font:has('fonts-metrics-hash'),read,debug:!!gl?.getExtension('WEBGL_debug_renderer_info')});
                             })()
                             """,5500);
                     Log("Level "+web?.Profile.PreferredTrackingPreventionLevel);

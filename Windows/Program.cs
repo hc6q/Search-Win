@@ -127,6 +127,7 @@ sealed class Live
     public ulong Navigation;
     public bool Audible, CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
+    public readonly SemaphoreSlim ScriptLock = new(1,1);
     public readonly SemaphoreSlim LimitLock = new(1,1);
     public int CpuRate = 1, NetworkKbps;
     public int Downloads;

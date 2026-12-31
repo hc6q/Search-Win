@@ -16,6 +16,9 @@ static class Symbols
         "Icons only" => "grid",
         "Sidebar on the right" => "toolbar",
         "Manage extensions" => "puzzlepiece.extension",
+        "Strict tracking prevention" => "shield.check",
+        "Limit fingerprinting" => "fingerprint",
+        "Fingerprinting exceptions" => "globe",
         "Save to" => "folder",
         "Email links open in" => "mail",
         "Set Search as default browser" => "link",
@@ -74,6 +77,23 @@ static class Symbols
         void Dot(float x, float y, float r = 1) => g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
         switch (icon)
         {
+            case "shield.check":
+                Line(4,10,4,5,12,2,20,5,20,10);
+                g.DrawBezier(pen,20,10,20,16,17,19,12,22);
+                g.DrawBezier(pen,12,22,7,19,4,16,4,10);
+                Line(8,11,11,14,16,9);
+                break;
+            case "fingerprint":
+                g.DrawArc(pen,3,2,18,18,184,169);
+                g.DrawArc(pen,6,5,12,12,180,180);
+                g.DrawArc(pen,9,8,6,6,180,180);
+                g.DrawBezier(pen,6,11,6,14,5,16,4,17);
+                g.DrawBezier(pen,9,11,9,15,8,17,6,20);
+                g.DrawBezier(pen,12,11,12,16,11,19,9,22);
+                g.DrawBezier(pen,15,11,15,15,14,19,13,21);
+                g.DrawBezier(pen,18,11,18,14,18,16,17,19);
+                Line(21,11,21,14);
+                break;
             case "plus": Line(3, 12, 21, 12); Line(12, 3, 12, 21); break;
             case "lock": Rect(5, 10, 14, 11); g.DrawArc(pen, 8, 2, 8, 10, 180, 180); Line(8, 7, 8, 10); Line(16, 7, 16, 10); break;
             case "window": Rect(2, 4, 20, 16); Line(2, 9, 22, 9); Dot(5, 6.5f, .8f); Dot(8, 6.5f, .8f); break;

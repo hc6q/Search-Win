@@ -404,7 +404,21 @@ partial class Browser
     readonly Dictionary<Page, string> scripts = [];
     async Task InstallStyles(Page p, CoreWebView2 c)
     {
-        if (scripts.Remove(p, out string? old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
+        if (!live.TryGetValue(p,out var tab)) return;
+        await tab.ScriptLock.WaitAsync();
+        try
+        {
+            if (tab.Core != c) return;
+            var id = await c.AddScriptToExecuteOnDocumentCreatedAsync(DocumentRules(p));
+            if (tab.Core != c) return;
+            if (scripts.Remove(p,out var old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
+            scripts[p] = id;
+        }
+        catch (Exception) when (tab.View.IsDisposed) { }
+        finally { tab.ScriptLock.Release(); }
+    }
+    string DocumentRules(Page p)
+    {
         var sites = p.Private ? live[p].Temporary.Sites : data.Profiles[p.Profile].Sites;
         var code = new System.Text.StringBuilder("if(window===top && /^https?:$/.test(location.protocol)){let css='',shield=true;switch(location.hostname){");
         foreach (var (host, r) in sites)
@@ -442,15 +456,23 @@ partial class Browser
             var exceptions = sites.Where(entry=>entry.Value.AllowPixelReadback).Select(entry=>entry.Key).ToArray();
             code.Append(";").Append(Resource("fingerprint.js")).Append("(").Append(JsonSerializer.Serialize(exceptions)).Append(");");
         }
-        scripts[p] = await c.AddScriptToExecuteOnDocumentCreatedAsync(code.ToString());
+        return code.ToString();
     }
     async void UpdateRules(bool reloadPage = true)
     {
         Program.Dirty = true;
+        var original = web;
+        var updates = new List<Task>();
         foreach (var b in Program.Open.ToArray())
             foreach (var (p, l) in b.live.ToArray())
-                if (l.Core is { } c) await b.InstallStyles(p, c);
-        if (reloadPage) web?.Reload();
+                if (l.Core is { } c) updates.Add(b.InstallStyles(p, c));
+        try { await Task.WhenAll(updates); }
+        catch (Exception error)
+        {
+            if (!IsDisposed) MessageBox.Show(this,"Some tabs could not update their rules. Reopen them.\n"+error.Message,"Site Information");
+            return;
+        }
+        if (reloadPage && !IsDisposed && web == original) original?.Reload();
     }
     async void Sleep()
     {

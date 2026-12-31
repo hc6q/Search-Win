@@ -153,6 +153,8 @@ partial class Browser
                 if(flat.ToArgb()!=paper.ToArgb())throw new Exception("Unexpected settings background "+flat);
                 options.First(b=>b.AccessibleName=="Passwords").PerformClick();
                 CaptureFrame("panel-passwords");
+                options.First(b=>b.AccessibleName=="Privacy").PerformClick();
+                CaptureFrame("panel-privacy");
                 options.First(b=>b.AccessibleName=="General").PerformClick();
             }
             Single("History",History);
@@ -486,12 +488,18 @@ partial class Browser
                     ctx.fillRect(0,0,4,4);
                     const denied=f=>{try{f();return false}catch(e){return e.name==='SecurityError'}};
                     const gl=document.createElement('canvas').getContext('webgl2');
-                    return [denied(()=>c.toDataURL()),denied(()=>ctx.getImageData(0,0,1,1)),
+                    const f=document.createElement('iframe');
+                    f.sandbox='allow-same-origin';
+                    document.body.append(f);
+                    const frameCanvas=f.contentDocument.createElement('canvas');
+                    const childDenied=denied(()=>frameCanvas.toDataURL());
+                    f.remove();
+                    return [denied(()=>c.toDataURL()),denied(()=>ctx.getImageData(0,0,1,1)),childDenied,
                         !!gl && !gl.getExtension('WEBGL_debug_renderer_info') &&
                         denied(()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4)))];
                 })()
                 """);
-            if (limited ? result!="[true,true,true]" : !result.StartsWith("[false,false,")) throw new Exception("Readback: "+result);
+            if (limited ? result!="[true,true,true,true]" : !result.StartsWith("[false,false,false,")) throw new Exception("Readback: "+result);
             File.AppendAllText("compatibility.log","Readback denied "+result+Environment.NewLine);
         }
         data.StrictTracking=data.LimitFingerprinting=true;

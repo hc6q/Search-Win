@@ -270,6 +270,16 @@ partial class Browser
         Toggle(5, "Suggestions from your search engine", data.Suggestions, () => data.Suggestions = !data.Suggestions);
         Toggle(8, "Strict tracking prevention",data.StrictTracking,()=>data.StrictTracking = !data.StrictTracking);
         Toggle(8, "Limit fingerprinting",data.LimitFingerprinting,()=> { data.LimitFingerprinting = !data.LimitFingerprinting; UpdateRules(false); });
+        Item(8, "Fingerprinting exceptions", () =>
+        {
+            var allowed = library.Sites.Where(pair=>pair.Value.AllowPixelReadback).OrderBy(pair=>pair.Key).ToArray();
+            if (allowed.Length == 0) { MessageBox.Show(this,"No exceptions. Use Site Information on a website to allow readback.","Fingerprinting exceptions"); return; }
+            Pick("Select a site to remove its exception",allowed,pair=>pair.Key,pair=>
+            {
+                pair.Value.AllowPixelReadback=false;
+                UpdateRules(false);
+            });
+        });
         Toggle(8, "Block ads and trackers", data.Shield, () => { data.Shield = !data.Shield; UpdateRules(); });
         Item(8, "Blocked domains", () =>
         {
