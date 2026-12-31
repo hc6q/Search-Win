@@ -572,8 +572,15 @@ partial class Browser
             actions.DrawToBitmap(capture,actions.ClientRectangle);
             capture.Save("menu-extension.png",System.Drawing.Imaging.ImageFormat.Png);
         }
+        var shortcuts = actions.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Keyboard shortcut");
+        shortcuts.DropDownItems.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Ctrl+Shift+7").PerformClick();
         actions.Close();
-        await OpenExtensions(pinKeys[0],extension.Id);
+        if (!Command(ExtensionChord(7),out var launch)) throw new Exception("Extension shortcut missing");
+        launch();
+        await WaitFor(()=>!openingShortcut && extensionPopup!=null);
+        library.ExtensionShortcuts.Remove(extension.Id);
+        if(Command(ExtensionChord(7),out _)) throw new Exception("Extension shortcut not removed");
+        File.AppendAllText("compatibility.log","Profile shortcut opened pinned extension and cleared successfully"+Environment.NewLine);
         var panel=extensionWindows.Values.Single();
         if(panel.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2.DocumentTitle!="Panel")throw new Exception("Pinned panel failed");
         panel.Close();
@@ -619,16 +626,28 @@ partial class Browser
                 badgeColors.GetValueOrDefault(pinKeys[0]).ToArgb()!=Color.FromArgb(255,204,0).ToArgb()) throw new Exception("Badge color");
             File.AppendAllText("compatibility.log","Badge RGBA "+badgeColor.GetRawText()+Environment.NewLine);
             CaptureFrame("sidebar-badge");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setBadgeText({text:'17'}); return true;");
+            await WaitFor(()=>pinBadges.GetValueOrDefault(pinKeys[0])=="17");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setBadgeText({text:''}); return true;");
+            await WaitFor(()=>!pinBadges.ContainsKey(pinKeys[0]));
+            File.AppendAllText("compatibility.log","Live extension badge updated and cleared"+Environment.NewLine);
             extensionPopup?.Close();
         }
         File.AppendAllText("compatibility.log","Action badge: "+actionBadge+Environment.NewLine);
         var backup = await ReadPreferences(storage,extension.Id);
-        if (!BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
+        if (!PortableSettings.BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !PortableSettings.BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
         await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',dark_mode:false,'show-badge':true,settings:{fontSize:10,ignored:'keep',appearance:{line_height:1,privateField:'keep',UI:{Editor:{ShowMinimap:false,privateField:'keep'}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'normal',ignored:'keep'}}); return true;");
         await WritePreferences(storage,extension.Id,backup);
         if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings','dark_mode','show-badge']); return v.theme==='dark' && v.dark_mode===true && v['show-badge']===false && v.other==='keep' && v.settings.appearance.line_height===1.5 && v.settings.appearance.privateField==='keep' && v.settings.appearance.UI.Editor.ShowMinimap===true && v.settings.appearance.UI.Editor.privateField==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
             throw new Exception("Extension preferences not merged");
+        var native = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
+            """{"local":{"theme":"light","popup":{"showFavicon":true,"other":"ignored"},"settings":{"fontSize":20}}}""");
+        var imported = PortableSettings.Normalize(extension.Id,native,true,out int rejected);
+        await WritePreferences(storage,extension.Id,PortableSettings.Select(imported,["settings.fontSize","popup.showFavicon"]));
+        if(rejected!=1 || !(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','popup','settings']); return v.theme==='dark' && v.popup.showFavicon && !v.popup.other && v.settings.fontSize===20 && v.settings.ignored==='keep';")).GetBoolean())
+            throw new Exception("Selective restore changed unrelated values");
+        File.AppendAllText("compatibility.log","Selective native preferences restored with sibling values preserved"+Environment.NewLine);
         var syncResult = await ExtensionValue(storage,extension.Id,"if(!chrome.storage.sync) return 'unavailable'; const {ui}=await chrome.storage.sync.get('ui'); return ui.density==='compact' && ui.ignored==='keep'?'verified':'failed';");
         if (syncResult.GetString()=="failed") throw new Exception("Sync merge failed");
         File.AppendAllText("compatibility.log","Storage sync: "+syncResult.GetString()+Environment.NewLine);

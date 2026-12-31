@@ -8,6 +8,38 @@ void Check(bool ok, string name)
     count++;
 }
 {
+    const string id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    System.Text.Json.JsonElement Parse(string text) => System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(text);
+    var raw=Parse("""{"theme":{"brightness":90,"contrast":110,"token":"secret"},"layout":"wide","profile":{"email":"secret"},"popup":{"show_favicon":false},"history":["secret"]}""");
+    var normalized=PortableSettings.Normalize(id,raw,true,out int skipped);
+    Check(skipped==3 && !normalized.GetRawText().Contains("secret"),"skip unknown groups and values");
+    Check(PortableSettings.BackupKeys(normalized).SequenceEqual(["theme.brightness","theme.contrast","layout","popup.show_favicon"]),"native settings");
+    var wrapped=PortableSettings.Normalize(id,Parse("""{"local":{"settings":{"editor":{"highlight-current-line":true}}},"sync":{"theme":"dark","showBadge":false}}"""),true,out _);
+    var chosen=PortableSettings.Select(wrapped,["sync.showBadge","settings.editor.highlight-current-line"]);
+    Check(PortableSettings.BackupKeys(chosen).SequenceEqual(["settings.editor.highlight-current-line","sync.showBadge"]),"select across areas");
+    Check(!PortableSettings.Select(wrapped,["settings.editor.highlight-current-line"]).TryGetProperty("sync",out _),"exclude sync");
+    Check(PortableSettings.Normalize(id,chosen,false,out _).GetRawText()==chosen.GetRawText(),"legacy Search format");
+    Check(PortableSettings.BackupKeys(PortableSettings.Normalize(id,Parse("""{"sync":{"theme":"auto"}}"""),true,out _)).Single()=="sync.theme","sync only");
+    void Reject(string text,bool allow=true)
+    {
+        try { PortableSettings.Normalize(id,Parse(text),allow,out _); }
+        catch(InvalidDataException){Check(true,text);return;}
+        throw new Exception("Unexpected import: "+text);
+    }
+    Reject(raw.GetRawText(),false);
+    Reject("""{"extensionId":"other","preferences":{"theme":"dark"}}""");
+    Reject("""{"local":{"theme":true,"theme":false}}""");
+    Reject("""{"local":{"theme":"light"},"local":{"theme":"dark"}}""");
+    Reject("""{"theme":[1,2],"__proto__":{"theme":true}}""");
+    Reject("""{"sync":[],"local":{"enabled":false}}""");
+    Reject("""{"theme":1e999}""");
+    Reject("""{"layout":{"theme":{"ui":{"options":{"settings":{"theme":"dark"}}}}}}""");
+    var lib = new Library();
+    lib.ExtensionShortcuts[id]=4;
+    var copy=System.Text.Json.JsonSerializer.Deserialize<Library>(System.Text.Json.JsonSerializer.Serialize(lib))!;
+    Check(copy.ExtensionShortcuts[id]==4 && new Library().ExtensionShortcuts.Count==0,"shortcut profile isolation");
+}
+{
     string Entry(int v,bool draft=false) => System.Text.Json.JsonSerializer.Serialize(new {
         tag_name="windows-v0.1.0-alpha."+v, draft, assets=new[]{new {
             name=ReleaseFeed.Installer,state="uploaded",size=3,digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",

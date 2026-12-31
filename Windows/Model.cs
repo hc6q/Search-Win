@@ -216,6 +216,7 @@ public class Library
     }
     public Dictionary<string, string> ExtensionFolders { get; set; } = [];
     public Dictionary<string, string> ExtensionPins { get; set; } = [];
+    public Dictionary<string, int> ExtensionShortcuts { get; set; } = [];
     public List<Link> PanelSites { get; set; } = [];
     public void TrimArchive(DateTime now)
     {

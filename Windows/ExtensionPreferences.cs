@@ -1,49 +1,10 @@
+using static Search.PortableSettings;
 using Microsoft.Web.WebView2.Core;
 using System.Text.Json;
 namespace Search;
 
 partial class Browser
 {
-    // Only portable UI settings. Never bulk-copy a storage database, credentials,
-    // or another extension's data. Unknown keys stay with the source extension.
-    static readonly string[] BaseKeys = [
-        "theme", "darkMode", "colorScheme", "language", "locale", "fontSize", "zoom",
-        "enabled", "showBadge", "showIcon", "notifications", "showNotifications",
-        "compactMode", "autoUpdate", "autoReload", "accentColor", "sidebarPosition",
-        "fontFamily", "fontScale", "textSize", "showToolbar", "showContextMenu",
-        "contextMenuEnabled", "showCounter", "badgeColor", "showTooltips", "useSystemTheme",
-        "colorMode", "animations", "layout", "sortOrder", "density", "lineHeight", "fontWeight", "textAlign", "tabSize", "wordWrap",
-        "showLineNumbers", "reducedMotion", "highContrast", "iconSize", "showLabels",
-        "showStatusBar", "showSidebar", "sidebarWidth", "showBookmarks", "showTabCount",
-        "letterSpacing", "paragraphSpacing", "pageWidth", "showMinimap", "smoothScrolling"
-    ];
-
-    static readonly string[] PortableKeys = BaseKeys.SelectMany(key => new[] {
-        key, char.ToUpperInvariant(key[0]) + key[1..], JsonNamingPolicy.SnakeCaseLower.ConvertName(key), JsonNamingPolicy.KebabCaseLower.ConvertName(key)
-    }).Distinct(StringComparer.Ordinal).ToArray();
-    const int PreferenceDepth = 4;
-    static readonly string[] PreferenceGroups = new[] {
-        "options", "settings", "preferences", "appearance", "ui", "config", "display",
-        "toolbar", "sidebar", "editor", "reader", "accessibility"
-    }.SelectMany(key => new[] { key, char.ToUpperInvariant(key[0]) + key[1..] }).Append("UI").ToArray();
-
-    static IEnumerable<string> PreferenceNames(JsonElement values, string group = "")
-    {
-        foreach (var pair in values.EnumerateObject())
-        {
-            if (group.Count(c => c == '.') < PreferenceDepth && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var key in PreferenceNames(pair.Value, group + pair.Name + ".")) yield return key;
-                continue;
-            }
-            if (!PortableKeys.Contains(pair.Name) ||
-                pair.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False) ||
-                pair.Value.GetRawText().Length > 256)
-                throw new InvalidDataException("Unsupported preference: " + group + pair.Name);
-            yield return group + pair.Name;
-        }
-    }
-
     static async Task<JsonElement> ExtensionValue(CoreWebView2 core, string id, string code)
     {
         if (!ExtensionPages.Owns(new Uri(core.Source),id)) throw new InvalidOperationException("Extension page changed.");
@@ -63,19 +24,12 @@ partial class Browser
         return value.Clone();
     }
 
-    static IEnumerable<string> BackupKeys(JsonElement data)
-    {
-        foreach (var key in PreferenceNames(data.GetProperty("preferences"))) yield return key;
-        if (!data.TryGetProperty("sync",out var sync)) yield break;
-        if (sync.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Invalid sync preferences.");
-        foreach (var key in PreferenceNames(sync)) yield return "sync." + key;
-    }
-
     static void ValidatePreferences(string id, JsonElement json)
     {
         if (json.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected an extension settings object.");
         if (id == LiteId)
         {
+            if (json.TryGetProperty("extensionId",out var supplied) && supplied.GetString()!=id) throw new InvalidDataException("Extension ID mismatch.");
             if (!json.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.String ||
                 !json.TryGetProperty("filteringModes",out var modes) || modes.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("Choose a my-ubol-settings.json backup from uBlock Origin Lite.");
@@ -202,7 +156,9 @@ partial class Browser
             {
                 var json = ReadBackup(path);
                 string id = json.TryGetProperty("extensionId",out var key) ? key.GetString() ?? "" : LiteId;
-                ValidatePreferences(id,json);
+                if (id == LiteId && !json.TryGetProperty("filteringModes",out _))
+                    throw new InvalidDataException("For JSON without an extension ID, open Extensions → the matching extension → Import preferences.");
+                if (id == LiteId) ValidatePreferences(id,json);
                 var extension = extensions.FirstOrDefault(x => x.Id == id && x.IsEnabled);
                 if (extension == null) throw new InvalidDataException("Install and enable the matching extension first.");
                 var pages = PagesFor(profile,id);
@@ -223,24 +179,50 @@ partial class Browser
     {
         string id = extension.Id, name = profile.ProfileName;
         if (!SameProfile(name) || !extension.IsEnabled) return;
-        if (restore && incoming.ValueKind == JsonValueKind.Undefined)
+        bool individual = incoming.ValueKind == JsonValueKind.Undefined;
+        if (restore && individual)
         {
             using var file = new OpenFileDialog { Filter = "Extension preferences|*.json" };
             if (file.ShowDialog(this) != DialogResult.OK) return;
             incoming = ReadBackup(file.FileName);
         }
-        if (restore)
+        if (restore && id == LiteId)
         {
             ValidatePreferences(id,incoming);
-            string detail = "This replaces the uBlock Origin Lite configuration.";
-            if (id != LiteId)
-            {
-                var keys = BackupKeys(incoming).ToList();
-                detail = $"{keys.Count} preferences · " + string.Join(", ",keys.Take(8)) + (keys.Count > 8 ? "…" : "");
-            }
-            if (id != LiteId && incoming.TryGetProperty("sync",out _))
-                detail += "\nIncludes chrome.storage.sync settings for this extension.";
-            if (!Confirm($"Restore settings for {extension.Name} in {name}?\n{detail}")) return;
+            if (!Confirm($"Replace the uBlock Origin Lite configuration in {name}?")) return;
+        }
+        else if (restore)
+        {
+            bool anonymous = incoming.ValueKind == JsonValueKind.Object && !incoming.TryGetProperty("extensionId",out _);
+            incoming = Normalize(id,incoming,individual,out int skipped);
+            ValidatePreferences(id,incoming);
+            using var f = Card("Restore preferences",540,412);
+            var caption = new Label { Text = extension.Name+" · "+name, UseMnemonic=false, AutoEllipsis=true };
+            caption.SetBounds(Px(20),Px(16),Px(496),Px(24));
+            var info = new Label { Text = (anonymous ? "No ID in this file. Verify the target above. " : "") +
+                $"Only checked settings will change. Skipped fields or groups: {skipped}." };
+            info.SetBounds(Px(20),Px(44),Px(498),Px(42));
+            var list = new CheckedListBox { BackColor=paper, ForeColor=ink, BorderStyle=BorderStyle.None,
+                CheckOnClick=true, HorizontalScrollbar=true, AccessibleName="Preferences to restore" };
+            list.SetBounds(Px(20),Px(90),Px(500),Px(250));
+            foreach (var key in BackupKeys(incoming).Order()) list.Items.Add(key,!anonymous);
+            var all = Btn("Toggle all",()=> {
+                bool check = list.CheckedItems.Count != list.Items.Count;
+                for(int i=0;i<list.Items.Count;i++) list.SetItemChecked(i,check);
+            });
+            var cancel = Btn("Cancel",()=>f.DialogResult=DialogResult.Cancel);
+            var apply = Btn("Restore",()=>{ if (list.CheckedItems.Count>0) f.DialogResult=DialogResult.OK; });
+            apply.Enabled=list.CheckedItems.Count>0;
+            list.ItemCheck+=(_,e)=>apply.Enabled=e.NewValue==CheckState.Checked || list.CheckedItems.Count>1;
+            all.SetBounds(Px(20),Px(360),Px(116),Px(32));
+            cancel.SetBounds(Px(298),Px(360),Px(104),Px(32));
+            apply.SetBounds(Px(410),Px(360),Px(110),Px(32));
+            Pill(all); Pill(cancel); Pill(apply,true);
+            f.Controls.AddRange([caption,info,list,all,cancel,apply]); f.CancelButton=cancel;
+            f.ActiveControl=list;
+            if (f.ShowDialog(this)!=DialogResult.OK) return;
+            incoming = PortableSettings.Select(incoming,list.CheckedItems.Cast<string>().ToHashSet());
+            ValidatePreferences(id,incoming);
         }
         if (!SameProfile(name)) return;
         using var host = new Form { Text = extension.Name, StartPosition = FormStartPosition.CenterParent,

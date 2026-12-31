@@ -248,6 +248,13 @@ partial class Browser
         int digit = (int)(key & Keys.KeyCode) - (int)Keys.D1;
         if (digit is >= 0 and < 9)
         {
+            if (!current.Private && key == ExtensionChord(digit+1) &&
+                library.ExtensionShortcuts.FirstOrDefault(p=>p.Value==digit+1).Key is {} extensionId)
+            {
+                var tab = current;
+                action = () => ExtensionTask(()=>OpenShortcut(tab,extensionId));
+                return true;
+            }
             if ((key & Keys.Modifiers) == Keys.Control && session.Visible.ElementAtOrDefault(digit) is Page p) { action = () => SelectPage(p); return true; }
             if ((key & Keys.Modifiers) == Keys.Alt && SpaceNames().ElementAtOrDefault(digit) is string name) { action = () => Switch(name, session.Profile); return true; }
         }

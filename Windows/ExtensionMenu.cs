@@ -138,23 +138,10 @@ partial class Browser
                 {
                     try
                     {
-                        var info = await ExtensionValue(view.CoreWebView2,id,"""
-                            const action = chrome.action ?? chrome.browserAction;
-                            const read = async key => {
-                                try { return (await action?.[key]?.({})) || ''; } catch { return ''; }
-                            };
-                            return {popup:await read('getPopup'), title:await read('getTitle'), badge:await read('getBadgeText'),background:await read('getBadgeBackgroundColor')};
-                            """);
+                        var info = await ExtensionValue(view.CoreWebView2,id,ReadAction);
                         if (host.IsDisposed || !SameProfile(name)) return;
-                        var title = info.GetProperty("title").GetString()?.Trim();
-                        var badge = info.GetProperty("badge").GetString();
-                        if (title is { Length: >0 and <=128 } && !title.Any(char.IsControl))
-                            host.Text = title == extension.Name ? title : extension.Name+" · "+title;
-                        if (pinKeys.FirstOrDefault(b=>Equals(b.Tag,id)) is {} pin)
-                        {
-                            tip.SetToolTip(pin,host.Text);
-                            SetPinBadge(pin,badge,info.GetProperty("background"));
-                        }
+                        ShowAction(host,id,extension.Name,info);
+                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info);
                         var popup = info.GetProperty("popup");
                         if (!host.IsDisposed && !string.IsNullOrWhiteSpace(popup.GetString()) &&
                             Uri.TryCreate(new Uri($"chrome-extension://{id}/"),popup.GetString(),out var updated) &&
@@ -280,6 +267,8 @@ partial class Browser
             if (pages.Popup == null && pages.Options == null && pages.Side == null) Entry(sub, "No declared panel or options", enabled: false);
             Rule(sub);
             var owner = library;
+            if ((pages.Popup ?? pages.Side ?? pages.Options) != null)
+                ExtensionShortcuts(sub,owner,id,enabled);
             bool pinned = owner.ExtensionPins.ContainsKey(id);
             Entry(sub, pinned ? "Unpin from Toolbar" : "Pin to Toolbar", () =>
             {
@@ -296,12 +285,13 @@ partial class Browser
             Entry(sub, enabled ? "Disable in this profile" : "Enable in this profile", () => ExtensionTask(async () =>
             {
                 await ext.EnableAsync(!enabled); ClosePanels(name, id);
+                if (enabled) { owner.ExtensionShortcuts.Remove(id); Program.Dirty=true; }
             }));
             Entry(sub, "Remove…", () => ExtensionTask(async () =>
             {
                 if (await RemoveExtension(profile, ext))
                 {
-                    owner.ExtensionFolders.Remove(id); owner.ExtensionPins.Remove(id);
+                    owner.ExtensionFolders.Remove(id); owner.ExtensionPins.Remove(id); owner.ExtensionShortcuts.Remove(id);
                     ClosePanels(name, id); RefreshExtensionBars();
                 }
             }));
