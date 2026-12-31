@@ -40,14 +40,14 @@ static class Program
             MessageBox.Show(e.Message, "Falha ao salvar sessão");
         }
     }
-    public static void Save()
+    public static bool Save()
     {
         // Closing the last window must commit the newest state after any queued write.
         try { pendingWrite.GetAwaiter().GetResult(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); } // Retry with the latest snapshot below.
         Data.Windows = Open.Select(b => b.Snapshot()).ToList();
-        try { Data.Save(FileName); Dirty = false; }
-        catch (Exception e) { Dirty = false; MessageBox.Show(e.Message, "Falha ao salvar sessão"); }
+        try { Data.Save(FileName); Dirty = false; return true; }
+        catch (Exception e) { Dirty = true; MessageBox.Show(e.Message, "Falha ao salvar sessão"); return false; }
     }
     public static void Window(Session? saved = null)
     {
@@ -56,7 +56,7 @@ static class Program
         b.FormClosing += (_, e) =>
         {
             if (e.Cancel) return;
-            if (Open.Count == 1) Save();
+            if (Open.Count == 1 && !Updates.Restarting) Save();
             bool first = Open[0] == b;
             Open.Remove(b);
             if (first && Open.Count > 0)
@@ -115,7 +115,12 @@ static class Program
 #if LAB
         Open[0].BeginInvoke(async () => { await Open[0].Lab(args[0]); Environment.Exit(0); });
 #endif
+#if !SMOKE && !LAB
+        Updates.Start();
+#endif
         Application.Run();
+        mutex.Dispose();
+        Updates.Finish();
     }
 }
 
@@ -161,6 +166,7 @@ partial class Browser : Form
     FormWindowState previous;
     Color ink, paper, selected;
     int Px(int n) => (int)Math.Round(n * DeviceDpi / 96d);
+    public bool Downloading => live.Values.Any(l => l.Downloads > 0);
     public Session Snapshot() => session.Snapshot(current, panes, cuts);
 
     Button Btn(string label, Action action, string hint = "")

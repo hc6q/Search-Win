@@ -7,6 +7,26 @@ void Check(bool ok, string name)
     if (!ok) throw new Exception(name);
     count++;
 }
+{
+    string Entry(int v,bool draft=false) => System.Text.Json.JsonSerializer.Serialize(new {
+        tag_name="windows-v0.1.0-alpha."+v, draft, assets=new[]{new {
+            name=ReleaseFeed.Installer,state="uploaded",size=3,digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            browser_download_url="https://example.org/ignored"
+        }}
+    });
+    var feed="["+string.Join(",",Entry(40,true),Entry(39),Entry(37),Entry(38))+"]";
+    Check(ReleaseFeed.Latest(feed,39)==null,"No downgrade or draft");
+    var release=ReleaseFeed.Latest(feed,37)!;
+    Check(release.Alpha==39 && release.Url=="https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.39/Search-Setup-x64.exe","Highest public Windows update and fixed host");
+    release.Verify(new MemoryStream("abc"u8.ToArray()),default).GetAwaiter().GetResult();
+    foreach(var bytes in new[]{"ab","xyz","abcd"})
+    {
+        try { release.Verify(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(bytes)),default).GetAwaiter().GetResult(); throw new Exception("Accepted corrupt installer"); }
+        catch(InvalidDataException){ Check(true,"Installer rejection"); }
+    }
+    try { ReleaseFeed.Latest(feed.Replace("sha256:","other:"),37); throw new Exception("Accepted wrong digest"); }
+    catch(InvalidDataException){ Check(true,"Unsupported digest"); }
+}
 string draftInput="mailto:a+b@example.org?subject=Caf%C3%A9%0D%0ALink&subject=discard&body=x%26y&other=test";
 Check(Webmail.Compose(draftInput,"Gmail")=="https://mail.google.com/mail/?view=cm&fs=1&to=a%2Bb%40example.org&su=Caf%C3%A9%20Link&body=x%26y","Gmail draft");
 Check(Webmail.Compose(draftInput,"Fastmail")!.Contains("subject=Caf%C3%A9%20Link"),"Fastmail draft");

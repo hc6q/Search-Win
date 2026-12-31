@@ -149,6 +149,7 @@ partial class Browser
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         "Strict tracking prevention" => (item.Title, "Use WebView2 Strict instead of Balanced. Some sites may break.", ""),
                         "Limit font enumeration" => (item.Title, "Limit bulk font measurements after reload. Editors may need an exception.", ""),
+                        "Automatic updates" => (item.Title,"Check GitHub on startup and every six hours. Restart when ready.", ""),
                         "Limit fingerprinting" => (item.Title, "Restrict Canvas and WebGL after reload. Allow exceptions in Site Information.", ""),
                         _ => (item.Title, "", "")
                     };
@@ -157,7 +158,7 @@ partial class Browser
                     if (appearance) captionText = "Appearance";
                     var row = new SettingButton(() =>
                     {
-                        if (item.Title == "Email links open in") { item.Run(); return; }
+                        if (item.Title == "Email links open in" || item.Section==11 && item.On==null) { item.Run(); return; }
                         item.Run(); Program.Dirty = true;
                         foreach (var b in Program.Open.ToArray()) { b.Theme(); b.LayoutFrame(); }
                     });

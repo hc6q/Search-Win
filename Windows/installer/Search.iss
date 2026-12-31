@@ -38,7 +38,13 @@ Name: "{userprograms}\Search"; Filename: "{app}\Search.exe"
 Name: "{userdesktop}\Search"; Filename: "{app}\Search.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\Search.exe"; Description: "{cm:LaunchProgram,Search}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Search.exe"; Flags: nowait; Check: IsSearchUpdate
 [Code]
+function IsSearchUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:SEARCHUPDATE|0}') = '1');
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Cmd: String;

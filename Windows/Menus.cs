@@ -344,6 +344,7 @@ partial class Browser
         Entry(help, "About Search", () => { settingsSection = 11; Settings(); });
         Entry(help, "What's New…", () => { settingsSection = 0; Settings(); });
         Entry(help, "Passwords…", () => { settingsSection = 7; Settings(); });
+        Entry(help, Updates.Label, () => Updates.Check());
         Entry(help, "Quit Search", () => { if (!data.ConfirmQuit || Confirm("Quit Search?")) Application.Exit(); });
         Entry(menu, "Extensions…", Extensions);
         CommandItem(menu, "Settings…", "Configurações");
