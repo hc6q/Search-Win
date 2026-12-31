@@ -48,13 +48,36 @@ Filename: "{app}\Search.exe"; Flags: nowait; Check: IsSearchUpdate
 [Code]
 var
   CreateDesktop: Boolean;
-  Track, Fill: TPanel;
+  Track: TBitmapImage;
+  RailColor, AccentColor: TColor;
   Percent: TNewStaticText;
   Previous: Integer;
 
 function CaptionFor(English, Portuguese: String): String;
 begin
   if ActiveLanguage = 'ptbr' then Result := Portuguese else Result := English;
+end;
+
+procedure DrawProgress(Value: Integer);
+var
+  W, H: Integer;
+  C: TCanvas;
+begin
+  W := Track.Width;
+  H := Track.Height;
+  C := Track.Bitmap.Canvas;
+  C.Pen.Color := WizardForm.Color;
+  C.Brush.Color := WizardForm.Color;
+  C.Rectangle(0, 0, W, H);
+  C.Pen.Color := RailColor;
+  C.Brush.Color := RailColor;
+  C.RoundRect(0, 0, W, H, H, H);
+  if Value > 0 then begin
+    C.Pen.Color := AccentColor;
+    C.Brush.Color := AccentColor;
+    C.RoundRect(0, 0, (W * Value) div 100, H, H, H);
+  end;
+  Track.Invalidate;
 end;
 
 procedure PrepareProgress;
@@ -99,18 +122,17 @@ begin
   Percent.Top := ScaleY(23);
   Percent.Caption := '0%';
   Percent.Left := ScaleX(372) - Percent.Width;
-  Track := TPanel.Create(WizardForm);
+  Track := TBitmapImage.Create(WizardForm);
   Track.Parent := WizardForm;
-  Track.BevelOuter := bvNone;
-  Track.Color := $DFDADA;
-  if Dark then Track.Color := $484242;
-  Track.SetBounds(ScaleX(24), ScaleY(58), ScaleX(348), ScaleY(5));
-  Fill := TPanel.Create(Track);
-  Fill.Parent := Track;
-  Fill.BevelOuter := bvNone;
-  Fill.Color := $D5622C;
-  if Dark then Fill.Color := $FF9B58;
-  Fill.SetBounds(0, 0, 0, Track.Height);
+  Track.AutoSize := False;
+  Track.SetBounds(ScaleX(24), ScaleY(58), ScaleX(348), ScaleY(6));
+  Track.Bitmap.Width := Track.Width;
+  Track.Bitmap.Height := Track.Height;
+  RailColor := $DBD5D5;
+  if Dark then RailColor := $484242;
+  AccentColor := $D5622C;
+  if Dark then AccentColor := $FF9B58;
+  DrawProgress(0);
   Previous := -1;
   WizardForm.CancelButton.SetBounds(ScaleX(282), ScaleY(85), ScaleX(90), ScaleY(27));
   WizardForm.Position := poScreenCenter;
@@ -124,7 +146,7 @@ begin
   Value := Round(100.0 * CurProgress / MaxProgress);
   if Value = Previous then exit;
   Previous := Value;
-  Fill.Width := (Track.Width * Value) div 100;
+  DrawProgress(Value);
   Percent.Caption := IntToStr(Value) + '%';
   Percent.Left := ScaleX(372) - Percent.Width;
 end;

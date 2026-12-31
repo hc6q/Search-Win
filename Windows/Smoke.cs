@@ -429,6 +429,7 @@ partial class Browser
         var oldLook=data.Theme;
         data.Theme="Escuro";Theme();
         CaptureFrame("sidebar-dark"); CaptureMenu(AppMenu(),"dark","Tabs");
+        CaptureMenu(AppMenu(),"settings","Settings…");
         CheckTabStatus("sidebar-status-dark");
         data.Theme=oldLook;Theme();
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");

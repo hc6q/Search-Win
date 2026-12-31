@@ -91,6 +91,10 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
             int size = U(e.ToolStrip, 16);
             Symbols.Draw(e.Graphics, symbol, new Rectangle(U(e.ToolStrip, 9), (e.Item.Height - size) / 2, size, size), Ink(e.Item));
         }
+        // WinForms positions the text in the unpadded content box. Align
+        // the label with the icon and keycap using the whole row instead.
+        if (e.ToolStrip is ToolStripDropDown && !shortcut)
+            e.TextRectangle = new Rectangle(e.TextRectangle.X, 0, e.TextRectangle.Width, e.Item.Height);
         e.TextColor = shortcut && !Lit(e.Item) && e.Item.Enabled ? subtle : Ink(e.Item);
         if (e.TextFont == null || e.TextDirection != ToolStripTextDirection.Horizontal || (e.Text?.Replace("&&", "").Contains('&') ?? false))
         {
@@ -495,6 +499,7 @@ partial class Browser
             view.SizeChanged -= Cancel;
             view.VisibleChanged -= Cancel;
             Deactivate -= Cancel;
+            LocationChanged -= Cancel;
             shield?.Dispose();
             try { hold.Complete(); } catch (System.Runtime.InteropServices.COMException) { }
             if (afterClose != null && SameTab()) afterClose();
@@ -555,6 +560,7 @@ partial class Browser
                 view.SizeChanged += Cancel;
                 view.VisibleChanged += Cancel;
                 Deactivate += Cancel;
+                LocationChanged += Cancel;
                 menu.Show(location);
                 if (!menu.Visible) Finish();
             }
