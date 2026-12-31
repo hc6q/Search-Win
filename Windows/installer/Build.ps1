@@ -83,6 +83,8 @@ function Test-InteractivePrompt([bool]$Confirm) {
         if ($prompt) { break }
     }
     if (!$prompt) { throw 'Missing interactive setup prompt' }
+    # Keep the process handle alive so Get-Process can read ExitCode after the window closes.
+    $null = $prompt.Handle
     $handle = $prompt.MainWindowHandle
     $rect = [Drawing.Rectangle]::Empty
     if (![DropInput]::GetClientRect($handle,[ref]$rect)) { throw 'Missing prompt bounds' }
@@ -104,6 +106,7 @@ function Test-InteractivePrompt([bool]$Confirm) {
         Send-Pointer 514 19 17
     }
     if (!$prompt.WaitForExit(10000) -or !$process.WaitForExit(90000)) { throw 'Interactive setup timeout' }
+    Write-Host "Prompt status $($prompt.ExitCode), installer status $($process.ExitCode), confirmed $Confirm"
     if (!$Confirm) {
         if ($prompt.ExitCode -ne 0 -or (Test-Path "$dest\Search.exe")) { throw 'Cancel installed Search' }
         Write-Host 'Missed drop and cancel OK'
