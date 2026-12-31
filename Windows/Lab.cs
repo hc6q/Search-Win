@@ -31,6 +31,28 @@ partial class Browser
         try
         {
             Log("WebView2 "+(await Program.Engine.Value).BrowserVersionString+" CPU threads "+Environment.ProcessorCount);
+            if (suite=="streams")
+            {
+                var blank=Path.Combine(Program.Root,"start.html");
+                File.WriteAllText(blank,"<title>Start</title>");
+                New(new Uri(blank).AbsoluteUri);
+                for(int i=0;i<200 && (web==null || active!.Loading || web.DocumentTitle!="Start");i++) await Task.Delay(100);
+                web!.SetVirtualHostNameToFolderMapping("streams.test",Path.GetFullPath("Windows/tests/streams"),CoreWebView2HostResourceAccessKind.DenyCors);
+                bool passed=true;
+                foreach(var format in new[]{"dash","hls"})
+                {
+                    if (!await Visit("https://streams.test/index.html?"+format)) throw new Exception("Missing media fixture");
+                    await Task.Delay(7000);
+                    var report=await JS("""
+                        JSON.stringify({time:video.currentTime,frames:video.getVideoPlaybackQuality().totalVideoFrames,
+                            width:video.videoWidth,ended:video.ended,error:video.error?.code})
+                        """);
+                    Log(format+" "+report);
+                    passed &= await JS("video.currentTime>4 && video.videoWidth===160 && video.getVideoPlaybackQuality().totalVideoFrames>30 && !video.error")=="true";
+                }
+                if(!passed)throw new Exception("Media playback incomplete");
+                return;
+            }
             if (suite=="endurance")
             {
                 var start=System.Diagnostics.Stopwatch.StartNew();
@@ -283,7 +305,7 @@ partial class Browser
                 Log("EFF "+await JS("""JSON.stringify({result:/your results|our tests indicate|within our dataset/i.test(document.body.innerText),unique:/your browser fingerprint appears to be unique|has a unique fingerprint/i.test(document.body.innerText),protection:document.body.innerText.match(/(strong|partial|some|little|no) protection/i)?.[0]})"""));
             }else Log("EFF unavailable");
         }
-        catch(Exception e){Log(e.GetType().Name); if(suite is "session" or "endurance"){Log(e.Message);Environment.Exit(1);}}
+        catch(Exception e){Log(e.GetType().Name); if(suite is "session" or "endurance" or "streams"){Log(e.Message);Environment.Exit(1);}}
     }
 }
 #endif

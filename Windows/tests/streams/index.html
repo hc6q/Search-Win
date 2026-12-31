@@ -1,0 +1,16 @@
+<!doctype html><title>Local stream test</title>
+<video muted playsinline></video>
+<script src="hls.min.js"></script><script src="dash.all.min.js"></script>
+<script>
+const video=document.querySelector('video');
+video.muted=true;
+if(location.search==='?dash'){
+  const player=dashjs.MediaPlayer().create();
+  player.initialize(video,new URL('sample37.mpd',location.href).href,true);
+}else{
+  const player=new Hls({enableWorker:false});
+  player.attachMedia(video);
+  player.on(Hls.Events.MANIFEST_PARSED,()=>video.play());
+  player.loadSource('media_0.m3u8');
+}
+</script>

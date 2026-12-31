@@ -930,7 +930,9 @@ partial class Browser
         }
         if(report=="null")throw new Exception("Hardware diagnostics");
         File.AppendAllText("compatibility.log","Hardware report "+report+Environment.NewLine);
-        CaptureFrame("panel-hardware");
+        await Task.Delay(200);
+        using var screenshot=File.Create("panel-hardware.png");
+        await web!.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,screenshot);
     }
 }
 #endif
