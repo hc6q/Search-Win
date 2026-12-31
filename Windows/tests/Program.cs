@@ -95,9 +95,9 @@ Transfer.Apply(Transfer.Settings(new State(),compactSource),new State(),compactI
 Check(compactImport.SideIcons && compactImport.SideWidth==296,"Compact settings roundtrip");
 Transfer.Apply("""{"format":"search-settings","version":1,"sideWidth":52}""",new State(),compactImport);
 Check(compactImport.SideIcons && compactImport.SideWidth==296,"Invalid width keeps expanded setting");
-var settings = Transfer.Settings(new State { Theme = "Escuro", Shield = false, StrictTracking=true, LimitFingerprinting=true }, new Session { Side = false });
+var settings = Transfer.Settings(new State { Theme = "Escuro", Shield = false, StrictTracking=true, LimitFingerprinting=true, LimitFontEnumeration=true }, new Session { Side = false });
 Transfer.Apply(settings, state, s1);
-Check(state.StrictTracking && state.LimitFingerprinting,"privacy settings");
+Check(state.StrictTracking && state.LimitFingerprinting && state.LimitFontEnumeration,"privacy settings");
 Check(!s1.Side && !state.Shield && state.Theme == "Escuro", "settings");
 Check(s1.Snapshot(p2, [p1, secret, p2]).SplitTabs.SequenceEqual([0, 1]), "split privacy");
 var fixtureRoot = Directory.CreateTempSubdirectory("SearchCrx");

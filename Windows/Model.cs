@@ -127,6 +127,7 @@ public class Session
 public class Site
 {
     public bool Darken { get; set; }
+    public bool AllowFontEnumeration { get; set; }
     public bool AllowPixelReadback { get; set; }
     public bool NoShield { get; set; }
     public bool Awake { get; set; }
@@ -190,6 +191,7 @@ public class State
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
     public bool StrictTracking { get; set; }
+    public bool LimitFontEnumeration { get; set; }
     public bool LimitFingerprinting { get; set; }
     public bool Shield { get; set; } = true;
     public bool MemoryHint { get; set; }

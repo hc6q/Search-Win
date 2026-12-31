@@ -139,6 +139,7 @@ public static class Transfer
         sideWidth = s.SideWidth,
         sleepsTabs = data.SleepMinutes > 0,
         strictTracking = data.StrictTracking,
+        limitFontEnumeration = data.LimitFontEnumeration,
         limitFingerprinting = data.LimitFingerprinting,
         blocksAdsAndTrackers = data.Shield
     });
@@ -156,6 +157,7 @@ public static class Transfer
         session.Side = Flag("sidebar") ?? session.Side;
         session.Folded = Flag("sidebarHides") ?? session.Folded;
         data.StrictTracking = Flag("strictTracking") ?? data.StrictTracking;
+        data.LimitFontEnumeration = Flag("limitFontEnumeration") ?? data.LimitFontEnumeration;
         data.LimitFingerprinting = Flag("limitFingerprinting") ?? data.LimitFingerprinting;
         data.Shield = Flag("blocksAdsAndTrackers") ?? data.Shield;
         if (Flag("sleepsTabs") is bool enabled) data.SleepMinutes = enabled ? (data.SleepMinutes > 0 ? data.SleepMinutes : 30) : 0;

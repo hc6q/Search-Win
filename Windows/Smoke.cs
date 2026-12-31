@@ -474,6 +474,7 @@ partial class Browser
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
         CaptureFrame("sidebar-page");
+        File.Copy(Path.Combine(AppContext.BaseDirectory,"Fonts","Inter_18pt-Regular.ttf"),Path.Combine(site,"inter.ttf"),true);
         async Task CheckReadback(bool limited)
         {
             await InstallStyles(current,web!);
@@ -500,9 +501,47 @@ partial class Browser
                 })()
                 """);
             if (limited ? result!="[true,true,true,true]" : !result.StartsWith("[false,false,false,")) throw new Exception("Readback: "+result);
+            await web.ExecuteScriptAsync("""
+                (()=>{
+                    window.fontTest='pending';
+                    const sample=document.createElement('span');
+                    sample.textContent='Ação 日本語';
+                    document.body.append(sample);
+                    const ctx=document.createElement('canvas').getContext('2d');
+                    const blocked=read=>{try{read();return false}catch(e){return e.name==='NotAllowedError'}};
+                    let first=-1;
+                    for(let n=0;n<40;n++){
+                        sample.style.fontFamily='TestFamily'+n;
+                        if(blocked(()=>sample.offsetWidth)){first=n;break}
+                    }
+                    ctx.font='14px TestCanvas';
+                    const canvas=blocked(()=>ctx.measureText('abc'));
+                    const check=blocked(()=>document.fonts.check('14px TestCheck'));
+                    sample.style.fontFamily='TestFamily0';
+                    if(!sample.offsetWidth)throw Error('Existing measurement unavailable');
+                    const face=new FontFace('WebInter','url(/inter.ttf)');
+                    document.fonts.add(face);
+                    face.load().then(()=>{
+                        sample.style.fontFamily='WebInter';
+                        ctx.font='16px WebInter';
+                        const loaded=sample.getBoundingClientRect().width>0 && ctx.measureText('Search').width>0;
+                        window.fontTest=[first,canvas,check,loaded].join(',');
+                        sample.remove();
+                    }).catch(()=>window.fontTest='font failed');
+                })()
+                """);
+            string status="";
+            for(int n=0;n<60;n++){
+                status=await web.ExecuteScriptAsync("window.fontTest");
+                if(status!="\"pending\"")break;
+                await Task.Delay(50);
+            }
+            bool guard=data.LimitFontEnumeration && !library.For("fixture.test").AllowFontEnumeration;
+            if(status!=(guard?"\"24,true,true,true\"":"\"-1,false,false,true\"")) throw new Exception("Font guard "+status);
+            File.AppendAllText("compatibility.log","Font guard "+status+Environment.NewLine);
             File.AppendAllText("compatibility.log","Readback denied "+result+Environment.NewLine);
         }
-        data.StrictTracking=data.LimitFingerprinting=true;
+        data.LimitFontEnumeration=data.StrictTracking=data.LimitFingerprinting=true;
         Configure(current,web);
         if (web.Profile.PreferredTrackingPreventionLevel!=Microsoft.Web.WebView2.Core.CoreWebView2TrackingPreventionLevel.Strict)
             throw new Exception("Strict tracking prevention");
@@ -510,6 +549,9 @@ partial class Browser
         library.For("fixture.test").AllowPixelReadback=true;
         await CheckReadback(false);
         library.For("fixture.test").AllowPixelReadback=false;
+        library.For("fixture.test").AllowFontEnumeration=true;
+        await CheckReadback(true);
+        library.For("fixture.test").AllowFontEnumeration=false;
         await CheckReadback(true);
         var parentPage=current;
         var parentCore=web;
@@ -528,7 +570,7 @@ partial class Browser
         await WaitFor(()=>parentCore.DocumentTitle=="Returned" && current==parentPage && live.Values.All(x=>x.Opener!=parentPage));
         File.AppendAllText("compatibility.log","Sign-in callbacks verified: direct and about:blank"+Environment.NewLine);
         library.For("fixture.test").Popups=false;
-        data.StrictTracking=data.LimitFingerprinting=false;
+        data.LimitFontEnumeration=data.StrictTracking=data.LimitFingerprinting=false;
         Configure(current,parentCore);
         await CheckReadback(false);
         await parentCore.ExecuteScriptAsync("document.title='Local test'");

@@ -216,6 +216,8 @@ partial class Browser
         Option("Block Ads and Trackers", !r.NoShield, () => r.NoShield = !r.NoShield);
         if (data.LimitFingerprinting)
             Option("Allow Canvas and WebGL readback",r.AllowPixelReadback,()=> r.AllowPixelReadback = !r.AllowPixelReadback);
+        if (data.LimitFontEnumeration)
+            Option("Allow font enumeration",r.AllowFontEnumeration,()=> r.AllowFontEnumeration = !r.AllowFontEnumeration);
         Option("Keep Awake", r.Awake, () => r.Awake = !r.Awake);
         Option("Darken This Site", r.Darken, () => r.Darken = !r.Darken);
         Option("Allow Pop-ups", r.Popups, () => r.Popups = !r.Popups);
@@ -270,13 +272,19 @@ partial class Browser
         Toggle(5, "Suggestions from your search engine", data.Suggestions, () => data.Suggestions = !data.Suggestions);
         Toggle(8, "Strict tracking prevention",data.StrictTracking,()=>data.StrictTracking = !data.StrictTracking);
         Toggle(8, "Limit fingerprinting",data.LimitFingerprinting,()=> { data.LimitFingerprinting = !data.LimitFingerprinting; UpdateRules(false); });
+        Toggle(8,"Limit font enumeration",data.LimitFontEnumeration,()=> { data.LimitFontEnumeration = !data.LimitFontEnumeration; UpdateRules(false); });
         Item(8, "Fingerprinting exceptions", () =>
         {
-            var allowed = library.Sites.Where(pair=>pair.Value.AllowPixelReadback).OrderBy(pair=>pair.Key).ToArray();
-            if (allowed.Length == 0) { MessageBox.Show(this,"No exceptions. Use Site Information on a website to allow readback.","Fingerprinting exceptions"); return; }
-            Pick("Select a site to remove its exception",allowed,pair=>pair.Key,pair=>
+            var allowed = new List<(string label, Action remove)>();
+            foreach (var (host,site) in library.Sites.OrderBy(pair=>pair.Key))
             {
-                pair.Value.AllowPixelReadback=false;
+                if (site.AllowPixelReadback) allowed.Add((host+" · Canvas and WebGL",()=>site.AllowPixelReadback=false));
+                if (site.AllowFontEnumeration) allowed.Add((host+" · Fonts",()=>site.AllowFontEnumeration=false));
+            }
+            if (allowed.Count == 0) { MessageBox.Show(this,"No exceptions. Use Site Information on a website to add one.","Fingerprinting exceptions"); return; }
+            Pick("Select an exception to remove",allowed,pair=>pair.label,pair=>
+            {
+                pair.remove();
                 UpdateRules(false);
             });
         });

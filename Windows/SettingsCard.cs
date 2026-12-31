@@ -148,6 +148,7 @@ partial class Browser
                         "Import from another browser" => ("Import from another browser", "Bookmarks, history, tabs, settings and extensions", "Import…"),
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
                         "Strict tracking prevention" => (item.Title, "Use WebView2 Strict instead of Balanced. Some sites may break.", ""),
+                        "Limit font enumeration" => (item.Title, "Limit bulk font measurements after reload. Editors may need an exception.", ""),
                         "Limit fingerprinting" => (item.Title, "Restrict Canvas and WebGL after reload. Allow exceptions in Site Information.", ""),
                         _ => (item.Title, "", "")
                     };

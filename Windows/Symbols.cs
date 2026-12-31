@@ -18,6 +18,7 @@ static class Symbols
         "Manage extensions" => "puzzlepiece.extension",
         "Strict tracking prevention" => "shield.check",
         "Limit fingerprinting" => "fingerprint",
+        "Limit font enumeration" => "text.size",
         "Fingerprinting exceptions" => "globe",
         "Save to" => "folder",
         "Email links open in" => "mail",
@@ -77,6 +78,10 @@ static class Symbols
         void Dot(float x, float y, float r = 1) => g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
         switch (icon)
         {
+            case "text.size":
+                Line(2,19,8,4,14,19); Line(4,14,12,14);
+                Line(15,19,19,9,23,19); Line(17,16,21,16);
+                break;
             case "shield.check":
                 Line(4,10,4,5,12,2,20,5,20,10);
                 g.DrawBezier(pen,20,10,20,16,17,19,12,22);

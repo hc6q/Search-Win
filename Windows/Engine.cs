@@ -451,9 +451,13 @@ partial class Browser
               else {const o=new MutationObserver(()=>{if(document.documentElement){o.disconnect();attach()}});o.observe(document,{childList:true})}
             }}
             """);
-        if (data.LimitFingerprinting)
+        if (data.LimitFingerprinting || data.LimitFontEnumeration)
         {
-            var exceptions = sites.Where(entry=>entry.Value.AllowPixelReadback).Select(entry=>entry.Key).ToArray();
+            var exceptions = new
+            {
+                pixels = data.LimitFingerprinting ? sites.Where(e=>e.Value.AllowPixelReadback).Select(e=>e.Key).ToArray() : null,
+                fonts = data.LimitFontEnumeration ? sites.Where(e=>e.Value.AllowFontEnumeration).Select(e=>e.Key).ToArray() : null
+            };
             code.Append(";").Append(Resource("fingerprint.js")).Append("(").Append(JsonSerializer.Serialize(exceptions)).Append(");");
         }
         return code.ToString();

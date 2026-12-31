@@ -35,7 +35,7 @@ partial class Browser
             {
                 foreach (bool enabled in new[]{false,true})
                 {
-                    data.LimitFingerprinting=data.StrictTracking=enabled;
+                    data.LimitFontEnumeration=data.LimitFingerprinting=data.StrictTracking=enabled;
                     if (web!=null) { Configure(current,web); await InstallStyles(current,web); }
                     Log("Protection "+enabled);
                     foreach (string page in new[]{"canvas","webgl","fonts"})
@@ -47,7 +47,7 @@ partial class Browser
                                 let read=false;
                                 try { read=c.toDataURL().length>0; } catch {}
                                 return JSON.stringify({site:document.title.includes('BrowserLeaks'),canvas:has('canvas-hash'),
-                                    gl:has('gl-report-hash'),image:has('gl-image-hash'),font:has('fonts-metrics-hash'),read,debug:!!gl?.getExtension('WEBGL_debug_renderer_info')});
+                                    gl:has('gl-report-hash'),image:has('gl-image-hash'),font:has('fonts-metrics-hash'),glyph:has('fonts-glyphs-hash'),read,debug:!!gl?.getExtension('WEBGL_debug_renderer_info')});
                             })()
                             """,5500);
                     Log("Level "+web?.Profile.PreferredTrackingPreventionLevel);
