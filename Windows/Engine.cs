@@ -68,7 +68,7 @@ partial class Browser
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
-                if (panes.Contains(p) && p != current) { current = p; input.Text = p.Url; Arrange(); Changed(); }
+                if (panes.Contains(p) && p != current) { current = p; DismissAddress(); Arrange(); Changed(); }
             };
             view.KeyDown += (_, e) =>
             {
@@ -144,7 +144,7 @@ partial class Browser
                 p.Url = c.Source;
                 if (current == p) CheckPopupTab();
                 if (current == p && (storeButton.Visible || StorePackage.ParseId(p.Url) != null)) Arrange();
-                if (current == p && !input.Focused) input.Text = p.Url;
+                if (current == p && !input.Focused) RestoreAddress(p.Url);
                 if (current == p) ToolbarState();
                 Program.Dirty = true;
             };
@@ -379,7 +379,7 @@ partial class Browser
         Uri.TryCreate(s, UriKind.Absolute, out var url) && url.IsFile && !url.IsUnc;
     void Go(string raw)
     {
-        if (Address.Internal(raw.Trim()) != null) { OpenOwn(raw.Trim()); return; }
+        if (Address.Internal(raw.Trim()) != null) { ConsumeAddress(); OpenOwn(raw.Trim()); return; }
         var url = Address.Resolve(raw, data.Engine);
         if (url == "" || !Address.Web(url)) { System.Media.SystemSounds.Beep.Play(); return; }
         Navigate(url);
@@ -387,7 +387,7 @@ partial class Browser
     void Navigate(string url)
     {
         if (Address.Internal(current.Url) != null) { ClearOwn(); current.Title = ""; }
-        matches.Hide(); input.Text = url;
+        current.AddressDraft=null;
         if (current.Url != url) current.ScrollY = 0;
         current.Url = url; DismissAddress();
         if (storeButton.Visible) Arrange();

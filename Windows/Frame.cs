@@ -304,7 +304,7 @@ partial class Browser
         if (keysBar.Count > 3) keysBar[3].Show();
         matches.Hide();
         if (current == null) return;
-        central.Text = current.Url;
+        RestoreAddress(current.Url=="" ? current.AddressDraft ?? "" : current.Url);
         if (current.Url != "") address.Hide();
     }
     void PositionAddress()

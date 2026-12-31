@@ -24,8 +24,8 @@ function Invoke-SetupTest([string]$File) {
 }
 # Pin the published baseline and verify it before invoking it on the disposable runner.
 $old = "$PWD\baseline.exe"
-Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.38/Search-Setup-x64.exe' -OutFile $old
-if ((Get-FileHash $old).Hash -ne '540684203681deb352541c24d4f129da53950fc543c6c28c3f3f9be1a4bef61b') { throw 'Unexpected baseline' }
+Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.39/Search-Setup-x64.exe' -OutFile $old
+if ((Get-FileHash $old).Hash -ne 'bad38c4263cdd8aaafb3fae8d25c618198eee938b8f25cb2beba27de32463e41') { throw 'Unexpected baseline' }
 Invoke-SetupTest $old
 $previous = Start-Process "$dest\Search.exe" -ArgumentList 'https://example.org/' -PassThru
 if (!$previous.WaitForInputIdle(15000)) { throw 'Baseline launch failed' }
@@ -40,7 +40,7 @@ Start-Sleep -Seconds 5
 $updated = Get-Process Search | Where-Object { $_.Path -eq "$dest\Search.exe" }
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
-Write-Host 'Upgrade from Alpha 38, automatic relaunch and restored tab OK'
+Write-Host 'Upgrade from Alpha 39, automatic relaunch and restored tab OK'
 foreach ($phase in @('Reinstall')) {
     Invoke-SetupTest "$PWD\Search-Setup-x64.exe"
     if (!(Test-Path $link)) { throw 'Start menu shortcut not found' }

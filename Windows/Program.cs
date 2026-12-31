@@ -222,9 +222,11 @@ partial class Browser : Form
             field.CharacterEntered += CompleteSite;
             field.TextChanged += (_, _) =>
             {
-                if (field != input || insertingCompletion) return;
+                if (field != input || restoringAddress || insertingCompletion) return;
                 completion = null;
-                if (field.Focused) Suggest();
+                if (!field.Focused || current==null) return;
+                current.AddressDraft=field.TextLength==0 || field.Text==current.Url ? null : field.Text;
+                Suggest();
             };
             field.KeyDown += InputKeys;
             field.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
@@ -485,8 +487,10 @@ partial class Browser : Form
         if (internalPage) RenderOwn();
         if (p.Url == "")
         {
-            if (input.TextLength > 0) input.Clear();
-            if (editingTop || !address.Visible || !input.Focused || !editing) FocusAddress();
+            editingTop=false;
+            RestoreAddress(p.AddressDraft ?? "");
+            if (!address.Visible || !input.Focused || !editing) FocusAddress();
+            else input.SelectAll();
         }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");
@@ -498,6 +502,7 @@ partial class Browser : Form
     }
     void ClosePage(Page p, bool remember = true)
     {
+        p.AddressDraft=null;
         if (remember && !p.Private && !p.Draft && p.Url != "") closed.Push(p);
         if (companion == p) companion = null;
         int index = session.Visible.IndexOf(p);

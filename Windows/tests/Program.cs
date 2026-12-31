@@ -27,6 +27,11 @@ void Check(bool ok, string name)
     try { ReleaseFeed.Latest(feed.Replace("sha256:","other:"),37); throw new Exception("Accepted wrong digest"); }
     catch(InvalidDataException){ Check(true,"Unsupported digest"); }
 }
+var draftPage=new Page{AddressDraft="unsent draft"};
+Check(!System.Text.Json.JsonSerializer.Serialize(draftPage).Contains("unsent draft"),"Unsubmitted words stay in memory");
+Check(draftPage.Copy().AddressDraft==null,"No draft copied between windows");
+draftPage.Url="https://example.com/";
+Check(draftPage.AddressDraft==null,"Navigation clears draft");
 string draftInput="mailto:a+b@example.org?subject=Caf%C3%A9%0D%0ALink&subject=discard&body=x%26y&other=test";
 Check(Webmail.Compose(draftInput,"Gmail")=="https://mail.google.com/mail/?view=cm&fs=1&to=a%2Bb%40example.org&su=Caf%C3%A9%20Link&body=x%26y","Gmail draft");
 Check(Webmail.Compose(draftInput,"Fastmail")!.Contains("subject=Caf%C3%A9%20Link"),"Fastmail draft");

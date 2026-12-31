@@ -34,7 +34,7 @@ partial class Browser
         var target = session.Visible.FirstOrDefault(p => Address.Internal(p.Url) == title && p.Private == current.Private);
         if (target == null)
         {
-            if (IsEmpty(current) && panes.Count == 1) target = current;
+            if (IsEmpty(current) && current.AddressDraft==null && panes.Count == 1) target = current;
             else
             {
                 target = new Page { Profile = session.Profile, Space = session.Space, Private = current.Private };

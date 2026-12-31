@@ -37,17 +37,37 @@ partial class Browser
     }
     void FocusToolbar() => EditAddress(data.Toolbar);
     void FocusAddress() => EditAddress(false);
+    bool restoringAddress;
+    void RestoreAddress(string text)
+    {
+        // Do not submit restored words to the suggestions service. Invalidate
+        // pending results even when the two tabs happen to contain equal text.
+        ++query;
+        completion=null;
+        matches.Hide();
+        restoringAddress=true;
+        try
+        {
+            var other=editingTop ? central : upper;
+            other.Clear();
+            other.ClearUndo();
+            input.Text=text;
+            input.ClearUndo();
+        }
+        finally { restoringAddress=false; }
+    }
+    void ConsumeAddress()
+    {
+        current.AddressDraft=null;
+        DismissAddress();
+    }
     void EditAddress(bool top)
     {
         if (full) FullScreen();
-        if (top != editingTop)
+        if (top != editingTop || !editing)
         {
-            ++query;
-            completion = null;
-            matches.Hide();
-            editingTop = top;
-            input.Text = current.Url;
-            if (top) central.Clear();
+            editingTop=top;
+            RestoreAddress(current.AddressDraft ?? current.Url);
         }
         editing = true;
         PositionAddress();
@@ -116,8 +136,11 @@ partial class Browser
     {
         ++query;
         var item = matches.Visible ? matches.SelectedItem : null;
-        matches.Hide();
-        if(item is ShortcutChoice choice){DismissAddress();choice.Run();return;}
+        var typed=input.Text;
+        var completed=completion;
+        if(item==null && string.IsNullOrWhiteSpace(typed))return;
+        ConsumeAddress();
+        if(item is ShortcutChoice choice){choice.Run();return;}
         if (item is AddressResult result)
         {
             if (result.Tab is not {} tab) Go(result.Link.Url);
@@ -126,13 +149,13 @@ partial class Browser
         }
         if (item is Link x) { Go(x.Url); return; }
         if (item is string term) { Go(data.Engine.Replace("%s", Uri.EscapeDataString(term))); return; }
-        if (!current.Private && completion is { } site && site.Display.Equals(input.Text, StringComparison.OrdinalIgnoreCase))
+        if (!current.Private && completed is { } site && site.Display.Equals(typed, StringComparison.OrdinalIgnoreCase))
         {
             Go(site.Destination);
             return;
         }
-        if (library.SearchSite(input.Text) is string target) { Go(target); return; }
-        switch (input.Text.Trim().ToLowerInvariant())
+        if (library.SearchSite(typed) is string target) { Go(target); return; }
+        switch (typed.Trim().ToLowerInvariant())
         {
             case "send feedback": case "give feedback": case "enviar feedback": Feedback(); break;
             case "settings": case "configurações": Settings(); break;
@@ -142,7 +165,7 @@ partial class Browser
             case "downloads": Downloads(); break;
             case "history": case "histórico": History(); break;
             case "new space": case "novo espaço": NewSpace(); break;
-            default: Go(input.Text); break;
+            default: Go(typed); break;
         }
     }
 

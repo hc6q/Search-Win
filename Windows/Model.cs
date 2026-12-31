@@ -25,6 +25,7 @@ public class Page
         set
         {
             if (url == value) return;
+            AddressDraft=null;
             url = value; hostReady = false; cachedInitial = null;
         }
     }
@@ -46,6 +47,9 @@ public class Page
     public double Zoom { get; set; } = 1;
     public bool Private;
     public bool Draft;
+    // Unsubmitted text never belongs in a saved session or an exported space.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? AddressDraft { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
@@ -70,7 +74,12 @@ public class Page
             return cachedInitial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
         }
     }
-    public Page Copy() => (Page)MemberwiseClone();
+    public Page Copy()
+    {
+        var copy=(Page)MemberwiseClone();
+        copy.AddressDraft=null;
+        return copy;
+    }
 }
 
 public class Session
