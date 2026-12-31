@@ -460,6 +460,19 @@ partial class Browser
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
         CaptureFrame("sidebar-page");
+        var parentPage=current;
+        var parentCore=web;
+        File.WriteAllText(Path.Combine(site,"callback.html"),"""<script>window.opener.postMessage('done','https://fixture.test');window.close()</script>""");
+        library.For("fixture.test").Popups=true;
+        await parentCore.ExecuteScriptAsync("""
+            window.addEventListener('message', e=>{
+              if(e.origin==='https://identity.test' && e.source===window.signin && e.data==='done') document.title='Returned';
+            });
+            window.signin=window.open('https://identity.test/callback.html','login','width=500,height=600');
+            """);
+        await WaitFor(()=>parentCore.DocumentTitle=="Returned" && current==parentPage && live.Values.All(x=>x.Opener!=parentPage));
+        library.For("fixture.test").Popups=false;
+        await parentCore.ExecuteScriptAsync("document.title='Local test'");
         var loadedTab=current;
         var loadedView=web;
         var docs=new Link("Local documentation","https://docs.example/","Work");

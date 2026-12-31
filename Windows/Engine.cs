@@ -33,11 +33,11 @@ partial class Browser
         }
     }
 
-    async Task ShowPage(Page p)
+    async Task ShowPage(Page p, Page? opener = null, CoreWebView2NewWindowRequestedEventArgs? popup = null)
     {
         if (live.TryGetValue(p, out var old)) { old.View.Focus(); return; }
         var view = new WebView2 { DefaultBackgroundColor = paper, AllowExternalDrop = false };
-        var l = live[p] = new Live { View = view };
+        var l = live[p] = new Live { View = view, Opener = opener };
         stage.Controls.Add(view);
         Arrange();
         try
@@ -45,7 +45,7 @@ partial class Browser
             var env = await Program.Engine.Value;
             if (view.IsDisposed) return;
             var options = env.CreateCoreWebView2ControllerOptions();
-            options.ProfileName = p.Private ? "Private" + Guid.NewGuid().ToString("N") : p.Profile;
+            options.ProfileName = opener != null ? live[opener].Core!.Profile.ProfileName : p.Private ? "Private" + Guid.NewGuid().ToString("N") : p.Profile;
             options.IsInPrivateModeEnabled = p.Private;
             await view.EnsureCoreWebView2Async(env, options);
             if (view.IsDisposed) return;
@@ -225,10 +225,30 @@ partial class Browser
             {
                 e.Handled = true;
                 if (e.Uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { Mail(e.Uri, e.IsUserInitiated); return; }
-                if (p == current && (e.IsUserInitiated || Rules(p).Popups) && Address.Web(e.Uri))
+                if (p != current || !(e.IsUserInitiated || Rules(p).Popups)) return;
+                var url = e.Uri;
+                bool blank = url == "about:blank";
+                if (!blank && !Address.Web(url)) return;
+                if (!blank && !e.WindowFeatures.HasSize && !new Uri(url).IdnHost.Equals("accounts.google.com", StringComparison.OrdinalIgnoreCase))
                 {
-                    var url = e.Uri; BeginInvoke(() => { if (p.Private) New(url, true); else OpenLink(url); });
+                    BeginInvoke(() => { if (p.Private) New(url, true); else OpenLink(url); });
+                    return;
                 }
+                // Hand the original window.open request a fresh controller. Replaying
+                // its URL would discard the opener, target name and POST body.
+                var hold = e.GetDeferral();
+                BeginInvoke(new Action(async () =>
+                {
+                    try
+                    {
+                        if (view.IsDisposed || current != p) return;
+                        var child = new Page { Url = url, Private = p.Private, Profile = p.Profile, Space = p.Space };
+                        session.Tabs.Add(child);
+                        await ShowPage(child,p,e);
+                        if (!live.ContainsKey(child)) session.Tabs.Remove(child);
+                    }
+                    finally { hold.Complete(); }
+                }));
             };
             c.DownloadStarting += (_, e) =>
             {
@@ -311,7 +331,26 @@ partial class Browser
             if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
             if (view.IsDisposed) return;
-            LoadDocument(c, l, p.Url);
+            if (popup != null && opener != null)
+            {
+                if (!live.ContainsKey(opener) || !session.Tabs.Contains(p))
+                {
+                    ClosePage(p,false);
+                    return;
+                }
+#if SMOKE
+                c.SetVirtualHostNameToFolderMapping("identity.test",Path.Combine(Program.Root,"fixture"),CoreWebView2HostResourceAccessKind.DenyCors);
+#endif
+                c.WindowCloseRequested += (_,_) => BeginInvoke(() =>
+                {
+                    if (!live.ContainsKey(p)) return;
+                    if (current == p && session.Visible.Contains(opener)) SelectPage(opener);
+                    ClosePage(p,false);
+                });
+                popup.NewWindow = c;
+                if (current == opener) SelectPage(p);
+            }
+            else LoadDocument(c, l, p.Url);
             if (current == p) view.Focus();
         }
         catch (Exception e)
@@ -395,7 +434,7 @@ partial class Browser
         if (!pressure && data.SleepMinutes <= 0) return;
         foreach (var (p, l) in live.ToArray())
         {
-            if (l.Core is not { } c || panes.Contains(p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
+            if (l.Core is not { } c || panes.Contains(p) || live.Values.Any(child => child.Opener == p) || p.Pinned || l.Suspended || l.Loading || l.Downloads > 0 || c.IsDocumentPlayingAudio ||
                 (!pressure && (DateTime.UtcNow - l.Last).TotalMinutes < data.SleepMinutes) || Rules(p).Awake) continue;
             try
             {

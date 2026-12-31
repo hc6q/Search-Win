@@ -118,6 +118,7 @@ static class Program
 sealed class Live
 {
     public required WebView2 View;
+    public Page? Opener;
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public ulong Navigation;
@@ -470,7 +471,8 @@ partial class Browser : Form
         scripts.Remove(p);
         if (live.Remove(p, out var l))
         {
-            if (p.Private) l.Core?.Profile.Delete();
+            if (p.Private && l.Core is {} core && !live.Values.Any(other => other.Core?.Profile.ProfileName == core.Profile.ProfileName))
+                core.Profile.Delete();
             l.Favicon?.Dispose(); l.View.Dispose();
         }
         if (current == p)
