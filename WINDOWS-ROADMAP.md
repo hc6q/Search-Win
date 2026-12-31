@@ -25,3 +25,9 @@ WebView2 158.0.4370.61, quatro processadores lógicos. As medições do laborat�
 - Os resultados de Speedometer, JetStream e MotionMark estão no [relatório anterior](WEB-TESTS.md). Essa rodada não repetiu os três benchmarks.
 
 [Laboratório](https://github.com/hc6q/Search-Win/actions/runs/52910283272) · [Extensões e diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/52910732986) · [Instalador](https://github.com/hc6q/Search-Win/actions/runs/52910933072)
+
+### Reprodução e diagnóstico
+
+O [teste local de streaming](https://github.com/hc6q/Search-Win/actions/runs/52911153941) reproduziu até o fim um vídeo sintético silencioso de seis segundos. O Search registrou 72 quadros em DASH via dash.js e 72 em HLS via hls.js. O vídeo usou H.264 em segmentos MP4 de 160 × 90 pixels. Esse resultado não mede decodificação em alta resolução, DRM, adaptação de qualidade ou streaming comercial. Os reprodutores usados pelo teste não são distribuídos com o aplicativo.
+
+![Diagnóstico de gráficos e mídia em máquina virtual Windows](docs/windows-alpha37/panel-hardware.png)
