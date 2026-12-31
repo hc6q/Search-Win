@@ -1,6 +1,29 @@
-# Search para Windows · Alpha 39
+# Search para Windows · Alpha 40
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.39) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.40) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 40 · Barra de endereço
+
+O port adapta as correções de [rascunhos do original](https://github.com/driceroland/Search/compare/6c3c82f...98ddf035) aos dois campos do Windows.
+
+| Ação | Resultado esperado |
+| --- | --- |
+| Trocar de aba ou de campo | O texto inacabado acompanha apenas a aba de origem. |
+| Pressionar Esc em um site e voltar com Ctrl+L | A edição pode ser retomada. |
+| Abrir o histórico por atalho | A nova aba que continha a pesquisa permanece disponível. |
+| Digitar history e confirmar, ou usar Colar e abrir | O endereço ou comando já usado é descartado. |
+| Selecionar um grupo ou outra aba nas sugestões | A aba de origem fica sem as palavras usadas para escolher o resultado. |
+| Fechar, reabrir, copiar a aba ou reiniciar o Search | Não se restaura o texto não enviado. |
+
+A restauração do texto não solicita sugestões remotas. Ao digitar em abas comuns, continuam valendo as preferências de sugestões do usuário. Os rascunhos não fazem parte do arquivo de sessão.
+
+### Próximas etapas
+
+1. Verificar o percurso completo pelo teclado com várias extensões, incluindo a abertura ao soltar a tecla modificadora.
+2. Comparar a apresentação das pastas de pins e as animações de arraste com o Mac.
+3. Validar troca de monitor em tela cheia, GPU física e reprodução protegida. A assinatura digital segue pendente.
+
+[Testes no Windows](https://github.com/hc6q/Search-Win/actions/runs/53001512217) · [Upgrade da Alpha 39](https://github.com/hc6q/Search-Win/actions/runs/53001574551)
 
 ## Mudanças do original incorporadas na Alpha 39
 
@@ -17,7 +40,7 @@ A referência desta rodada é [6c3c82f](https://github.com/driceroland/Search/co
 
 ### Acompanhamento
 
-O ajuste Smoother speed changes do Mac usa uma preferência privada do WebKit sem equivalente público no WebView2. Permanecem pendentes testes de tela cheia em múltiplos monitores, navegação por gestos, ajustes de acessibilidade da lista de extensões e equivalência visual das pastas. Os commits sobre rascunhos na barra de endereço que chegaram depois da revisão de referência ficam para a próxima comparação.
+O ajuste Smoother speed changes do Mac usa uma preferência privada do WebKit sem equivalente público no WebView2. Permanecem pendentes testes de tela cheia em múltiplos monitores, navegação por gestos, ajustes de acessibilidade da lista de extensões e equivalência visual das pastas.
 
 [Testes do aplicativo](https://github.com/hc6q/Search-Win/actions/runs/52998548212) · [Empacotamento e atualização](https://github.com/hc6q/Search-Win/actions/runs/52998705060)
 
