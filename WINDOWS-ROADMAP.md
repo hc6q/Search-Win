@@ -1,6 +1,32 @@
-# Search para Windows · Alpha 40
+# Search para Windows · Alpha 41
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.40) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.41) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 41 · Atalho de extensões
+
+O comportamento segue a [navegação por teclado do Search original](https://github.com/driceroland/Search/blob/6c3c82f/Sources/Search/Extensions.swift). No Windows o atalho padrão é Ctrl+Shift+E.
+
+| Gesto | Resultado |
+| --- | --- |
+| Pressionar uma vez e soltar | A lista fica aberta. Um novo atalho fecha a lista. |
+| Manter Ctrl e tocar em E novamente | A primeira extensão habilitada com painel, painel lateral ou opções é selecionada. |
+| Continuar tocando em E | A seleção passa pelas extensões disponíveis e volta à primeira. |
+| Manter E pressionado | O navegador ignora as repetições automáticas. |
+| Soltar Shift, mantendo Ctrl | A seleção continua. |
+| Soltar Ctrl após selecionar | Abre o painel escolhido, mesmo se a lista ainda estiver carregando. |
+| Pressionar Esc, trocar de aba ou sair da janela durante a seleção | Cancela a escolha. |
+
+O teste de integração usa três extensões locais num perfil temporário do WebView2. O teste simula os eventos no código do atalho, percorre o menu do Windows e verifica a identidade e o título do painel aberto. Não houve teste com teclado físico ou leitor de tela. Permanecem pendentes a navegação em listas que ultrapassam a altura da tela e a validação com extensões que usam APIs próprias do Chrome.
+
+### Próximas etapas
+
+1. Refinar o visual das pastas de pins e o movimento das abas durante o arraste.
+2. Ampliar a cobertura dos formatos de preferências de extensões.
+3. Validar troca de monitor em tela cheia, GPU física e reprodução protegida. Assinatura de distribuição pendente.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53002366442) · [Instalador e upgrade da Alpha 40](https://github.com/hc6q/Search-Win/actions/runs/53002764127)
+
+![Seleção no menu de extensões durante o teste](docs/windows-alpha41/menu-extension-walk.png)
 
 ## Alpha 40 · Barra de endereço
 
@@ -16,12 +42,6 @@ O port adapta as correções de [rascunhos do original](https://github.com/drice
 | Fechar, reabrir, copiar a aba ou reiniciar o Search | Não se restaura o texto não enviado. |
 
 A restauração do texto não solicita sugestões remotas. Ao digitar em abas comuns, continuam valendo as preferências de sugestões do usuário. Os rascunhos não fazem parte do arquivo de sessão.
-
-### Próximas etapas
-
-1. Verificar o percurso completo pelo teclado com várias extensões, incluindo a abertura ao soltar a tecla modificadora.
-2. Comparar a apresentação das pastas de pins e as animações de arraste com o Mac.
-3. Validar troca de monitor em tela cheia, GPU física e reprodução protegida. A assinatura digital segue pendente.
 
 [Testes no Windows](https://github.com/hc6q/Search-Win/actions/runs/53001512217) · [Upgrade da Alpha 39](https://github.com/hc6q/Search-Win/actions/runs/53001574551)
 
