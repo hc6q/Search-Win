@@ -28,6 +28,10 @@ O [endereço oficial do Basemark Web 3.0](https://web.basemark.com/) redireciono
 - [Acid3](http://acid3.acidtests.org/) registrou **96/100** nas duas rodadas. O texto sobreposto na primeira captura desapareceu após a mudança do bloqueador para folhas de estilo adotadas pelo documento. Restaram os casos 22, 23, 25 e 35, relacionados a nomes de elementos, namespaces, tipos de documento e `:first-child`. A indicação de 100/100 nas instruções do site é a meta. A leitura do elemento de pontuação foi 96.
 - Nas páginas de [navegador](https://onlinehardwaretester.com/browser-tester/) e [GPU](https://onlinehardwaretester.com/gpu-tester/) do Online Hardware Tester, verificamos diretamente as APIs do motor. WebGL 2 criou contexto. WebAssembly, WebUSB e VideoDecoder estavam presentes. A API WebGPU existia, mas a solicitação de adaptador não retornou um dispositivo utilizável. O BrowserLeaks indicou renderização por software. A presença de WebUSB não confirma acesso a periféricos.
 
+| Acid3 antes | Acid3 após a alteração |
+|---|---|
+| ![Sobreposição no título e ausência dos blocos](docs/windows-alpha33/acid-before.png) | ![Título e pontuação legíveis com os blocos de cor](docs/windows-alpha33/acid.png) |
+
 ### Amostra dos Web Platform Tests
 
 Resultados da segunda rodada. A contagem usa somente as linhas de resultado de cada caso. As linhas internas de asserções da primeira coleta foram descartadas.
