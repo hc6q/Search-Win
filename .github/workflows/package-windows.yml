@@ -13,8 +13,8 @@ jobs:
     permissions:
       contents: write
     env:
-      SOURCE_REV: 5ba6033188ffcc21db8b75ed7e3263aebe2199ba
-      RELEASE_TAG: windows-v0.1.0-alpha.45
+      SOURCE_REV: 4732d1dbd8b145858df70a2254d04ee97e4375d4
+      RELEASE_TAG: windows-v0.1.0-alpha.46
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,7 +41,7 @@ jobs:
             if ((Test-Path "$dest/coreclr.dll") -ne ($variant -eq 'full')) { throw 'Incorrect runtime' }
             Compress-Archive -Path $dest -DestinationPath "Search-Windows-x64$suffix.zip"
           }
-          ./Windows/installer/Build.ps1 -Alpha 45
+          ./Windows/installer/Build.ps1 -Alpha 46
           Get-ChildItem *.zip, Search-Setup-x64.exe | ForEach-Object {
             (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
           } | Tee-Object -FilePath SHA256SUMS.txt
@@ -53,3 +53,8 @@ jobs:
           $draft = gh release view $env:RELEASE_TAG --json isDraft,targetCommitish,assets | ConvertFrom-Json
           if (!$draft.isDraft -or $draft.targetCommitish -ne $env:SOURCE_REV -or $draft.assets.Count) { throw 'Expected empty draft on selected revision' }
           gh release upload $env:RELEASE_TAG Search-Windows-x64.zip Search-Windows-x64-light.zip Search-Setup-x64.exe SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Setup-UI
+          path: progress.png
