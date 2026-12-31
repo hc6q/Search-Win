@@ -76,7 +76,8 @@ public class DropInput {
 }
 '@ -ReferencedAssemblies System.Drawing.Primitives
 function Test-InteractivePrompt([bool]$Confirm) {
-    $process = Start-Process "$PWD\Search-Setup-x64.exe" -PassThru
+    $log = "$PWD\interactive.log"
+    $process = Start-Process "$PWD\Search-Setup-x64.exe" -ArgumentList "/LOG=$log" -PassThru
     for ($i=0; $i -lt 120; $i++) {
         Start-Sleep -Milliseconds 250
         $prompt = Get-Process DropPrompt -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
@@ -105,7 +106,13 @@ function Test-InteractivePrompt([bool]$Confirm) {
         Send-Pointer 513 19 17
         Send-Pointer 514 19 17
     }
-    if (!$prompt.WaitForExit(10000) -or !$process.WaitForExit(90000)) { throw 'Interactive setup timeout' }
+    if (!$prompt.WaitForExit(10000)) { throw 'Prompt timeout' }
+    Write-Host "Drop returned $($prompt.ExitCode)"
+    if (!$process.WaitForExit(45000)) {
+        Get-Content $log -Tail 22
+        Get-Process | Where-Object MainWindowTitle | Select-Object ProcessName, MainWindowTitle | Out-Host
+        throw 'Interactive setup timeout'
+    }
     Write-Host "Prompt status $($prompt.ExitCode), installer status $($process.ExitCode), confirmed $Confirm"
     if (!$Confirm) {
         if ($prompt.ExitCode -ne 0 -or (Test-Path "$dest\Search.exe")) { throw 'Cancel installed Search' }

@@ -13,7 +13,7 @@ DefaultDirName={localappdata}\Programs\SearchWin
 DisableDirPage=yes
 ShowLanguageDialog=no
 DisableWelcomePage=yes
-DisableReadyPage=yes
+DisableReadyPage=no
 DisableFinishedPage=yes
 DisableStartupPrompt=yes
 DisableProgramGroupPage=yes
@@ -66,6 +66,15 @@ begin
   CreateDesktop := Code = 102;
   if not Result and (Code <> 0) then
     MsgBox('Search Installer (' + IntToStr(Code) + ')', mbError, MB_OK);
+end;
+
+// Inno retains a confirmation page when all pre-install pages are disabled.
+// Only advance the ready page after the interactive prompt explicitly succeeded.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  Log('Search page ' + IntToStr(CurPageID));
+  if not WizardSilent and (CurPageID = wpReady) then
+    PostMessage(WizardForm.NextButton.Handle, $00F5, 0, 0);
 end;
 
 procedure InitializeWizard;
