@@ -66,6 +66,13 @@ partial class Browser
             matches.Items.Add(new Link(Address.Host(target), target));
             PlaceSuggestions(); return;
         }
+        if(s.StartsWith("move",StringComparison.OrdinalIgnoreCase) || s.StartsWith("group",StringComparison.OrdinalIgnoreCase) || s.StartsWith("remove",StringComparison.OrdinalIgnoreCase))
+        {
+            var words=s.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+            foreach(var option in GroupChoices(current).Where(x=>words.All(w=>x.Text.Contains(w,StringComparison.OrdinalIgnoreCase))))
+                matches.Items.Add(option);
+            if(matches.Items.Count>0){ PlaceSuggestions(); return; }
+        }
         var results = AddressResult.Find(s,session,current,library);
         matches.Items.AddRange(results);
         PlaceSuggestions();
@@ -110,6 +117,7 @@ partial class Browser
         ++query;
         var item = matches.Visible ? matches.SelectedItem : null;
         matches.Hide();
+        if(item is ShortcutChoice choice){DismissAddress();choice.Run();return;}
         if (item is AddressResult result)
         {
             if (result.Tab is not {} tab) Go(result.Link.Url);
@@ -126,6 +134,7 @@ partial class Browser
         if (library.SearchSite(input.Text) is string target) { Go(target); return; }
         switch (input.Text.Trim().ToLowerInvariant())
         {
+            case "send feedback": case "give feedback": case "enviar feedback": Feedback(); break;
             case "settings": case "configurações": Settings(); break;
             case "new tab": case "nova aba": New(); break;
             case "new private tab": case "aba privada": New("", true); break;
@@ -154,7 +163,8 @@ partial class Browser
         Bind(S | Keys.W, "Fechar janela", Close);
         Bind(S | Keys.T, "Reabrir aba", () => { if (closed.TryPop(out var p)) { session.Tabs.Add(p); SelectPage(p); } });
         Bind(C | Keys.L, "Endereço", FocusToolbar);
-        Bind(C | Keys.K, "Localizar aba", () => Pick("Abas", session.Tabs, p => p.Profile + " / " + p.Space + "    " + p.Label + "  " + p.Url, SelectPage));
+        Bind(C | Keys.K, "Localizar aba", SearchTabs);
+        Bind(S | Keys.E, "Extensions", StartExtensionWalk);
         Bind(C | Keys.D, "Duplicar aba", () => New(current.Url, current.Private));
         Bind(A | Keys.S, "Icons Only", ToggleIcons);
         Bind(C | Keys.Tab, "Próxima aba", () => Cycle(1));
@@ -209,6 +219,8 @@ partial class Browser
     {
         action = () => { };
         if (current == null) return false;
+        if(key==(Keys.Control|Keys.Z) && undoGroup!=null && !input.Focused && !central.Focused && own==null && active?.View.ContainsFocus!=true)
+        { action=UndoGroup;return true; }
         if (commands.TryGetValue(key, out var entry)) { action = entry.action; return true; }
         int digit = (int)(key & Keys.KeyCode) - (int)Keys.D1;
         if (digit is >= 0 and < 9)
@@ -293,6 +305,7 @@ partial class Browser
         }
         else
         {
+            if(HorizontalFolder(p))Item(FoldedGroup(p)?"Unfold Folder":"Fold Folder",()=>ToggleGroup(p));
             if (p.Home != "" && p.Home != p.Url) Item("Back to Pinned Page", () => { SelectPage(p); Navigate(p.Home); });
             Item("Replace Pinned Page with Current URL", () => p.Home = p.Url, p.Home != p.Url);
             Item(p.PinRow ? "Show Pin as Square" : "Show Pin as Row", () => p.PinRow = !p.PinRow);
@@ -373,6 +386,11 @@ partial class Browser
         Rule(m);
         Entry(m, "Edit Space…", EditSpace).Tag = "paintbrush";
         Entry(m, "New Space…", NewSpace);
+        if(index>1)
+        {
+            var remove=Branch(m,"Delete Space…");
+            foreach(var name in SpaceNames())Entry(remove,name,()=>DeleteSpace(name));
+        }
         Entry(m, "Export Space…", ExportSpace);
         Entry(m, "Import Space…", ImportSpace);
         Rule(m);

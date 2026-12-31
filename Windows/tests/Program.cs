@@ -82,6 +82,10 @@ try
     state.Save(path);
     Check(!State.Load(path).Windows[0].SideIcons,"Final save replaces autosave");
     Check(!File.ReadAllText(path).Contains("private"), "private serialization");
+    File.Copy(path,path+".tmp");
+    File.WriteAllText(path,"{");
+    Check(State.Load(path).Windows.Single().Tabs.Count==4,"Restore complete pending session");
+    File.Move(path+".tmp",path,true);
     var restored = State.Load(path);
     Check(restored.Windows[0].Tabs[1].ScrollY==810 && restored.Windows[0].Dividers.SequenceEqual([.61]),"scroll and divider restore");
     Check(restored.Windows[0].Tabs.Count == 4 && restored.Windows[0].Tabs[1].Pinned, "restore");
@@ -239,7 +243,8 @@ ImportTests.Run(Check);
     var mac=Transfer.ReadBundle("""{"format":"search-spaces","version":1,"profiles":[{"name":"Mac","spaces":[{"name":"Study","colour":1,"icon":"book"},{"name":"Unknown","colour":99,"icon":"invalid"},{"name":"Old"}]}]}""");
     Check(mac[0].Look==new SpaceLook("reader",0x3384ee) && mac[1].Look==null && mac[2].Look==null,"Mac palette and legacy fallback");
     var settings23=new State();
-    Transfer.Apply(Transfer.Settings(new State{WindowButtonsRight=true,Toolbar=true,ReduceAnimations=true},new Session()),settings23,new Session());
+    Transfer.Apply(Transfer.Settings(new State{WindowButtonsRight=true,Toolbar=true,ReduceAnimations=true,HorizontalPinFolders=true,BookmarksInIcons=false},new Session()),settings23,new Session());
+    Check(settings23.HorizontalPinFolders && !settings23.BookmarksInIcons,"Transfer compact bookmarks and pin folders");
     Check(settings23.ReduceAnimations,"Transfer reduced motion");
     Check(settings23.WindowButtonsRight && settings23.Toolbar,"Transfer window buttons and toolbar");
     foreach(var (symbol,_) in SpacePalette.SpaceIcons)

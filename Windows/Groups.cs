@@ -4,22 +4,26 @@ partial class Browser
 {
     readonly HashSet<(string Profile, string Space, string Group)> foldedGroups = [];
     (string, string, string) GroupId(Page p) => (p.Profile, p.Space, p.Group);
-    bool FoldedGroup(Page page) => !page.Pinned && page.Group != "" && foldedGroups.Contains(GroupId(page));
+    readonly HashSet<(string Profile,string Space,string Group)> foldedPins=[];
+    bool HorizontalFolder(Page p)=>!session.Side && data.HorizontalPinFolders && p.Pinned && p.PinRow && p.Group!="";
+    bool FoldedGroup(Page page) => page.Pinned ? HorizontalFolder(page) && foldedPins.Contains(GroupId(page)) :
+        page.Group != "" && foldedGroups.Contains(GroupId(page));
     List<Page> DisplayGroups(List<Page> pages)
     {
-        if (foldedGroups.Count == 0) return pages;
-        var seen = new HashSet<string>();
+        if (foldedGroups.Count == 0 && foldedPins.Count==0) return pages;
+        var seen = new HashSet<(bool,string)>();
         var shown = new List<Page>();
         foreach (var page in pages)
         {
             if (!FoldedGroup(page)) { shown.Add(page); continue; }
-            if (seen.Add(page.Group)) shown.Add(FoldedGroup(current) && current.Group == page.Group ? current : page);
+            if (seen.Add((page.Pinned,page.Group))) shown.Add(page.Pinned==current.Pinned && FoldedGroup(current) && current.Group == page.Group ? current : page);
         }
         return shown;
     }
     void ToggleGroup(Page page)
     {
-        if (!foldedGroups.Remove(GroupId(page))) foldedGroups.Add(GroupId(page));
+        var set=page.Pinned ? foldedPins : foldedGroups;
+        if (!set.Remove(GroupId(page))) set.Add(GroupId(page));
         RefreshTabs();
     }
     void GroupCommands(ToolStrip parent)

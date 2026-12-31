@@ -214,6 +214,19 @@ partial class Browser
         if(tabs.IsLanding)throw new Exception("Reduced motion drag");
         tabs.TestDrag(6,4,false); tabs.TestDrag(6,4,true);
         data.ReduceAnimations = false;
+        var previousLayout=(session.Side,session.SideIcons,data.BookmarksBar,data.BookmarksInIcons,data.HorizontalPinFolders);
+        session.Side=session.SideIcons=data.BookmarksBar=true;
+        data.BookmarksInIcons=false; LayoutFrame();
+        if(favorites.Visible)throw new Exception("Compact bookmarks visible");
+        data.BookmarksInIcons=true; LayoutFrame();
+        if(!favorites.Visible)throw new Exception("Compact bookmarks hidden");
+        session.Side=false;data.HorizontalPinFolders=true;
+        var testPins=new List<Page>{new(){Pinned=true,PinRow=true,Group="Test"},new(){Pinned=true,PinRow=true,Group="Test"}};
+        ToggleGroup(testPins[0]);
+        if(DisplayGroups(testPins).Count!=1)throw new Exception("Horizontal folder");
+        ToggleGroup(testPins[0]);
+        (session.Side,session.SideIcons,data.BookmarksBar,data.BookmarksInIcons,data.HorizontalPinFolders)=previousLayout;
+        LayoutFrame();
         var beforeCancel=session.Tabs.ToArray();
         tabs.TestCancelClose(4);
         if(!session.Tabs.SequenceEqual(beforeCancel)) throw new Exception("Cancelled close changed tabs");
@@ -398,6 +411,11 @@ partial class Browser
         data.Toolbar=true;LayoutFrame();
         if(pinKeys.Count!=1 || pinKeys[0].Left<keysBar[3].Right)throw new Exception("Extension pin overlap");
         CaptureFrame("sidebar-extension");
+        StartExtensionWalk();
+        await WaitFor(()=>walkMenu!=null);
+        if(!walkTargets.Values.Contains(extension.Id))throw new Exception("Extension shortcut list");
+        walkMenu!.Close();
+        if(walkSteps!=0)throw new Exception("Extension shortcut reset");
         var actions=await OpenExtensions(pinKeys[0],extension.Id,true)??throw new Exception("No extension menu");
         if(!actions.Items.OfType<ToolStripMenuItem>().Any(i=>i.Text=="Options…" && i.Enabled))throw new Exception("No options command");
         actions.Update();
@@ -631,6 +649,14 @@ partial class Browser
         if (!central.Focused || editingTop || central.TextLength != 0) throw new Exception("Central search");
         (session.Side,data.Toolbar,data.WindowButtonsRight,data.Theme)=beforeBar;
         Theme(); LayoutFrame();
+        loadedTab.Group="Reading";
+        FocusAddress(); input.Text="move reading";
+        if(matches.Items.Count!=1 || matches.Items[0] is not ShortcutChoice)throw new Exception("Missing group suggestion");
+        matches.SelectedIndex=0; Accept();
+        if(searchTab.Group!="Reading")throw new Exception("Address group move");
+        UndoGroup();
+        if(searchTab.Group!="")throw new Exception("Undo address group move");
+        loadedTab.Group="";
         FocusAddress();input.Text="loacl";
         if(!matches.Visible || matches.Items.Count<3 || matches.Items[0] is not AddressResult hit || hit.Tab!=loadedTab)
             throw new Exception("Local tab suggestions");

@@ -382,7 +382,7 @@ sealed partial class TabStrip : Panel
             if (pin || plus && !vertical) return;
             int indent = Cards && !plus && p!.Url == "" && p.Title == "" && !p.Private ? 10 : 33;
             var label = new Rectangle(cell.X + U(indent), cell.Top, cell.Width - U(indent + (loading ? 28 : 10)), cell.Height);
-            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Group == "" ? "" : p.Group + "  /  ") + p.Label;
+            string text = plus ? "New tab" : Folded?.Invoke(p!) == true ? "›  " + p!.Group : (p!.Group == "" || p.Pinned && !vertical && !Program.Data.HorizontalPinFolders ? "" : p.Group + "  /  ") + p.Label;
             InterfaceText.Draw(g, text, font, label, color, flags, hot && !plus && !loading ? U(16) : 0);
             if (loading && !hot) Ring(g,i,new Rectangle(cell.Right-U(20),mid-U(5),U(10),U(10)),muted);
             if (hot && !plus)

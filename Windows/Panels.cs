@@ -85,6 +85,10 @@ partial class Browser
     void Pick<T>(string title, IEnumerable<T> source, Func<T, string> label, Action<T> choose, Action<T>? delete = null,
         params (string name, Action action)[] extras)
     {
+        PickAt(0,title,source,label,choose,delete,extras);
+    }
+    void PickAt<T>(int initial,string title, IEnumerable<T> source, Func<T,string> label,Action<T> choose,Action<T>? delete=null,params (string name,Action action)[] extras)
+    {
         const int rowHeight = 34, top = 104, area = 340;
         using var f = Dialog(title, top + area + 18);
         var search = new PromptBox { Prompt = "Search", ForeColor = ink, BackColor = paper };
@@ -115,7 +119,7 @@ partial class Browser
             filtered = source.Where(x => label(x).Contains(search.Text, StringComparison.CurrentCultureIgnoreCase)).ToList();
             list.BeginUpdate(); list.Items.Clear();
             list.Items.AddRange(filtered.Select(label).ToArray());
-            if (filtered.Count > 0) list.SelectedIndex = 0;
+            if (filtered.Count > 0) list.SelectedIndex = search.TextLength==0 ? Math.Min(initial,filtered.Count-1) : 0;
             list.EndUpdate();
             empty.Text = search.TextLength > 0 ? "Nothing matches." : "Nothing yet.";
             empty.Visible = filtered.Count == 0; list.Visible = filtered.Count > 0;
@@ -199,7 +203,10 @@ partial class Browser
     {
         if (web is not { } c) return;
         using var d = new SaveFileDialog { Filter = "PDF|*.pdf" };
-        if (d.ShowDialog(this) == DialogResult.OK && !await c.PrintToPdfAsync(d.FileName)) MessageBox.Show("Falha ao gerar PDF.");
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        var settings=c.Environment.CreatePrintSettings();
+        settings.MarginTop=settings.MarginBottom=settings.MarginLeft=settings.MarginRight=.25;
+        if(!await c.PrintToPdfAsync(d.FileName,settings)) MessageBox.Show("Falha ao gerar PDF.");
     }
     void Hidden()
     {
@@ -301,6 +308,8 @@ partial class Browser
         Toggle(2, "Show Toolbar", data.Toolbar, () => data.Toolbar = !data.Toolbar);
         Toggle(2, "Reduce animations", data.ReduceAnimations, () => data.ReduceAnimations = !data.ReduceAnimations);
         Toggle(2, "Show pages as cards", data.Cards, () => data.Cards = !data.Cards);
+        Toggle(2, "Bookmarks in the column of icons", data.BookmarksInIcons, () => data.BookmarksInIcons=!data.BookmarksInIcons);
+        Toggle(6, "Show pin folders in the horizontal tab bar", data.HorizontalPinFolders, () => data.HorizontalPinFolders=!data.HorizontalPinFolders);
         Toggle(2, "Bookmarks bar", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
         Item(2, "Appearance · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));
         Item(3, "Choose a background image", () =>

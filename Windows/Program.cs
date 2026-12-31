@@ -19,6 +19,8 @@ static class Program
     public static readonly Lazy<Task<CoreWebView2Environment>> Engine = new(() =>
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Root, "Web"), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true }));
     public static bool Dirty;
+    static Browser? lastActive;
+    static List<Session> SnapshotWindows() => Open.OrderBy(b=>b==lastActive).Select(b=>b.Snapshot()).ToList();
     static Task pendingWrite = Task.CompletedTask;
     static bool reportedWriteError;
     public static async void AutoSave()
@@ -26,7 +28,7 @@ static class Program
         if (!Dirty || Open.Count == 0 || !pendingWrite.IsCompleted) return;
         try
         {
-            Data.Windows = Open.Select(b => b.Snapshot()).ToList();
+            Data.Windows = SnapshotWindows();
             pendingWrite = Data.SaveAsync(FileName);
             Dirty = false;
             await pendingWrite;
@@ -45,7 +47,7 @@ static class Program
         // Closing the last window must commit the newest state after any queued write.
         try { pendingWrite.GetAwaiter().GetResult(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); } // Retry with the latest snapshot below.
-        Data.Windows = Open.Select(b => b.Snapshot()).ToList();
+        Data.Windows = SnapshotWindows();
         try { Data.Save(FileName); Dirty = false; return true; }
         catch (Exception e) { Dirty = true; MessageBox.Show(e.Message, "Falha ao salvar sessão"); return false; }
     }
@@ -53,10 +55,15 @@ static class Program
     {
         var b = new Browser(saved ?? new());
         Open.Add(b);
+        b.Activated += (_,_)=>{ lastActive=b; Dirty=true; };
+        b.FormClosed += (_,_)=>{ if(lastActive==b)lastActive=null; };
         b.FormClosing += (_, e) =>
         {
             if (e.Cancel) return;
-            if (Open.Count == 1 && !Updates.Restarting) Save();
+            if (!Updates.Restarting && (Open.Count==1 || e.CloseReason==CloseReason.ApplicationExitCall)) Save();
+        };
+        b.FormClosed += (_,_) =>
+        {
             bool first = Open[0] == b;
             Open.Remove(b);
             if (first && Open.Count > 0)
@@ -227,18 +234,32 @@ partial class Browser : Form
         matches.Hide();
         tabs.Folded = FoldedGroup;
         tabs.Details = HeapSize;
+        Deactivate += (_,_)=>StopWalk();
         tabs.Choose += (p, button) =>
         {
             if (button == MouseButtons.Middle) ClosePage(p);
             else if (button == MouseButtons.Right) TabMenu(p);
             else if (FoldedGroup(p)) ToggleGroup(p);
+            else if (HorizontalFolder(p) && p==current) ToggleGroup(p);
             else if (p == current) FocusAddress();
             else SelectPage(p);
         };
         tabs.Divide += p => Split(p);
         tabs.Reorder += (from, to) =>
         {
+            if(from.Private && to.Pinned)return;
             int destination = session.Tabs.IndexOf(to);
+            if(!session.Side && data.HorizontalPinFolders && (HorizontalFolder(from) || HorizontalFolder(to)))
+            {
+                int index=session.Tabs.IndexOf(from);
+                var previous=(from.Pinned,from.PinRow,from.Group);
+                from.Group=HorizontalFolder(to)?to.Group:"";
+                undoGroup=()=>{
+                    if(!session.Tabs.Remove(from))return;
+                    (from.Pinned,from.PinRow,from.Group)=previous;
+                    session.Tabs.Insert(Math.Min(index,session.Tabs.Count),from); Changed();
+                };
+            }
             session.Tabs.Remove(from); from.Pinned = to.Pinned; from.PinRow = to.PinRow;
             session.Tabs.Insert(destination, from); Changed();
         };
@@ -331,7 +352,8 @@ partial class Browser : Form
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
         if (full) toolbar.Visible = false;
-        favorites.Visible = data.BookmarksBar && !full;
+        bool showBookmarks=data.BookmarksBar && (!Compact || data.BookmarksInIcons);
+        favorites.Visible = showBookmarks && !full;
         if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; PageEdges(); return; }
         int pad = data.Cards ? Px(8) : 0;
         int rail = side ? column : 0;
@@ -372,7 +394,7 @@ partial class Browser : Form
         if (session.Folded) { rail = 0; top = title; }
         ToolbarLayout(side && !session.RightSide ? rail : pad, top, w - rail - (rail == 0 ? 2 : 1) * pad);
         if (data.Toolbar) top += Px(40);
-        if (data.BookmarksBar)
+        if (showBookmarks)
         {
             favorites.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), Px(29));
             top += Px(29);

@@ -198,6 +198,8 @@ public class State
     public bool HomeGrid { get; set; } = true;
     public bool LiveFolders { get; set; } = true;
     public bool AutoUpdates { get; set; } = true;
+    public bool BookmarksInIcons { get; set; } = true;
+    public bool HorizontalPinFolders { get; set; }
     public bool ReduceAnimations { get; set; }
     public bool WindowButtonsRight { get; set; }
     public bool Toolbar { get; set; }
@@ -221,8 +223,19 @@ public class State
     public int SleepMinutes { get; set; } = 15;
     public List<string> Blocked { get; set; } = [];
     public Dictionary<string, string> Shortcuts { get; set; } = [];
-    public static State Load(string path) => File.Exists(path)
-        ? JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? new() : new();
+    public static State Load(string path)
+    {
+        for(int attempt=0;;attempt++)
+        {
+            try { return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? throw new JsonException("Empty session"); }
+            catch(FileNotFoundException) when(!File.Exists(path+".tmp")) { return new(); }
+            catch(IOException) when(attempt<3) { Thread.Sleep(50*(attempt+1)); }
+            catch(Exception ex) when((ex is IOException or JsonException) && File.Exists(path+".tmp"))
+            {
+                return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path+".tmp")) ?? throw new JsonException("Empty recovery session");
+            }
+        }
+    }
     public void Save(string path) => Write(path, JsonSerializer.SerializeToUtf8Bytes(this));
     public Task SaveAsync(string path)
     {
@@ -232,7 +245,11 @@ public class State
     }
     static void Write(string path, byte[] snapshot)
     {
-        File.WriteAllBytes(path + ".tmp", snapshot);
+        using(var file=new FileStream(path+".tmp",FileMode.Create,FileAccess.Write,FileShare.None))
+        {
+            file.Write(snapshot);
+            file.Flush(true);
+        }
         File.Move(path + ".tmp", path, true);
     }
 }

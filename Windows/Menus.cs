@@ -236,6 +236,8 @@ partial class Browser
         CommandItem(edit, "Find Previous", "Resultado anterior", web != null);
         var view = Branch(menu, "View");
         PanelMenu(view); GroupCommands(view);
+        Entry(view,"Undo Group Move",UndoGroup,enabled:undoGroup!=null);
+        CommandItem(view,"Extensions…","Extensions");
         MediaMenu(view);
         Entry(view, "Show JavaScript Memory on Hover", () => { data.MemoryHint = !data.MemoryHint; Program.Dirty = true; }, check: data.MemoryHint);
         if (web != null && current.Host != "")
@@ -344,6 +346,7 @@ partial class Browser
         Entry(help, "About Search", () => { settingsSection = 11; Settings(); });
         Entry(help, "What's New…", () => { settingsSection = 0; Settings(); });
         Entry(help, "Passwords…", () => { settingsSection = 7; Settings(); });
+        Entry(help, "Send Feedback…", Feedback);
         Entry(help, Updates.Label, () => Updates.Check());
         Entry(help, "Quit Search", () => { if (!data.ConfirmQuit || Confirm("Quit Search?")) Application.Exit(); });
         Entry(menu, "Extensions…", Extensions);

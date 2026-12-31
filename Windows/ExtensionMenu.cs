@@ -259,6 +259,7 @@ partial class Browser
                 await ShowExtension(profile, ext, target, pages.Popup == null, anchor, pages.Popup == null && pages.Side != null); return null;
             }
             ToolStrip sub = shortcut == null ? Branch(menu, ext.Name + (enabled ? "" : " · Off")) : menu;
+            if(shortcut==null && enabled && (pages.Popup ?? pages.Side ?? pages.Options)!=null) menu.Items[^1].AccessibleDescription=id;
             if (shortcut != null) { Entry(sub, ext.Name, enabled: false); Rule(sub); }
             void Open(Uri? uri, bool options) { if (uri != null) ExtensionTask(() => ShowExtension(profile, ext, uri, options, anchor)); }
             Entry(sub, "Open panel", () => Open(pages.Popup, false), enabled: enabled && pages.Popup != null).Tag = "window";

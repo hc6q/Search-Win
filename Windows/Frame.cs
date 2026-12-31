@@ -342,6 +342,7 @@ partial class Browser : IMessageFilter
 {
     bool IMessageFilter.PreFilterMessage(ref Message m)
     {
+        if(WalkMessage(m))return true;
         if (m.Msg is not (0x200 or 0x201) || full || !ContainsFocus || WindowState != FormWindowState.Normal || !Visible) return false;
         Point pos = PointToClient(Cursor.Position);
         if (!ClientRectangle.Contains(pos)) return false;
