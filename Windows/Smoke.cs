@@ -971,6 +971,7 @@ partial class Browser
             if(retry==100)throw new Exception("Extension content script");
             await Task.Delay(50);
         }
+        if (current.Url!=web.Source || active!.Failure!=null) throw new Exception($"Superseded navigation {current.Url} vs {web.Source}");
         await web.ExecuteScriptAsync("scrollTo(0,640)");
         await WaitFor(()=>Math.Abs(current.ScrollY-640)<2);
         if(Snapshot().Tabs.Single().ScrollY<638)throw new Exception("Scroll snapshot");

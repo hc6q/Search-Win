@@ -196,7 +196,8 @@ partial class Browser
                 {
                     l.Loading = false; tabs.RedrawPage(p);
                     if (!e.IsSuccess && !l.Preview && Address.Web(requested) && e.HttpStatusCode == 0 &&
-                        e.WebErrorStatus is not (CoreWebView2WebErrorStatus.OperationCanceled or
+                        // WebView2 also reports ConnectionAborted for a superseded URL or download.
+                        e.WebErrorStatus is not (CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted or
                             CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired or
                             CoreWebView2WebErrorStatus.ValidProxyAuthenticationRequired))
                         ShowConnectionError(p,l,requested,e.WebErrorStatus);
