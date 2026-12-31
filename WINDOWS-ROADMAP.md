@@ -1,6 +1,28 @@
-# Search para Windows · Alpha 41
+# Search para Windows · Alpha 42
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.41) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.42) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 42 · Pastas de pins e arraste
+
+Na lateral expandida, clique na pasta para alternar entre o cabeçalho e a lista completa. O botão direito permite renomear a pasta, desagrupar os pins ou escolher uma página. Desagrupar mantém as páginas fixadas. O modo compacto mostra os ícones individuais. Para usar as pastas na horizontal, marque **Show pin folders in the horizontal tab bar** nas configurações.
+
+Arraste uma aba até o cabeçalho para fixá-la na pasta, inclusive quando estiver fechada. O navegador impede a fixação de abas privadas. Ao soltar, a posição e o tamanho da aba seguem uma mola amortecida durante 200 ms, com resposta de 0,30 s e amortecimento de 0,86. Reduzir animações elimina essa transição.
+
+| Área | Entrega | Próximo passo |
+| --- | --- | --- |
+| Pastas e arraste | Cabeçalho, contador, menu, recuo, guia lateral e arraste de uma aba para a pasta | Mover a pasta inteira e memorizar o estado recolhido ao reiniciar |
+| Preferências de extensões | Grupos com até quatro níveis, nomes em PascalCase e mais opções de editor, leitura, barra lateral e acessibilidade | Validar formatos específicos de outras extensões e informar campos incompatíveis |
+| Fidelidade visual | Novos indicadores de pasta e movimento ao soltar a aba | Comparar lado a lado com o macOS em escalas de 125% e 150% e revisar a troca de monitor em tela cheia |
+
+O backup usa uma lista de chaves conhecidas em storage.local e, quando disponível, storage.sync. O teste verifica a restauração de settings.appearance.UI.Editor.ShowMinimap, a exclusão de campos desconhecidos e a preservação dos valores locais fora da lista. A cobertura de extensões continua parcial. Permanecem pendentes os testes com GPU física, reprodução protegida e assinatura de distribuição.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53004264767) · [Instalador e atualização da Alpha 41](https://github.com/hc6q/Search-Win/actions/runs/53004324361)
+
+![Pasta aberta na lateral](docs/windows-alpha42/panel-folders-sidebar.png)
+
+![Pasta fechada após receber a aba](docs/windows-alpha42/panel-folders-closed.png)
+
+![Pasta na barra horizontal](docs/windows-alpha42/panel-folders-horizontal.png)
 
 ## Alpha 41 · Atalho de extensões
 
@@ -17,12 +39,6 @@ O comportamento segue a [navegação por teclado do Search original](https://git
 | Pressionar Esc, trocar de aba ou sair da janela durante a seleção | Cancela a escolha. |
 
 O teste de integração usa três extensões locais num perfil temporário do WebView2. O teste simula os eventos no código do atalho, percorre o menu do Windows e verifica a identidade e o título do painel aberto. Não houve teste com teclado físico ou leitor de tela. Permanecem pendentes a navegação em listas que ultrapassam a altura da tela e a validação com extensões que usam APIs próprias do Chrome.
-
-### Próximas etapas
-
-1. Refinar o visual das pastas de pins e o movimento das abas durante o arraste.
-2. Ampliar a cobertura dos formatos de preferências de extensões.
-3. Validar troca de monitor em tela cheia, GPU física e reprodução protegida. Assinatura de distribuição pendente.
 
 [Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53002366442) · [Instalador e upgrade da Alpha 40](https://github.com/hc6q/Search-Win/actions/runs/53002764127)
 
