@@ -4,7 +4,7 @@ namespace Search;
 partial class Browser
 {
     // Slide one native container over the page. Never resize the web content per frame.
-    readonly Panel chrome = new();
+    readonly BufferedPanel chrome = new();
     readonly System.Windows.Forms.Timer edgeTimer = new();
     double shownFraction, startFraction;
     long movingSince, atEdge, away;
@@ -51,6 +51,7 @@ partial class Browser
         shownFraction = 0;
         if (trackingFold) PositionFold();
     }
+    int RailTop => session.Side && data.WindowButtonsRight && !full ? Px(32) : 0;
     void SetFold(bool enabled)
     {
         if (trackingFold != enabled)
@@ -62,12 +63,12 @@ partial class Browser
         }
         if (full) { chrome.Hide(); return; }
         if (enabled) PositionFold();
-        else { chrome.Location = session.Side ? new Point(SideX, 0) : Point.Empty; chrome.Show(); }
+        else { chrome.Location = session.Side ? new Point(SideX, RailTop) : Point.Empty; chrome.Show(); }
     }
     void PositionFold()
     {
         int distance = (int)Math.Round((1 - shownFraction) * (session.Side ? chrome.Width : chrome.Height));
-        chrome.Location = session.Side ? new Point(SideX + (session.RightSide ? distance : -distance), 0) : new Point(0, -distance);
+        chrome.Location = session.Side ? new Point(SideX + (session.RightSide ? distance : -distance), RailTop) : new Point(0, -distance);
         chrome.Visible = shownFraction > 0;
         if (chrome.Visible && Controls.GetChildIndex(chrome) != 0) chrome.BringToFront();
     }
@@ -78,7 +79,7 @@ partial class Browser
         startFraction = shownFraction;
         movingSince = Stopwatch.GetTimestamp();
         edgeTimer.Interval = 15;
-        if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        if (!Program.MotionEnabled)
         {
             movingSince = 0;
             shownFraction = showing ? 1 : 0;
@@ -93,14 +94,14 @@ partial class Browser
         double Seconds(long stamp) => Stopwatch.GetElapsedTime(stamp, now).TotalSeconds;
         Point p = PointToClient(Cursor.Position);
         int axis = session.Side ? (session.RightSide ? ClientSize.Width - 1 - p.X : p.X) : p.Y;
-        bool inside = ClientRectangle.Contains(p);
+        bool inside = ClientRectangle.Contains(p) && !Program.Open.Any(b=>b!=this && b.Visible && b.ContainsFocus && b.Bounds.Contains(Cursor.Position));
         if (pulling || openPopups > 0 || tabs.Capture || head.Capture || foot.Capture) away = 0;
         else if (!showing)
         {
             if (inside && axis < Px(session.Side ? 6 : 12) && MouseButtons == MouseButtons.None)
             {
                 if (atEdge == 0) atEdge = now;
-                if (session.Side || Seconds(atEdge) >= .05) Slide(true);
+                if (Seconds(atEdge) >= .05) Slide(true);
             }
             else atEdge = 0;
         }

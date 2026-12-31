@@ -5,6 +5,8 @@ namespace Search;
 
 public record Link(string Title, string Url, string Group = "")
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Visits { get; init; }
     public bool Matches(string term) =>
         Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
         Url.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
@@ -23,13 +25,18 @@ public class Page
         set
         {
             if (url == value) return;
+            AddressDraft=null;
             url = value; hostReady = false; cachedInitial = null;
         }
     }
+    public DateTime Touched { get; set; } = DateTime.UtcNow;
+    public bool CanArchive(DateTime now, int hours) => hours > 0 && !Private && !Draft && !Pinned && Alias == "" && Group == "" && Address.Web(Url) && (now - Touched).TotalHours >= hours;
     public string Title { get; set; } = "";
     public string Alias { get; set; } = "";
     public string Home { get; set; } = "";
     public bool PinRow { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public byte[]? IconPixels { get; set; }
     public string PinLetter { get; set; } = "";
     public bool Pinned { get; set; }
     public bool Muted { get; set; }
@@ -40,6 +47,9 @@ public class Page
     public double Zoom { get; set; } = 1;
     public bool Private;
     public bool Draft;
+    // Unsubmitted text never belongs in a saved session or an exported space.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? AddressDraft { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public string Label => Alias.Length > 0 ? Alias : Title.Length > 0 ? Title : Url.Length > 0 ? Url : "New Tab";
     [System.Text.Json.Serialization.JsonIgnore]
@@ -64,11 +74,51 @@ public class Page
             return cachedInitial = System.Globalization.StringInfo.GetNextTextElement(name.Length == 0 ? "·" : name).ToUpperInvariant();
         }
     }
-    public Page Copy() => (Page)MemberwiseClone();
+    public Page Copy()
+    {
+        var copy=(Page)MemberwiseClone();
+        copy.AddressDraft=null;
+        return copy;
+    }
+}
+
+public readonly record struct FolderKey(string Profile, string Space, string Group)
+{
+    public static FolderKey Of(Page p) => new(p.Profile,p.Space,p.Group);
 }
 
 public class Session
 {
+    public HashSet<FolderKey> CollapsedPins { get; set; } = [];
+
+    // Reorder listed pins without touching other profiles, spaces or ordinary tabs.
+    public Action? MovePinFolder(FolderKey source, Page target)
+    {
+        bool Listed(Page p) => p.Pinned && p.PinRow && !p.Private && p.Space == Space && p.Profile == Profile;
+        if (source.Group == "" || source.Space != Space || source.Profile != Profile ||
+            !Listed(target) || FolderKey.Of(target) == source) return null;
+        var slots = Enumerable.Range(0,Tabs.Count).Where(i => Listed(Tabs[i])).ToArray();
+        var before = slots.Select(i => Tabs[i]).ToArray();
+        if (!before.Contains(target)) return null;
+        // The strip groups interleaved pins by first occurrence. Loose pins each own a slot.
+        var blocks = before.GroupBy(p => (p.Group, Loose: p.Group == "" ? p : null)).ToList();
+        int from = blocks.FindIndex(b => b.Key.Group == source.Group);
+        int to = blocks.FindIndex(b => b.Contains(target));
+        if (from < 0 || to < 0 || from == to) return null;
+        var moving = blocks[from];
+        blocks.RemoveAt(from);
+        blocks.Insert(to,moving);
+        var after = blocks.SelectMany(b => b).ToArray();
+        for (int i=0; i<slots.Length; i++) Tabs[slots[i]] = after[i];
+        return () =>
+        {
+            if (Profile != source.Profile || Space != source.Space) return;
+            for (int i=0; i<slots.Length; i++)
+                if (slots[i] >= Tabs.Count || Tabs[slots[i]] != after[i] || !Listed(after[i])) return;
+            for (int i=0; i<slots.Length; i++) Tabs[slots[i]] = before[i];
+        };
+    }
+
     public List<Page> Tabs { get; set; } = [];
     public List<int> SplitTabs { get; set; } = [];
     public List<double> Dividers { get; set; } = [];
@@ -87,6 +137,7 @@ public class Session
     public string Space { get; set; } = "Principal";
     public string Profile { get; set; } = "Default";
     public bool Side { get; set; } = true;
+    public double PanelRatio { get; set; } = .32;
     public bool Folded { get; set; }
     public bool RightSide { get; set; }
     public bool SideIcons { get; set; }
@@ -111,6 +162,9 @@ public class Session
     {
         var copy = (Session)MemberwiseClone();
         copy.Tabs = Tabs.Where(t => !t.Private && !t.Draft).ToList();
+        copy.CollapsedPins = CollapsedPins.Count == 0 ? [] : copy.Tabs
+            .Where(p => p.Pinned && p.PinRow && p.Group != "")
+            .Select(FolderKey.Of).Where(CollapsedPins.Contains).ToHashSet();
         copy.SplitTabs = (panes ?? []).Where(t => !t.Private).Select(t => copy.Tabs.IndexOf(t)).Where(i => i >= 0).ToList();
         copy.Dividers = cuts != null && ValidDividers(cuts, copy.SplitTabs.Count) ? [.. cuts] : [];
         int selected = copy.Tabs.IndexOf(current!);
@@ -121,6 +175,9 @@ public class Session
 
 public class Site
 {
+    public bool Darken { get; set; }
+    public bool AllowFontEnumeration { get; set; }
+    public bool AllowPixelReadback { get; set; }
     public bool NoShield { get; set; }
     public bool Awake { get; set; }
     public bool Popups { get; set; }
@@ -129,12 +186,42 @@ public class Site
     public string Script { get; set; } = "";
 }
 
+public record Archived(string Title, string Url, DateTime Closed);
+public sealed record SpaceLook(string Symbol, int Rgb, SpaceGradient? Gradient=null);
 public class Library
 {
+    public Dictionary<string,SpaceLook> SpaceLooks { get; set; } = [];
+    public List<string> SpaceOrder { get; set; } = [];
+    public IEnumerable<string> OrderedSpaces(Session session)
+    {
+        var present=session.Tabs.Where(t=>t.Profile==session.Profile).Select(t=>t.Space).Distinct().ToList();
+        if(SpaceOrder.Count==0)return present;
+        var names=present.ToHashSet();
+        return SpaceOrder.Where(names.Contains).Concat(present).Distinct();
+    }
     public Dictionary<string, string> Routes { get; set; } = [];
     public Dictionary<string, string> LastDownloadFolders { get; set; } = [];
     public string DownloadFolder { get; set; } = "";
+    public List<Archived> Archive { get; set; } = [];
+    public Dictionary<string, string> SearchKeys { get; set; } = [];
+    public string? SearchSite(string input)
+    {
+        var parts = input.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 || !SearchKeys.TryGetValue(parts[0].ToLowerInvariant(), out var template) || !template.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return null;
+        string target = template.Replace("%s", Uri.EscapeDataString(parts[1]));
+        return Address.Web(target) ? target : null;
+    }
+    public Dictionary<string, string> ExtensionFolders { get; set; } = [];
+    public Dictionary<string, string> ExtensionPins { get; set; } = [];
+    public List<Link> PanelSites { get; set; } = [];
+    public void TrimArchive(DateTime now)
+    {
+        Archive.RemoveAll(x => (now - x.Closed).TotalDays > 30);
+        if (Archive.Count > 500) Archive.RemoveRange(500, Archive.Count - 500);
+    }
+    public List<Feed> Feeds { get; set; } = [];
     public List<Link> History { get; set; } = [];
+    public List<string> BookmarkFolders { get; set; } = [];
     public List<Link> Bookmarks { get; set; } = [];
     public List<Link> Downloads { get; set; } = [];
     public Dictionary<string, Site> Sites { get; set; } = [];
@@ -152,8 +239,18 @@ public class State
     public string Engine { get; set; } = Address.Engines[0];
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
+    public bool StrictTracking { get; set; }
+    public bool LimitFontEnumeration { get; set; }
+    public bool LimitFingerprinting { get; set; }
     public bool Shield { get; set; } = true;
-    public bool LiquidGlass { get; set; } = true;
+    public bool MemoryHint { get; set; }
+    public bool HomeGrid { get; set; } = true;
+    public bool LiveFolders { get; set; } = true;
+    public bool AutoUpdates { get; set; } = true;
+    public bool BookmarksInIcons { get; set; } = true;
+    public bool HorizontalPinFolders { get; set; }
+    public bool ReduceAnimations { get; set; }
+    public bool WindowButtonsRight { get; set; }
     public bool Toolbar { get; set; }
     public bool Cards { get; set; } = true;
     public string MailClient { get; set; } = Webmail.Clients[0];
@@ -167,11 +264,27 @@ public class State
     public bool Suggestions { get; set; }
     public bool Passwords { get; set; }
     public bool Forms { get; set; }
+    public int CloseAfterHours { get; set; }
+    public int CpuPercent { get; set; }
+    public int RamMiB { get; set; }
+    public int CpuRate { get; set; } = 1;
+    public int NetworkKbps { get; set; }
     public int SleepMinutes { get; set; } = 15;
     public List<string> Blocked { get; set; } = [];
     public Dictionary<string, string> Shortcuts { get; set; } = [];
-    public static State Load(string path) => File.Exists(path)
-        ? JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? new() : new();
+    public static State Load(string path)
+    {
+        for(int attempt=0;;attempt++)
+        {
+            try { return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? throw new JsonException("Empty session"); }
+            catch(FileNotFoundException) when(!File.Exists(path+".tmp")) { return new(); }
+            catch(IOException) when(attempt<3) { Thread.Sleep(50*(attempt+1)); }
+            catch(Exception ex) when((ex is IOException or JsonException) && File.Exists(path+".tmp"))
+            {
+                return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path+".tmp")) ?? throw new JsonException("Empty recovery session");
+            }
+        }
+    }
     public void Save(string path) => Write(path, JsonSerializer.SerializeToUtf8Bytes(this));
     public Task SaveAsync(string path)
     {
@@ -181,7 +294,11 @@ public class State
     }
     static void Write(string path, byte[] snapshot)
     {
-        File.WriteAllBytes(path + ".tmp", snapshot);
+        using(var file=new FileStream(path+".tmp",FileMode.Create,FileAccess.Write,FileShare.None))
+        {
+            file.Write(snapshot);
+            file.Flush(true);
+        }
         File.Move(path + ".tmp", path, true);
     }
 }

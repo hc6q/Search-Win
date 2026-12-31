@@ -45,54 +45,66 @@ partial class Browser
             async x => await profile.SetPermissionStateAsync(x.PermissionKind, x.PermissionOrigin, CoreWebView2PermissionState.Default));
     }
 
+    const string SpaceFiles = "Search spaces (JSON)|*.json|Bookmarks (HTML)|*.html;*.htm";
     void ExportSpace()
     {
-        using var d = new SaveFileDialog { FileName = "Search.html", Filter = "HTML|*.html" };
+        using var d = new SaveFileDialog { FileName = "Search-space", Filter = SpaceFiles };
         if (d.ShowDialog(this) != DialogResult.OK) return;
-        var links = session.Visible.Where(t => !t.Private && !t.Draft && Address.Web(t.Url)).Select(t => new Link(t.Label, t.Url, t.Group));
-        File.WriteAllText(d.FileName, BookmarkFile.Render(links));
+        var pages = session.Visible.Where(t=>!t.Private && !t.Draft).ToArray();
+        if(d.FilterIndex==1) SaveTransfer(d.FileName,Transfer.Spaces(pages,data));
+        else SaveTransfer(d.FileName,BookmarkFile.Render(pages.Where(t=>Address.Web(t.Url)).Select(t=>new Link(t.Label,t.Url,t.Group))));
     }
     void ImportSpace()
     {
-        using var d = new OpenFileDialog { Filter = "HTML|*.html;*.htm" };
-        if (d.ShowDialog(this) != DialogResult.OK || Ask("Nome do espaço") is not { Length: > 0 } spaceName) return;
-        var links = BookmarkFile.Parse(File.ReadAllText(d.FileName)).ToArray();
-        if (links.Length == 0 || !Confirm("Abrir " + links.Length + " abas neste espaço?")) return;
-        foreach (var x in links) session.Tabs.Add(new Page { Space = spaceName, Profile = session.Profile, Title = x.Title, Url = x.Url, Group = x.Group });
-        Switch(spaceName, session.Profile);
+        using var d = new OpenFileDialog { Filter = SpaceFiles };
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        if (d.FilterIndex==1) { ReadTransfer(d.FileName,true); return; }
+        if (Ask("Nome do espaço") is not { Length: > 0 } spaceName) return;
+        try
+        {
+            var links = BookmarkFile.Parse(File.ReadAllText(d.FileName)).ToArray();
+            if (links.Length == 0 || !Confirm("Abrir " + links.Length + " abas neste espaço?")) return;
+            foreach (var x in links) session.Tabs.Add(new Page { Space = spaceName, Profile = session.Profile, Title = x.Title, Url = x.Url, Group = x.Group });
+            Switch(spaceName, session.Profile);
+        }
+        catch (Exception e) { MessageBox.Show(this,e.Message,"Importação"); }
     }
-}
-
-partial class Browser
-{
+    void SaveTransfer(string path,string content)
+    {
+        try { File.WriteAllText(path,content); }
+        catch (Exception e) { MessageBox.Show(this,e.Message,"Exportação"); }
+    }
     void TransferFile(bool spaces, bool export)
     {
         if (export)
         {
             using var d = new SaveFileDialog { FileName = spaces ? "Search-spaces.json" : "Search-settings.json", Filter = "JSON|*.json" };
-            if (d.ShowDialog(this) == DialogResult.OK) File.WriteAllText(d.FileName, spaces ? Transfer.Spaces(session.Tabs) : Transfer.Settings(data, session));
+            if (d.ShowDialog(this) == DialogResult.OK) SaveTransfer(d.FileName, spaces ? Transfer.Spaces(session.Tabs,data) : Transfer.Settings(data, session));
             return;
         }
         using var file = new OpenFileDialog { Filter = "JSON|*.json" };
         if (file.ShowDialog(this) != DialogResult.OK) return;
+        ReadTransfer(file.FileName,spaces);
+    }
+    void ReadTransfer(string path,bool spaces)
+    {
         try
         {
-            if (new FileInfo(file.FileName).Length > (spaces ? 16 : 1) * 1024 * 1024) throw new InvalidDataException("Arquivo muito grande.");
-            var json = File.ReadAllText(file.FileName);
+            if (new FileInfo(path).Length > (spaces ? 16 : 1) * 1024 * 1024) throw new InvalidDataException("Arquivo muito grande.");
+            var json = File.ReadAllText(path);
             if (spaces)
             {
-                var pages = Transfer.ReadSpaces(json);
-                if (pages.Count == 0 || !Confirm("Adicionar " + pages.Count + " abas aos perfis correspondentes? Perfis de mesmo nome compartilharão os dados locais.")) return;
-                foreach (var p in pages)
-                {
-                    p.Profile = data.Profiles.Keys.FirstOrDefault(x => StringComparer.OrdinalIgnoreCase.Equals(x, p.Profile)) ?? p.Profile;
-                    data.Profiles.TryAdd(p.Profile, new Library());
-                }
+                var bundle = Transfer.ReadBundle(json);
+                if (bundle.Count==0) { MessageBox.Show(this,"Nenhum espaço encontrado.","Search"); return; }
+                if (!Confirm($"Adicionar {bundle.Count} espaço(s) e {bundle.Sum(x=>x.Pages.Count)} aba(s)? Espaços repetidos receberão um sufixo. Perfis de mesmo nome compartilharão dados locais.")) return;
+                var pages = Transfer.AddSpaces(data,Program.Open.SelectMany(b=>b.session.Tabs.Concat(b.closed)),bundle);
                 session.Tabs.AddRange(pages); SelectPage(pages[0]);
             }
             else if (Confirm("Aplicar tema, abas, suspensão e bloqueio do arquivo?"))
             {
-                Transfer.Apply(json, data, session); LayoutFrame(); UpdateRules();
+                Transfer.Apply(json, data, session);
+                foreach(var window in Program.Open.ToArray()) { window.Theme(); window.LayoutFrame(); }
+                UpdateRules();
             }
             Program.Dirty = true;
         }

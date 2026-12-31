@@ -1,0 +1,141 @@
+# Search para Windows · Alpha 43
+
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.43) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 43 · Instalador e atualização por arraste
+
+Arraste o ícone do Search para a pasta Aplicativos. Soltar fora da pasta devolve o ícone ao início. Esc cancela o arraste e, fora dele, fecha a janela. Ctrl+Enter confirma. Na instalação manual, use a caixa de seleção ou a barra de espaço para escolher o atalho na área de trabalho.
+
+A pasta representa a instalação por usuário em `%LOCALAPPDATA%\Programs\SearchWin`. O instalador mantém o Inno Setup para a cópia e o progresso. A janela de confirmação usa o ícone do Search e uma pasta desenhada para o port. O idioma acompanha o Windows em português ou inglês.
+
+No navegador, a janela aparece ao revisar uma nova versão, antes de salvar a sessão e fechar. A verificação SHA-256, a proteção contra reinício durante downloads e a abertura automática continuam ativas. A atualização silenciosa após o gesto evita uma segunda confirmação. A Alpha 42 ainda usa a confirmação anterior para atualizar para a 43. A nova janela do atualizador vale para a próxima atualização feita a partir da 43.
+
+![Instalador](docs/windows-alpha43/panel-install.png)
+
+![Confirmação de atualização de uma cópia ZIP](docs/windows-alpha43/panel-update.png)
+
+![Arraste em andamento](docs/windows-alpha43/panel-update-drag.png)
+
+[Interface no Windows](https://github.com/hc6q/Search-Win/actions/runs/53006798190) · [Instalação e atualização da Alpha 42](https://github.com/hc6q/Search-Win/actions/runs/53006810449)
+
+### Próximas etapas
+
+1. Permitir arrastar pastas inteiras de pins e recuperar o estado recolhido ao reiniciar.
+2. Ampliar os formatos de preferências de extensões com testes de restauração.
+3. Comparar a interface com o macOS em diferentes escalas. Validar múltiplos monitores, GPU física e conteúdo protegido. A assinatura digital segue pendente.
+
+## Alpha 42 · Pastas de pins e arraste
+
+Na lateral expandida, clique na pasta para alternar entre o cabeçalho e a lista completa. O botão direito permite renomear a pasta, desagrupar os pins ou escolher uma página. Desagrupar mantém as páginas fixadas. O modo compacto mostra os ícones individuais. Para usar as pastas na horizontal, marque **Show pin folders in the horizontal tab bar** nas configurações.
+
+Arraste uma aba até o cabeçalho para fixá-la na pasta, inclusive quando estiver fechada. O navegador impede a fixação de abas privadas. Ao soltar, a posição e o tamanho da aba seguem uma mola amortecida durante 200 ms, com resposta de 0,30 s e amortecimento de 0,86. Reduzir animações elimina essa transição.
+
+| Área | Entrega | Próximo passo |
+| --- | --- | --- |
+| Pastas e arraste | Cabeçalho, contador, menu, recuo, guia lateral e arraste de uma aba para a pasta | Mover a pasta inteira e memorizar o estado recolhido ao reiniciar |
+| Preferências de extensões | Grupos com até quatro níveis, nomes em PascalCase e mais opções de editor, leitura, barra lateral e acessibilidade | Validar formatos específicos de outras extensões e informar campos incompatíveis |
+| Fidelidade visual | Novos indicadores de pasta e movimento ao soltar a aba | Comparar lado a lado com o macOS em escalas de 125% e 150% e revisar a troca de monitor em tela cheia |
+
+O backup usa uma lista de chaves conhecidas em storage.local e, quando disponível, storage.sync. O teste verifica a restauração de settings.appearance.UI.Editor.ShowMinimap, a exclusão de campos desconhecidos e a preservação dos valores locais fora da lista. A cobertura de extensões continua parcial. Permanecem pendentes os testes com GPU física, reprodução protegida e assinatura de distribuição.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53004264767) · [Instalador e atualização da Alpha 41](https://github.com/hc6q/Search-Win/actions/runs/53004324361)
+
+![Pasta aberta na lateral](docs/windows-alpha42/panel-folders-sidebar.png)
+
+![Pasta fechada após receber a aba](docs/windows-alpha42/panel-folders-closed.png)
+
+![Pasta na barra horizontal](docs/windows-alpha42/panel-folders-horizontal.png)
+
+## Alpha 41 · Atalho de extensões
+
+O comportamento segue a [navegação por teclado do Search original](https://github.com/driceroland/Search/blob/6c3c82f/Sources/Search/Extensions.swift). No Windows o atalho padrão é Ctrl+Shift+E.
+
+| Gesto | Resultado |
+| --- | --- |
+| Pressionar uma vez e soltar | A lista fica aberta. Um novo atalho fecha a lista. |
+| Manter Ctrl e tocar em E novamente | A primeira extensão habilitada com painel, painel lateral ou opções é selecionada. |
+| Continuar tocando em E | A seleção passa pelas extensões disponíveis e volta à primeira. |
+| Manter E pressionado | O navegador ignora as repetições automáticas. |
+| Soltar Shift, mantendo Ctrl | A seleção continua. |
+| Soltar Ctrl após selecionar | Abre o painel escolhido, mesmo se a lista ainda estiver carregando. |
+| Pressionar Esc, trocar de aba ou sair da janela durante a seleção | Cancela a escolha. |
+
+O teste de integração usa três extensões locais num perfil temporário do WebView2. O teste simula os eventos no código do atalho, percorre o menu do Windows e verifica a identidade e o título do painel aberto. Não houve teste com teclado físico ou leitor de tela. Permanecem pendentes a navegação em listas que ultrapassam a altura da tela e a validação com extensões que usam APIs próprias do Chrome.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53002366442) · [Instalador e upgrade da Alpha 40](https://github.com/hc6q/Search-Win/actions/runs/53002764127)
+
+![Seleção no menu de extensões durante o teste](docs/windows-alpha41/menu-extension-walk.png)
+
+## Alpha 40 · Barra de endereço
+
+O port adapta as correções de [rascunhos do original](https://github.com/driceroland/Search/compare/6c3c82f...98ddf035) aos dois campos do Windows.
+
+| Ação | Resultado esperado |
+| --- | --- |
+| Trocar de aba ou de campo | O texto inacabado acompanha apenas a aba de origem. |
+| Pressionar Esc em um site e voltar com Ctrl+L | A edição pode ser retomada. |
+| Abrir o histórico por atalho | A nova aba que continha a pesquisa permanece disponível. |
+| Digitar history e confirmar, ou usar Colar e abrir | O endereço ou comando já usado é descartado. |
+| Selecionar um grupo ou outra aba nas sugestões | A aba de origem fica sem as palavras usadas para escolher o resultado. |
+| Fechar, reabrir, copiar a aba ou reiniciar o Search | Não se restaura o texto não enviado. |
+
+A restauração do texto não solicita sugestões remotas. Ao digitar em abas comuns, continuam valendo as preferências de sugestões do usuário. Os rascunhos não fazem parte do arquivo de sessão.
+
+[Testes no Windows](https://github.com/hc6q/Search-Win/actions/runs/53001512217) · [Upgrade da Alpha 39](https://github.com/hc6q/Search-Win/actions/runs/53001574551)
+
+## Mudanças do original incorporadas na Alpha 39
+
+A referência desta rodada é [6c3c82f](https://github.com/driceroland/Search/commit/6c3c82f6819f5fc4fb3971fbd5d51e5bb8b2e1f0). A última versão publicada na comparação era 1.0.31. O port adapta mudanças ainda não lançadas da branch main. O diretório Swift do fork continua na base anterior.
+
+| Área | Implementado no Windows | Limites |
+| --- | --- | --- |
+| Extensões | Ctrl+Shift+E abre a lista. Com Ctrl e Shift pressionados, novos toques em E percorrem as extensões com painel ou opções. Soltar abre a seleção. | A automação verifica abertura e encerramento da lista. Falta testar o gesto completo com muitas extensões. |
+| Navegação | Ctrl+K mostra a trilha de visitas e preserva as posições ao selecionar uma aba da trilha. Ctrl+L oferece comandos com move ou group. | Selecione a sugestão antes de confirmar. Enter sem seleção continua pesquisando. Use View → Undo Group Move para desfazer o último movimento. |
+| Espaços | Settings → Spaces & Pins → Spaces and profiles → Delete Space… pede confirmação e move abas e pins para o destino indicado. | Preserva o último espaço do perfil. O destino é o primeiro espaço restante. |
+| Abas | Em Spaces & Pins, ative Show pin folders in the horizontal tab bar. Clique no pin ativo para recolher a pasta e arraste sobre um pin para entrar na pasta. Em Appearance, Bookmarks in the column of icons controla os favoritos na lateral compacta. | As pastas usam os rótulos das abas. A barra de favoritos do Windows continua acima da página. |
+| Sessão | O Search lê novamente arquivos ocupados, tenta recuperar a gravação pendente quando possível, grava por último a janela ativa e mantém ícones de abas abertas. | A recuperação depende de uma cópia temporária íntegra. Não é um histórico de backups. |
+| Feedback e PDF | Help → Send Feedback… ou give feedback prepara um rascunho local. Exportar PDF usa margem de 6,35 mm. | O fork está com Issues desativado. OK copia o rascunho. Impressoras físicas continuam sob controle do WebView2. |
+
+### Acompanhamento
+
+O ajuste Smoother speed changes do Mac usa uma preferência privada do WebKit sem equivalente público no WebView2. Permanecem pendentes testes de tela cheia em múltiplos monitores, navegação por gestos, ajustes de acessibilidade da lista de extensões e equivalência visual das pastas.
+
+[Testes do aplicativo](https://github.com/hc6q/Search-Win/actions/runs/52998548212) · [Empacotamento e atualização](https://github.com/hc6q/Search-Win/actions/runs/52998705060)
+
+## Atualizações automáticas
+
+A Alpha 38 verifica novas versões e baixa o instalador em segundo plano. A instalação depende de confirmação. Em **Settings → About**, use **Automatic updates** para mudar essa preferência. O canal acompanha as prévias Alpha do Windows 0.1.0. A validação usa o SHA-256 informado pelo próprio GitHub. A assinatura digital permanece pendente.
+
+O [teste de upgrade no Windows](https://github.com/hc6q/Search-Win/actions/runs/52995551694) instalou a Alpha 37 publicada, abriu uma aba, executou o instalador da Alpha 38 em modo de atualização e verificou a reabertura e a persistência do endereço. O teste inicia o instalador diretamente. O clique na notificação de uma versão futura ainda precisa de validação de ponta a ponta.
+
+O [teste prolongado](https://github.com/hc6q/Search-Win/actions/runs/52910283272/job/163805823260) terminou em 120,4 minutos. Nas [24 medições](docs/windows-alpha38/session.csv), duas abas ficaram suspensas e o vídeo sintético na segunda janela continuou avançando. A soma dos conjuntos de trabalho passou de 183 MiB na primeira amostra para 138 MiB na última. Uma execução em máquina virtual não exclui vazamentos em outras condições.
+
+## Etapas e evidências da Alpha 37
+
+| Área | Verificação desta rodada | Ainda falta |
+| --- | --- | --- |
+| Sessões | Três ciclos de dez abas com os 30 rascunhos preservados. Suspensão da aba mais antiga e parada ao atingir a meta simulada. | Repetir em hardware físico. |
+| Preferências de extensões | Exportação e restauração de campos de interface em dois níveis, preservando campos não selecionados. Armazenamento local e sync verificados. | Formatos próprios e dados fora da lista de preferências conhecidas. |
+| Compatibilidade de extensões | Cor de contador RGBA, entrega de clique em menu nativo, painel por site e backup nativo do uBlock Origin Lite. | Mais extensões e APIs que o WebView2 ainda não expõe ao navegador. |
+| Aparência | Reduce animations em Appearance, arraste imediato com essa opção e destaque de 140 ms seguindo Design.swift. | Comparação quadro a quadro com o macOS em diferentes escalas. |
+| Privacidade | As assinaturas de fontes, Canvas e imagem WebGL deixaram de ser detectadas no BrowserLeaks com as três proteções. Desenho WebGL e captura de mídia continuaram funcionando nos testes. | O relatório WebGL continua detectável. As proteções não cobrem todos os contextos. |
+| Gráficos e mídia | O novo teste em About verificou sete recursos no Windows. | GPU física e reprodução de conteúdo protegido com licença real. |
+| Instalação | Instalação por usuário, reinstalação, abertura e desinstalação aprovadas. O hash da sessão foi preservado. | Assinatura de distribuição. |
+
+## Resultados no Windows virtual
+
+WebView2 158.0.4370.61, quatro processadores lógicos. As medições do laboratório usam perfil temporário. A suíte de duas horas iniciou na revisão 6602ed0, com a política de suspensão da Alpha 36. A distribuição da Alpha 37 foi compilada na revisão b26152d.
+
+- A amostra WPT passou em 2.872 de 2.988 casos. As 116 falhas ocorreram em url-constructor. Acid3 marcou 96/100 e a variante do HTML5test marcou 574/588.
+- O site válido BadSSL carregou. Certificados expirado, de outro domínio e de raiz não confiável retornaram erros de certificado. A conexão com o site de certificado autoassinado foi reiniciada, o que não permite atribuir o bloqueio ao Search.
+- WebGL 2 via software, WebCodecs H.264, Media Source H.264 e API WebUSB estavam disponíveis. Não foi possível obter dispositivo WebGPU. Widevine aceitou o pedido de acesso, PlayReady não. O vídeo protegido do Bitmovin não avançou. A página de streams não apresentou os controles esperados para HLS e DASH.
+- O teste da EFF retornou uma página de resultados sem classificação conclusiva no coletor. O BrowserLeaks exibiu o IP público e indicou “No Leak” no teste WebRTC. A página do Basemark redirecionou para GPUScore 4.
+- Os resultados de Speedometer, JetStream e MotionMark estão no [relatório anterior](WEB-TESTS.md). Essa rodada não repetiu os três benchmarks.
+
+[Laboratório](https://github.com/hc6q/Search-Win/actions/runs/52910283272) · [Extensões e diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/52910732986) · [Instalador](https://github.com/hc6q/Search-Win/actions/runs/52910933072)
+
+### Reprodução e diagnóstico
+
+O [teste local de streaming](https://github.com/hc6q/Search-Win/actions/runs/52911153941) reproduziu até o fim um vídeo sintético silencioso de seis segundos. O Search registrou 72 quadros em DASH via dash.js e 72 em HLS via hls.js. O vídeo usou H.264 em segmentos MP4 de 160 × 90 pixels. Esse resultado não mede decodificação em alta resolução, DRM, adaptação de qualidade ou streaming comercial. Os reprodutores usados pelo teste não são distribuídos com o aplicativo.
+
+![Diagnóstico de gráficos e mídia em máquina virtual Windows](docs/windows-alpha37/panel-hardware.png)

@@ -7,17 +7,20 @@ namespace Search;
 
 static class Program
 {
-#if SMOKE
+#if SMOKE || LAB
     public static readonly string Root = Directory.CreateTempSubdirectory("SearchTest").FullName;
 #else
     public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SearchWin");
 #endif
     static readonly string FileName = Path.Combine(Root, "session.json");
     public static State Data = new();
+    public static bool MotionEnabled => !Data.ReduceAnimations && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
     public static readonly List<Browser> Open = [];
     public static readonly Lazy<Task<CoreWebView2Environment>> Engine = new(() =>
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Root, "Web"), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true }));
     public static bool Dirty;
+    static Browser? lastActive;
+    static List<Session> SnapshotWindows() => Open.OrderBy(b=>b==lastActive).Select(b=>b.Snapshot()).ToList();
     static Task pendingWrite = Task.CompletedTask;
     static bool reportedWriteError;
     public static async void AutoSave()
@@ -25,7 +28,7 @@ static class Program
         if (!Dirty || Open.Count == 0 || !pendingWrite.IsCompleted) return;
         try
         {
-            Data.Windows = Open.Select(b => b.Snapshot()).ToList();
+            Data.Windows = SnapshotWindows();
             pendingWrite = Data.SaveAsync(FileName);
             Dirty = false;
             await pendingWrite;
@@ -39,23 +42,28 @@ static class Program
             MessageBox.Show(e.Message, "Falha ao salvar sessão");
         }
     }
-    public static void Save()
+    public static bool Save()
     {
         // Closing the last window must commit the newest state after any queued write.
         try { pendingWrite.GetAwaiter().GetResult(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); } // Retry with the latest snapshot below.
-        Data.Windows = Open.Select(b => b.Snapshot()).ToList();
-        try { Data.Save(FileName); Dirty = false; }
-        catch (Exception e) { Dirty = false; MessageBox.Show(e.Message, "Falha ao salvar sessão"); }
+        Data.Windows = SnapshotWindows();
+        try { Data.Save(FileName); Dirty = false; return true; }
+        catch (Exception e) { Dirty = true; MessageBox.Show(e.Message, "Falha ao salvar sessão"); return false; }
     }
     public static void Window(Session? saved = null)
     {
         var b = new Browser(saved ?? new());
         Open.Add(b);
+        b.Activated += (_,_)=>{ lastActive=b; Dirty=true; };
+        b.FormClosed += (_,_)=>{ if(lastActive==b)lastActive=null; };
         b.FormClosing += (_, e) =>
         {
             if (e.Cancel) return;
-            if (Open.Count == 1) Save();
+            if (!Updates.Restarting && (Open.Count==1 || e.CloseReason==CloseReason.ApplicationExitCall)) Save();
+        };
+        b.FormClosed += (_,_) =>
+        {
             bool first = Open[0] == b;
             Open.Remove(b);
             if (first && Open.Count > 0)
@@ -66,23 +74,42 @@ static class Program
             Dirty = true;
         };
         b.FormClosed += (_, _) => { if (Open.Count == 0) Application.ExitThread(); };
-        b.Show();
+        try { b.Show(); }
+        catch
+        {
+            Open.Remove(b);
+            b.Dispose();
+            throw;
+        }
     }
 
     [STAThread]
     static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        Typography.Load();
         Directory.CreateDirectory(Root);
         using var mutex = new Mutex(true, @"Local\hc6q.SearchWin", out var acquired);
         if (!acquired) { Desktop.Send(args.FirstOrDefault()); return; }
         try { Data = State.Load(FileName); }
         catch (Exception e) { MessageBox.Show(e.Message + "\n" + FileName, "Sessão inválida"); return; }
+#if SMOKE
+        CpuBudget.Apply(80);
+        CpuBudget.Apply(0);
+#endif
+        try { CpuBudget.Apply(Data.CpuPercent); }
+        catch (Exception error)
+        {
+            Data.CpuPercent = 0;
+            Dirty = true;
+            MessageBox.Show("Windows could not enable the CPU cap. " + error.Message,"Resource controls");
+        }
         Application.ThreadException += (_, e) => MessageBox.Show(e.Exception.Message, "Search");
         foreach (var s in Data.Windows.ToArray()) Window(s);
         if (Open.Count == 0) Window();
         if (args.FirstOrDefault() is string url && Address.Web(url)) Open[0].BeginInvoke(() => Open[0].OpenLink(url));
         _ = Desktop.Listen();
+        using var feedTimer = new System.Windows.Forms.Timer(); Browser.ScheduleFeeds(feedTimer);
         using var tick = new System.Windows.Forms.Timer { Interval = 2500 };
         tick.Tick += (_, _) => AutoSave();
         tick.Start();
@@ -92,19 +119,31 @@ static class Program
             catch (Exception ex) { File.WriteAllText("failure.log",ex.ToString()); Environment.Exit(1); }
         });
 #endif
+#if LAB
+        Open[0].BeginInvoke(async () => { await Open[0].Lab(args[0]); Environment.Exit(0); });
+#endif
+#if !SMOKE && !LAB
+        Updates.Start();
+#endif
         Application.Run();
+        mutex.Dispose();
+        Updates.Finish();
     }
 }
 
 sealed class Live
 {
     public required WebView2 View;
+    public ConnectionPage? Failure;
+    public Page? Opener;
     public Bitmap? Favicon;
-    public Color[]? Palette;
-    public int Navigation;
     public DateTime Last = DateTime.UtcNow;
-    public bool CanBack, CanForward, Suspended, Loading, Reading, Preview, StartingPreview;
+    public ulong Navigation;
+    public bool Audible, CanBack, CanForward, Suspending, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
+    public readonly SemaphoreSlim ScriptLock = new(1,1);
+    public readonly SemaphoreSlim LimitLock = new(1,1);
+    public int CpuRate = 1, NetworkKbps;
     public int Downloads;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
 }
@@ -116,8 +155,10 @@ partial class Browser : Form
     readonly Stack<Page> closed = [];
     readonly List<Page> panes = [];
     readonly TabStrip tabs = new();
-    readonly Panel stage = new();
-    readonly PromptBox input = new();
+    readonly BufferedPanel stage = new();
+    readonly PromptBox central = new(), upper = new();
+    bool editingTop;
+    PromptBox input => editingTop ? upper : central;
     readonly ListBox matches = new() { IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle };
 
     readonly ToolTip tip = new();
@@ -133,6 +174,7 @@ partial class Browser : Form
     FormWindowState previous;
     Color ink, paper, selected;
     int Px(int n) => (int)Math.Round(n * DeviceDpi / 96d);
+    public bool Downloading => live.Values.Any(l => l.Downloads > 0);
     public Session Snapshot() => session.Snapshot(current, panes, cuts);
 
     Button Btn(string label, Action action, string hint = "")
@@ -158,37 +200,88 @@ partial class Browser : Form
     public Browser(Session s)
     {
         session = s;
-        Font = new Font("Segoe UI", 10);
+        Font = Typography.UI(9.75f);
         MinimumSize = new Size(660, 420);
         ClientSize = new Size(1180, 780);
         Text = "Search";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        Controls.AddRange(corners);
         SetFrame();
-        SetupToolbar();
+        SetupToolbar(); SetupHome(); InstallWash();
+        FormClosed += (_, _) => extensionController?.Close();
         InstallCompact();
         InstallStoreButton();
-        EditMenu(input);
-        input.Enter += (_, _) => input.SelectAll();
-
-
-        input.MouseClick += (_, _) => { if (input.SelectionLength == 0 && input.Text == current.Url) input.SelectAll(); };
-        input.TextChanged += (_, _) => { if (input.Focused) Suggest(); };
-        input.KeyDown += InputKeys;
-        input.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
+        foreach (var field in new[] { central, upper })
+        {
+            EditMenu(field);
+            field.Enter += (_, _) =>
+            {
+                if (field == central && editingTop) FocusAddress();
+                field.SelectAll();
+            };
+            field.MouseClick += (_, _) => { if (field.SelectionLength == 0 && field.Text == current.Url) field.SelectAll(); };
+            field.CharacterEntered += CompleteSite;
+            field.TextChanged += (_, _) =>
+            {
+                if (field != input || restoringAddress || insertingCompletion) return;
+                completion = null;
+                if (!field.Focused || current==null) return;
+                current.AddressDraft=field.TextLength==0 || field.Text==current.Url ? null : field.Text;
+                Suggest();
+            };
+            field.KeyDown += InputKeys;
+            field.Leave += (_, _) => BeginInvoke(() => { if (!matches.Focused && !input.Focused) DismissAddress(); });
+        }
         matches.Leave += (_, _) => BeginInvoke(() => { if (!input.Focused && !matches.Focused) DismissAddress(); });
         matches.MouseClick += (_, _) => Accept();
         matches.Hide();
+        tabs.Folded = FoldedGroup;
+        tabs.Details = HeapSize;
+        Deactivate += (_,_)=>StopWalk();
         tabs.Choose += (p, button) =>
         {
+            if (p is PinHeader header)
+            {
+                if (button == MouseButtons.Right) FolderMenu(header);
+                else if (button == MouseButtons.Left) ToggleGroup(header);
+                return;
+            }
             if (button == MouseButtons.Middle) ClosePage(p);
             else if (button == MouseButtons.Right) TabMenu(p);
+            else if (FoldedGroup(p)) ToggleGroup(p);
             else if (p == current) FocusAddress();
             else SelectPage(p);
         };
         tabs.Divide += p => Split(p);
         tabs.Reorder += (from, to) =>
         {
+            if (from is PinHeader folder)
+            {
+                var target = to is PinHeader row ? row.Members[0] : to;
+                if (session.MovePinFolder(GroupId(folder),target) is { } undo)
+                {
+                    undoGroup = () => { undo(); Changed(); };
+                    Changed();
+                }
+                return;
+            }
+            if(from.Private && to.Pinned)return;
+            bool intoFolder = to is PinHeader;
+            if (to is PinHeader header) to = header.Members[0];
             int destination = session.Tabs.IndexOf(to);
+            if (destination < 0 || from == to || !session.Tabs.Contains(from)) return;
+            if (IsFolderPin(from) || IsFolderPin(to))
+            {
+                int index=session.Tabs.IndexOf(from);
+                var previous=(from.Pinned,from.PinRow,from.Group);
+                if (intoFolder && index < destination) destination--;
+                from.Group=IsFolderPin(to)?to.Group:"";
+                undoGroup=()=>{
+                    if(!session.Tabs.Remove(from))return;
+                    (from.Pinned,from.PinRow,from.Group)=previous;
+                    session.Tabs.Insert(Math.Min(index,session.Tabs.Count),from); Changed();
+                };
+            }
             session.Tabs.Remove(from); from.Pinned = to.Pinned; from.PinRow = to.PinRow;
             session.Tabs.Insert(destination, from); Changed();
         };
@@ -212,14 +305,14 @@ partial class Browser : Form
             }
             else Switch(session.Space, session.Profile);
         };
-        sleep.Tick += (_, _) => Sleep();
+        sleep.Tick += (_, _) => { ArchiveDormant(); Sleep(); };
         sleep.Start();
         FormClosing += (_, e) =>
         {
             if (live.Values.Any(l => l.Downloads > 0)) e.Cancel = !Confirm("Downloads are still running. Close this window?");
             else if (data.ConfirmQuit && Program.Open.Count == 1 && e.CloseReason == CloseReason.UserClosing) e.Cancel = !Confirm("Quit Search?");
         };
-        FormClosed += (_, _) => { foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
+        FormClosed += (_, _) => { foreach(var icon in restoredIcons.Values)icon.Dispose(); foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
         BindKeys();
     }
 
@@ -238,11 +331,9 @@ partial class Browser : Form
         renderedProfile = null;
         if (favorites.Visible) BuildFavorites();
         railLine.BackColor = Surface.Gray(dark ? 51 : 232);
-        input.BackColor = paper; input.ForeColor = ink;
-        BackColor = data.Cards ? Surface.Gray(dark ? 19 : 244) : paper;
-        foreach (Control bar in new Control[] { chrome, grip, head, foot, tabs }) bar.BackColor = BackColor;
-        railLine.BackColor = data.Cards ? BackColor : railLine.BackColor;
-        compactButton.BackColor = BackColor;
+        central.BackColor = paper; central.ForeColor = upper.ForeColor = ink;
+        upper.BackColor = upperSurface.BackColor = selected;
+        ApplySpaceTint(library.SpaceLooks.GetValueOrDefault(session.Space));
         head.Inset = data.Cards;
         tabs.Cards = data.Cards;
         stage.BackgroundImage?.Dispose();
@@ -254,7 +345,13 @@ partial class Browser : Form
             catch { data.Wallpaper = ""; }
         }
         else if (data.Wallpaper.StartsWith('#')) stage.BackColor = ColorTranslator.FromHtml(data.Wallpaper);
-        foreach (var (p, l) in live) if (l.Core is { } c) Configure(p, c);
+        foreach (var (p, l) in live) if (l.Core is { } c)
+            {
+                l.View.DefaultBackgroundColor = paper;
+                if (l.Failure is { } error) { error.BackColor=paper; error.ForeColor=ink; error.Invalidate(true); }
+                Configure(p, c);
+            }
+        Invalidate(true);
         if (current != null) { RefreshTabs(); if (own != null) RenderOwn(); }
     }
 
@@ -265,23 +362,45 @@ partial class Browser : Form
         bool side = session.Side;
         int column = Compact ? Px(52) : Math.Min(Px(Math.Clamp(session.SideWidth, 120, 440)), Math.Max(Px(120), w - Px(240)));
         tabs.RightColumn = side && session.RightSide;
+        bool rightButtons = data.WindowButtonsRight;
+        int title = side && rightButtons && !full ? Px(32) : 0;
+        h -= title;
+        head.HideLights = rightButtons;
+        var owner = side ? (Control)this : chrome;
+        if (rightLights.Parent != owner) owner.Controls.Add(rightLights);
+        rightLights.BackColor = BackColor;
+        rightLights.Visible = rightButtons && !full;
+        rightLights.SetBounds(side ? 0 : w-Px(84),side ? 0 : Px(3),side ? w : Px(84),Px(32));
+        rightLights.BringToFront();
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
         if (full) toolbar.Visible = false;
-        favorites.Visible = data.BookmarksBar && !full;
-        if (full) { matches.Hide(); address.Hide(); stage.Region = null; stage.Bounds = ClientRectangle; return; }
+        bool showBookmarks=data.BookmarksBar && (!Compact || data.BookmarksInIcons);
+        favorites.Visible = showBookmarks && !full;
+        if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; PageEdges(); return; }
         int pad = data.Cards ? Px(8) : 0;
         int rail = side ? column : 0;
         int inset = side && session.RightSide ? 1 : 0;
         LayoutCompact(rail);
         grip.Visible = side && !Compact;
         if (side) grip.SetBounds(session.RightSide ? 0 : rail - Px(5), 0, Px(5), h);
-        int top = side ? 0 : Px(40);
-        head.SetBounds(inset, 0, side ? rail - 1 : Px(174), Px(32) + (side && data.Cards ? Px(10) : 0));
-        foot.SetBounds(side ? inset : w - Px(68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
+        int top = side ? title : Px(40);
+        bool shortcut = rightButtons && (side || data.Toolbar);
+        head.SetBounds(inset, !side && shortcut ? Px(4) : 0, side ? rail - 1 : Px(shortcut ? 44 : rightButtons ? 90 : 174), Px(32) + (side && data.Cards ? Px(10) : 0));
+        var toggleParent = side ? rightLights : head;
+        if (tabPosition.Parent != toggleParent) toggleParent.Controls.Add(tabPosition);
+        tabPosition.Visible = shortcut;
+        tabPosition.SetBounds(Px(7),0,Px(32),Px(32));
+        tabPosition.BackColor = BackColor;
+        tabPosition.ForeColor = ink;
+        tabPosition.AccessibleName = side ? "Use horizontal tabs" : "Use vertical tabs";
+        if (tip.GetToolTip(tabPosition) != tabPosition.AccessibleName) tip.SetToolTip(tabPosition,tabPosition.AccessibleName);
+        foot.ShowSpaces = rightButtons && !side;
+        foot.Invalidate();
+        foot.SetBounds(side ? inset : w - Px(rightButtons ? 152 : 68), side ? h - Px(32) : Px(3), side ? rail - 1 : Px(68), Px(32));
         if (side)
         {
-            int start = Px(Compact ? 202 : data.Cards ? 52 : 42);
+            int start = Px(Compact ? rightButtons ? 128 : 202 : data.Cards ? 52 : 42);
             if (Compact)
             {
                 head.SetBounds(0, 0, rail, start);
@@ -292,13 +411,13 @@ partial class Browser : Form
         }
         else
         {
-            tabs.SetBounds(Px(174), Px(3), Math.Max(1, w - Px(242)), Px(36));
+            tabs.SetBounds(head.Right, Px(3), Math.Max(1, foot.Left - head.Right), Px(36));
             railLine.SetBounds(0, top - 1, w, 1);
         }
-        if (session.Folded) { rail = 0; top = 0; }
+        if (session.Folded) { rail = 0; top = title; }
         ToolbarLayout(side && !session.RightSide ? rail : pad, top, w - rail - (rail == 0 ? 2 : 1) * pad);
         if (data.Toolbar) top += Px(40);
-        if (data.BookmarksBar)
+        if (showBookmarks)
         {
             favorites.SetBounds(side && !session.RightSide ? rail : 0, top, w - (side ? rail : 0), Px(29));
             top += Px(29);
@@ -307,15 +426,8 @@ partial class Browser : Form
         int left = rail > 0 && !session.RightSide ? rail : pad;
         int right = rail > 0 && session.RightSide ? rail : pad;
         if (top == 0) top = pad;
-        stage.SetBounds(left, top, Math.Max(1, w - left - right), Math.Max(1, h - top - pad));
-        var oldRegion = stage.Region;
-        if (data.Cards)
-        {
-            using var path = Surface.Round(stage.ClientRectangle, Px(8));
-            stage.Region = new Region(path);
-        }
-        else stage.Region = null;
-        oldRegion?.Dispose();
+        stage.SetBounds(left, top, Math.Max(1, w - left - right), Math.Max(1, ClientSize.Height - top - pad));
+        PageEdges();
         PositionAddress();
         if (current != null) RefreshTabs();
     }
@@ -323,13 +435,15 @@ partial class Browser : Form
     void RefreshTabs(List<Page>? cycleOrder = null)
     {
         if (IsDisposed || current == null) return;
+        CheckPopupTab();
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
+        var look = library.SpaceLooks.GetValueOrDefault(session.Space);
+        if (foot.Look != look) { foot.Look = look; ApplySpaceTint(look); foot.Invalidate(); }
         var hint = "Menu    ·    " + session.Profile + " / " + session.Space;
         if (tip.GetToolTip(foot) != hint) tip.SetToolTip(foot, hint);
         var view = active;
-        UpdateGlass();
-        ToolbarState();
+        ToolbarState(); HomeLayout();
         var state = (view?.CanBack == true, view?.CanForward == true, view?.Loading == true);
         if ((head.CanBack, head.CanForward, head.Loading) != state)
         {
@@ -337,11 +451,16 @@ partial class Browser : Form
         }
         var visible = cycleOrder ?? session.Visible;
         if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
-        tabs.Display(visible, current, session.Side, Compact, cycleOrder != null);
+        var rows = DisplayGroups(visible);
+        Page selection = current;
+        if (current.Pinned && FoldedGroup(current) && headers.TryGetValue(GroupId(current), out var folder))
+            selection = folder;
+        tabs.Display(rows, selection, session.Side, Compact, cycleOrder != null);
     }
 
     void Changed() { Program.Dirty = true; RefreshTabs(); }
     static bool IsEmpty(Page p) => !p.Private && !p.Pinned && p.Url == "" && p.Title == "" && p.Alias == "" && p.Group == "";
+    void HardwareTest() => New(new Uri(Path.Combine(AppContext.BaseDirectory, "hardware.html")).AbsoluteUri);
     public void New(string url = "", bool secret = false)
     {
         var p = new Page { Url = url, Draft = current != null && current.Draft && current.Url == url, Private = secret, Profile = session.Profile, Space = session.Space };
@@ -374,6 +493,7 @@ partial class Browser : Form
     void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
+        if(walkTab!=null && walkTab!=p)StopWalk();
         if (!p.Private && (visitIndex < 0 || visitedTabs[visitIndex] != p))
         {
             visitedTabs.RemoveRange(visitIndex + 1, visitedTabs.Count - visitIndex - 1);
@@ -381,34 +501,45 @@ partial class Browser : Form
             if (visitedTabs.Count > 128) visitedTabs.RemoveAt(0);
             visitIndex = visitedTabs.Count - 1;
         }
+        if (current != null && current != p) { current.Touched = DateTime.UtcNow; EndMorph(); }
+        p.Touched = DateTime.UtcNow;
         session.Profile = p.Profile; session.Space = p.Space;
-        if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         current = p;
+        if (companion != null && CanPair(p, companion) && !panes.Contains(p)) Pair(p, companion);
+        if (!panes.Contains(p)) { panes.Clear(); panes.Add(p); }
         if (Address.Internal(p.Url) != null || panes.Any(t => Address.Internal(t.Url) != null)) { panes.Clear(); panes.Add(p); }
-        ClearOwn();
+        // Cover the outgoing view before hiding it, including split panes.
+        bool internalPage = Address.Internal(p.Url) != null;
+        if (internalPage) RenderOwn();
         if (p.Url == "")
         {
-            if (input.TextLength > 0) input.Clear();
+            editingTop=false;
+            RestoreAddress(p.AddressDraft ?? "");
             if (!address.Visible || !input.Focused || !editing) FocusAddress();
+            else input.SelectAll();
         }
         else DismissAddress();
         Arrange(focusPage: p.Url != "");
         Program.Dirty = true;
         RefreshTabs(cycleOrder);
-        if (Address.Internal(p.Url) != null) RenderOwn();
-        else if (p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
+        if (!internalPage) ClearOwn();
+        if (!internalPage && p.Url != "" && !live.ContainsKey(p)) { stage.Focus(); _ = ShowPage(p); }
         matches.Hide();
     }
     void ClosePage(Page p, bool remember = true)
     {
+        p.AddressDraft=null;
         if (remember && !p.Private && !p.Draft && p.Url != "") closed.Push(p);
+        if (companion == p) companion = null;
         int index = session.Visible.IndexOf(p);
+        if(restoredIcons.Remove(p,out var image)) image.Dispose();
         session.Tabs.Remove(p); panes.Remove(p);
         scripts.Remove(p);
         if (live.Remove(p, out var l))
         {
-            if (p.Private) l.Core?.Profile.Delete();
-            l.Favicon?.Dispose(); l.View.Dispose();
+            if (p.Private && l.Core is {} core && !live.Values.Any(other => other.Core?.Profile.ProfileName == core.Profile.ProfileName))
+                core.Profile.Delete();
+            l.Failure?.Dispose(); l.Favicon?.Dispose(); l.View.Dispose();
         }
         if (current == p)
         {
@@ -420,6 +551,7 @@ partial class Browser : Form
     }
     void Split(Page? other = null)
     {
+        companion = null;
         if (panes.Count >= 4 || Address.Internal(current.Url) != null || other != null && Address.Internal(other.Url) != null) return;
         other ??= session.Visible.FirstOrDefault(t => !panes.Contains(t) && Address.Internal(t.Url) == null);
         if (other == null)
@@ -447,6 +579,8 @@ partial class Browser : Form
                     if (e.Button != MouseButtons.Left) return;
                     cuts[k] = Math.Clamp((double)(d.Left + e.X) / stage.Width,
                         (k == 0 ? 0 : cuts[k - 1]) + .09, (k == cuts.Count - 1 ? 1 : cuts[k + 1]) - .09);
+                    if (companion != null && panes.Count == 2 && panes.Contains(companion))
+                        session.PanelRatio = Math.Clamp(panes[0] == companion ? cuts[0] : 1 - cuts[0], .1, .8);
                     Program.Dirty = true;
                     Arrange();
                 };
@@ -470,18 +604,24 @@ partial class Browser : Form
                     bounds.Y = height; bounds.Height = Math.Max(1, bounds.Height - height);
                 }
                 if (l.View.Bounds != bounds) l.View.Bounds = bounds;
-                if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; }
+                if (l.Suspended) { l.Core?.Resume(); l.Suspended = false; _ = ApplyLimits(l); }
                 if (!l.View.Visible)
                 {
                     l.View.BringToFront();
                     l.View.Show();
                 }
-                if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
+                if (l.Failure is { } error)
+                {
+                    error.Bounds=bounds;
+                    error.Show(); error.BringToFront();
+                    if (focusPage && panes[i]==current) error.Retry.Focus();
+                }
+                else if (focusPage && panes[i] == current && !l.View.ContainsFocus) l.View.Focus();
             }
             if (i < cuts.Count) dividers[i].SetBounds(right, 0, Px(5), stage.Height);
             left = right + Px(5);
         }
         // Keep the outgoing renderer behind the new page until the focus handoff.
-        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.View.Hide(); }
+        foreach (var (p, l) in live) if (!panes.Contains(p) && l.View.Visible) { l.Last = DateTime.UtcNow; l.Failure?.Hide(); l.View.Hide(); }
     }
 }

@@ -9,7 +9,7 @@ partial class Browser
         foreach (var window in Program.Open)
         {
             window.renderedProfile = null;
-            window.BuildFavorites();
+            window.BuildFavorites(); window.HomeLayout();
         }
     }
     void BuildFavorites()

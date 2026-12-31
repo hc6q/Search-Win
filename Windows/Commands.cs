@@ -11,10 +11,68 @@ partial class Browser
     static readonly HttpClient http = new(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
     { Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 64000 };
     int query;
-    void FocusAddress()
+    readonly FrequentSites frequent = new();
+    SiteCompletion? completion;
+    bool insertingCompletion;
+
+    void CompleteSite()
+    {
+        if (!input.Focused || input.SelectionLength != 0 || input.SelectionStart != input.TextLength) return;
+        string prefix = input.Text;
+        if (prefix.ToLowerInvariant() is "settings" or "downloads" or "history" or "bookmarks" or "favoritos") return;
+        completion = frequent.Match(prefix, library, current.Private);
+        if (completion == null) return;
+        ++query;
+        insertingCompletion = true;
+        try
+        {
+            input.SelectedText = completion.Display[prefix.Length..];
+            input.Select(prefix.Length, input.TextLength - prefix.Length);
+        }
+        finally { insertingCompletion = false; }
+    }
+    void ToggleTabPosition()
+    {
+        session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed();
+    }
+    void FocusToolbar() => EditAddress(data.Toolbar);
+    void FocusAddress() => EditAddress(false);
+    bool restoringAddress;
+    void RestoreAddress(string text)
+    {
+        // Do not submit restored words to the suggestions service. Invalidate
+        // pending results even when the two tabs happen to contain equal text.
+        ++query;
+        completion=null;
+        matches.Hide();
+        restoringAddress=true;
+        try
+        {
+            var other=editingTop ? central : upper;
+            other.Clear();
+            other.ClearUndo();
+            input.Text=text;
+            input.ClearUndo();
+        }
+        finally { restoringAddress=false; }
+    }
+    void ConsumeAddress()
+    {
+        current.AddressDraft=null;
+        DismissAddress();
+    }
+    void EditAddress(bool top)
     {
         if (full) FullScreen();
-        editing = true; PositionAddress(); input.Focus(); input.SelectAll();
+        if (top != editingTop || !editing)
+        {
+            editingTop=top;
+            RestoreAddress(current.AddressDraft ?? current.Url);
+        }
+        editing = true;
+        PositionAddress();
+        input.Focus();
+        input.SelectAll();
     }
     async void Suggest()
     {
@@ -23,8 +81,19 @@ partial class Browser
         matches.Items.Clear();
         matches.Hide();
         if (s.Length == 0 || s == current.Url) return;
-        var results = library.Bookmarks.Concat(library.History).Where(x => x.Matches(s))
-            .DistinctBy(x => x.Url).Take(7).ToArray();
+        if (library.SearchSite(s) is string target)
+        {
+            matches.Items.Add(new Link(Address.Host(target), target));
+            PlaceSuggestions(); return;
+        }
+        if(s.StartsWith("move",StringComparison.OrdinalIgnoreCase) || s.StartsWith("group",StringComparison.OrdinalIgnoreCase) || s.StartsWith("remove",StringComparison.OrdinalIgnoreCase))
+        {
+            var words=s.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+            foreach(var option in GroupChoices(current).Where(x=>words.All(w=>x.Text.Contains(w,StringComparison.OrdinalIgnoreCase))))
+                matches.Items.Add(option);
+            if(matches.Items.Count>0){ PlaceSuggestions(); return; }
+        }
+        var results = AddressResult.Find(s,session,current,library);
         matches.Items.AddRange(results);
         PlaceSuggestions();
         if (current.Private || !data.Suggestions || !Address.Suggestible(s)) return;
@@ -50,7 +119,7 @@ partial class Browser
     }
     void PlaceSuggestions()
     {
-        matches.Height = Math.Min(Px(280), matches.ItemHeight * matches.Items.Count + 4);
+        matches.Height = Math.Min(Math.Max(0,ClientSize.Height-matches.Top-Px(8)),matches.ItemHeight * Math.Min(7,matches.Items.Count));
         matches.Visible = matches.Items.Count > 0;
         matches.BringToFront();
     }
@@ -67,11 +136,28 @@ partial class Browser
     {
         ++query;
         var item = matches.Visible ? matches.SelectedItem : null;
-        matches.Hide();
+        var typed=input.Text;
+        var completed=completion;
+        if(item==null && string.IsNullOrWhiteSpace(typed))return;
+        ConsumeAddress();
+        if(item is ShortcutChoice choice){choice.Run();return;}
+        if (item is AddressResult result)
+        {
+            if (result.Tab is not {} tab) Go(result.Link.Url);
+            else if (tab.Private == current.Private && session.Visible.Contains(tab)) SelectPage(tab);
+            return;
+        }
         if (item is Link x) { Go(x.Url); return; }
         if (item is string term) { Go(data.Engine.Replace("%s", Uri.EscapeDataString(term))); return; }
-        switch (input.Text.Trim().ToLowerInvariant())
+        if (!current.Private && completed is { } site && site.Display.Equals(typed, StringComparison.OrdinalIgnoreCase))
         {
+            Go(site.Destination);
+            return;
+        }
+        if (library.SearchSite(typed) is string target) { Go(target); return; }
+        switch (typed.Trim().ToLowerInvariant())
+        {
+            case "send feedback": case "give feedback": case "enviar feedback": Feedback(); break;
             case "settings": case "configurações": Settings(); break;
             case "new tab": case "nova aba": New(); break;
             case "new private tab": case "aba privada": New("", true); break;
@@ -79,7 +165,7 @@ partial class Browser
             case "downloads": Downloads(); break;
             case "history": case "histórico": History(); break;
             case "new space": case "novo espaço": NewSpace(); break;
-            default: Go(input.Text); break;
+            default: Go(typed); break;
         }
     }
 
@@ -99,15 +185,16 @@ partial class Browser
         Bind(C | Keys.W, "Fechar aba", () => ClosePage(current));
         Bind(S | Keys.W, "Fechar janela", Close);
         Bind(S | Keys.T, "Reabrir aba", () => { if (closed.TryPop(out var p)) { session.Tabs.Add(p); SelectPage(p); } });
-        Bind(C | Keys.L, "Endereço", FocusAddress);
-        Bind(C | Keys.K, "Localizar aba", () => Pick("Abas", session.Tabs, p => p.Profile + " / " + p.Space + "    " + p.Label + "  " + p.Url, SelectPage));
+        Bind(C | Keys.L, "Endereço", FocusToolbar);
+        Bind(C | Keys.K, "Localizar aba", SearchTabs);
+        Bind(S | Keys.E, "Extensions", StartExtensionWalk);
         Bind(C | Keys.D, "Duplicar aba", () => New(current.Url, current.Private));
         Bind(A | Keys.S, "Icons Only", ToggleIcons);
         Bind(C | Keys.Tab, "Próxima aba", () => Cycle(1));
         Bind(S | Keys.Tab, "Aba anterior", () => Cycle(-1));
-        Bind(S | Keys.S, "Alternar posição das abas", () => { session.Side = !session.Side; session.Folded = false; LayoutFrame(); Changed(); });
+        Bind(S | Keys.S, "Alternar posição das abas", ToggleTabPosition);
         Bind(C | Keys.S, "Ocultar ou mostrar abas", () => { session.Folded = !session.Folded; LayoutFrame(); Changed(); });
-        Bind(A | Keys.N, "Dividir ou separar", () => { if (panes.Count == 1) Split(); else { panes.Clear(); SelectPage(current); } });
+        Bind(A | Keys.N, "Dividir ou separar", () => { if (panes.Count == 1) Split(); else { companion = null; panes.Clear(); SelectPage(current); } });
         Bind(A | Keys.Left, "Painel anterior", () => MovePane(-1));
         Bind(A | Keys.Right, "Próximo painel", () => MovePane(1));
         Bind(Keys.Alt | Keys.Left, "Voltar", () => web?.GoBack());
@@ -121,7 +208,7 @@ partial class Browser
         Bind(C | Keys.Y, "Histórico", History);
         Bind(S | Keys.J, "Downloads", Downloads);
         Bind(S | Keys.R, "Leitura", Reader);
-        Bind(S | Keys.H, "Ocultar elemento", () => { if (web != null) { picking = current; _ = web.ExecuteScriptAsync(Resource("picker.js")); } });
+        Bind(S | Keys.H, "Ocultar elemento", () => StartPicker(false));
         Bind(S | Keys.U, "Elementos ocultos", Hidden);
         Bind(S | Keys.P, "Vídeo flutuante", () => web?.ExecuteScriptAsync("""
           (async()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');
@@ -155,6 +242,8 @@ partial class Browser
     {
         action = () => { };
         if (current == null) return false;
+        if(key==(Keys.Control|Keys.Z) && undoGroup!=null && !input.Focused && !central.Focused && own==null && active?.View.ContainsFocus!=true)
+        { action=UndoGroup;return true; }
         if (commands.TryGetValue(key, out var entry)) { action = entry.action; return true; }
         int digit = (int)(key & Keys.KeyCode) - (int)Keys.D1;
         if (digit is >= 0 and < 9)
@@ -182,10 +271,20 @@ partial class Browser
     {
         full = !full;
         if (full) previous = WindowState;
-        WindowState = FormWindowState.Normal;
-        MaximizedBounds = full ? Screen.FromControl(this).Bounds : Screen.FromControl(this).WorkingArea;
-        WindowState = full ? FormWindowState.Maximized : previous;
+        var screen = Screen.FromControl(this);
+        var bounds = full ? screen.Bounds : screen.WorkingArea;
+        var target = full ? FormWindowState.Maximized : previous;
+        if (WindowState == FormWindowState.Maximized && MaximizedBounds != bounds)
+            WindowState = FormWindowState.Normal;
+        MaximizedBounds = bounds;
+        WindowState = target;
         LayoutFrame();
+        if (own is SettingsHost settings)
+        {
+            settings.PerformLayout();
+            settings.Invalidate(true);
+            settings.Update();
+        }
     }
     void OpenFile()
     {
@@ -215,11 +314,12 @@ partial class Browser
         bool page = p.Url != "";
         if (!p.Pinned)
         {
+            if (p.Group != "") Item(FoldedGroup(p) ? "Unfold Group" : "Fold Group", () => ToggleGroup(p));
             var group = Branch(menu, "Move to Group");
-            Entry(group, "New Group…", () => { if (Ask("New Group", p.Group) is { Length: > 0 } name) { p.Group = name; Changed(); } });
-            foreach (string g in session.Visible.Select(t => t.Group).Where(g => g != "").Distinct())
-                Entry(group, g, () => { p.Group = g; Changed(); }, check: p.Group == g);
-            if (p.Group != "") { Rule(group); Entry(group, "Remove from Group", () => { p.Group = ""; Changed(); }); }
+            Entry(group, "New Group…", () => { if (Ask("New Group", p.Group) is { Length: > 0 } name) { MoveGroup(p,name); } });
+            foreach (string g in session.Visible.Where(t=>!t.Pinned && t.Private==p.Private).Select(t => t.Group).Where(g => g != "").Distinct())
+                Entry(group, g, () => { MoveGroup(p,g); }, check: p.Group == g);
+            if (p.Group != "") { Rule(group); Entry(group, "Remove from Group", () => MoveGroup(p,"")); }
             if (!p.Private)
             {
                 Item("Pin Tab", () => { p.Pinned = true; p.PinRow = false; p.Home = p.Url; }, page);
@@ -228,6 +328,7 @@ partial class Browser
         }
         else
         {
+            if(IsFolderPin(p))Item(FoldedGroup(p)?"Unfold Folder":"Fold Folder",()=>ToggleGroup(p));
             if (p.Home != "" && p.Home != p.Url) Item("Back to Pinned Page", () => { SelectPage(p); Navigate(p.Home); });
             Item("Replace Pinned Page with Current URL", () => p.Home = p.Url, p.Home != p.Url);
             Item(p.PinRow ? "Show Pin as Square" : "Show Pin as Row", () => p.PinRow = !p.PinRow);
@@ -251,7 +352,7 @@ partial class Browser
         {
             Item("Swap Pages", () => { int i = panes.IndexOf(p), j = (i + 1) % panes.Count; (panes[i], panes[j]) = (panes[j], panes[i]); Arrange(); });
             if (panes.Count > 2) Item("Remove from Split View", () => { panes.Remove(p); SelectPage(panes[0]); });
-            Item("Separate Split Tabs", () => { panes.Clear(); SelectPage(p); });
+            Item("Separate Split Tabs", () => { companion = null; panes.Clear(); SelectPage(p); });
         }
         else Item(panes.Count > 1 ? "Add to Split View" : "Open in Split View", () => Split(p == current ? null : p), panes.Count < 4);
         if (!p.Private && !p.Pinned) Item("Move to New Window", () =>
@@ -273,17 +374,13 @@ partial class Browser
         Item("Copy Address", () => Copy(p.Url), page);
         Item("Copy as Markdown Link", () => Copy("[" + p.Label.Replace("]", "\\]") + "](" + p.Url.Replace(")", "%29") + ")"), page);
         Item("Copy Clean Link", () => Copy(Address.Clean(p.Url)), page);
-        Item(p.Muted ? "Unmute Tab" : "Mute Tab", () => { p.Muted = !p.Muted; if (live.GetValueOrDefault(p)?.Core is { } core) core.IsMuted = p.Muted; });
+        Item(p.Muted ? "Unmute Tab" : "Mute Tab", () => ToggleTabAudio(p));
         if (live.TryGetValue(p, out var l) && l.Core is { } c)
         {
-            Item("Put to Sleep", async () =>
-            {
-                if (panes.Contains(p) || l.View.IsDisposed) return;
-                try { l.Suspended = await c.TrySuspendAsync(); if (l.Suspended && panes.Contains(p) && !l.View.IsDisposed) { c.Resume(); l.Suspended = false; } }
-                catch (InvalidOperationException) { }
-            }, !panes.Contains(p) && !l.Loading && !l.Suspended && l.Downloads == 0 && !c.IsDocumentPlayingAudio);
+            Item("Put to Sleep", async () => await SuspendTab(p, l), CanSleep(p, l));
         }
         Rule(menu);
+        if (!p.Private && !p.Draft && Address.Web(p.Url)) Item("Archive Tab", () => Archive(p), (live.GetValueOrDefault(p)?.Downloads ?? 0) == 0);
         Item("Close Tab", () => ClosePage(p));
         var order = session.Visible;
         int at = order.IndexOf(p);
@@ -297,14 +394,26 @@ partial class Browser
         CloseRange(session.Side ? "Close Tabs Below" : "Close Tabs to the Right", order.Skip(at + 1));
         CommandItem(menu, "Reopen Closed Tab", "Reabrir aba", closed.Count > 0);
     }
-    IEnumerable<string> SpaceNames() => session.Tabs.Where(p => p.Profile == session.Profile).Select(p => p.Space).Distinct();
+    IEnumerable<string> SpaceNames() => library.OrderedSpaces(session);
     void NewSpace() { if (Ask("New Space") is { Length: > 0 } s) Switch(s, session.Profile); }
     void Spaces() { var m = Popup(); PopulateSpaces(m); m.Show(Cursor.Position); }
     void PopulateSpaces(ToolStrip m)
     {
-        foreach (var name in SpaceNames()) Entry(m, name, () => Switch(name, session.Profile), check: name == session.Space);
+        int index = 0;
+        foreach (var name in SpaceNames())
+        {
+            var item = Entry(m, name, () => Switch(name, session.Profile), index < 9 ? $"Alt+{index+1}" : "", check: name == session.Space);
+            item.Tag = library.SpaceLooks.GetValueOrDefault(name);
+            index++;
+        }
         Rule(m);
+        Entry(m, "Edit Space…", EditSpace).Tag = "paintbrush";
         Entry(m, "New Space…", NewSpace);
+        if(index>1)
+        {
+            var remove=Branch(m,"Delete Space…");
+            foreach(var name in SpaceNames())Entry(remove,name,()=>DeleteSpace(name));
+        }
         Entry(m, "Export Space…", ExportSpace);
         Entry(m, "Import Space…", ImportSpace);
         Rule(m);

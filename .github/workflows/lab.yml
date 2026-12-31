@@ -1,0 +1,49 @@
+name: Windows web lab
+on:
+  push:
+    branches: [windows]
+    paths: [Windows/Lab.cs, .github/workflows/lab.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'hc6q/Search-Win'
+    runs-on: windows-latest
+    timeout-minutes: ${{ matrix.suite == 'endurance' && 135 || 16 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[streams]') && '["streams"]' || contains(github.event.head_commit.message, '[endurance]') && '["endurance","checks","media","privacy"]' || contains(github.event.head_commit.message, '[session-only]') && '["session"]' || contains(github.event.head_commit.message, '[privacy-only]') && '["privacy"]' || contains(github.event.head_commit.message, '[media-only]') && '["media"]' || contains(github.event.head_commit.message, '[motion-only]') && '["motion"]' || '["jet","motion","speed","checks"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - if: matrix.suite == 'streams'
+        shell: pwsh
+        working-directory: Windows/tests/streams
+        run: |
+          npm pack --ignore-scripts --silent dashjs@4.7.4 hls.js@1.5.18
+          if ($LASTEXITCODE) { exit 1 }
+          tar -xf dashjs-4.7.4.tgz --strip-components=2 package/dist/dash.all.min.js
+          tar -xf hls.js-1.5.18.tgz --strip-components=2 package/dist/hls.min.js
+          if (!(Test-Path dash.all.min.js) -or !(Test-Path hls.min.js)) { throw 'Players missing' }
+      - shell: pwsh
+        run: |
+          dotnet publish Windows/Search.csproj -c Release -p:DefineConstants=LAB -o dist
+          if ($LASTEXITCODE) { exit 1 }
+          $app=Start-Process ./dist/Search.exe -ArgumentList '${{ matrix.suite }}' -PassThru
+          $limit = if ('${{ matrix.suite }}' -eq 'endurance') { 7800000 } else { 720000 }
+          if (!$app.WaitForExit($limit)) { throw 'timeout' }
+          Get-Content metrics.txt
+          if ($app.ExitCode -ne 0) { throw 'lab failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-${{ matrix.suite }}
+          path: |
+            metrics.txt
+            acid.png

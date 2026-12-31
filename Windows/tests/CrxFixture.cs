@@ -6,7 +6,8 @@ internal static class CrxFixture
 {
     const string Manifest = """
         {"name":"Search fixture","version":"1.0","manifest_version":3,
-         "permissions":["storage"],"host_permissions":["https://fixture.test/*"],
+         "action":{"default_popup":"panel.html"},"options_ui":{"page":"options.html"},
+         "side_panel":{"default_path":"side.html"},"background":{"service_worker":"worker.js"},"permissions":["storage","sidePanel","contextMenus"],"host_permissions":["https://fixture.test/*"],
          "content_scripts":[{"matches":["https://fixture.test/*"],"js":["content.js"]}]}
         """;
     static byte[] Number(int n)
@@ -29,6 +30,19 @@ internal static class CrxFixture
             }
             Put("manifest.json", manifest);
             Put(path, "document.documentElement.dataset.searchFixture='on';");
+            Put("panel.html","<title>Panel</title><button id='toggle'>Enable</button><script src='panel.js'></script>");
+            Put("panel.js","document.querySelector('button').onclick=()=>chrome.storage.local.set({enabled:true},()=>document.title='Saved');");
+            Put("worker.js","""
+                chrome.runtime.onInstalled.addListener(() => {
+                    chrome.contextMenus?.create({id:'test-page',title:'Fixture page command',contexts:['page']});
+                });
+                chrome.contextMenus?.onClicked.addListener(info => {
+                    if (info.menuItemId === 'test-page') chrome.storage.local.set({commandRan:true});
+                });
+                """);
+            Put("side.html","<title>Side panel</title>");
+            Put("options.html","<title>Options</title><script src='options.js'></script>");
+            Put("options.js","chrome.storage.local.get('enabled',v=>document.title=v.enabled?'Verified':'Missing');");
             Put("_metadata/test", "metadata");
         }
         byte[] zip = stream.ToArray();

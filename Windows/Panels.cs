@@ -11,7 +11,7 @@ partial class Browser
     Form Dialog(string title, int height)
     {
         var dialog = Card(title, 600, height + 54);
-        var headerFont = new Font("Segoe UI Semibold", 12.75f);
+        var headerFont = Typography.UI(12.75f, true);
         dialog.Disposed += (_, _) => headerFont.Dispose();
         var header = new Label
         {
@@ -62,15 +62,14 @@ partial class Browser
         button.ForeColor = primary ? paper : ink;
         button.FlatAppearance.MouseOverBackColor = primary ? Surface.Gray(paper.GetBrightness() < .5 ? 210 : 55) : Surface.Gray(paper.GetBrightness() < .5 ? 62 : 224);
         button.FlatAppearance.MouseDownBackColor = Surface.Gray(paper.GetBrightness() < .5 ? 100 : 160);
-        using var path = Surface.Round(button.ClientRectangle, button.Height / 2f);
-        button.Region = new Region(path);
+        Corners.Finish(button, 20);
     }
     bool Confirm(string text)
     {
         const TextFormatFlags flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
         int height = TextRenderer.MeasureText(text, Font, new Size(Px(396), int.MaxValue), flags).Height;
         using var f = Card("Search", 440, Math.Max(156, 116 + (int)Math.Ceiling(height * 96d / DeviceDpi)));
-        using var captionFont = new Font("Segoe UI Semibold", 12.75f);
+        using var captionFont = Typography.UI(12.75f, true);
         var title = new Label { Text = "Search", AutoSize = true, Font = captionFont, Location = new(Px(19), Px(14)) };
         var body = new Label { Text = text, UseMnemonic = false };
         body.SetBounds(Px(19), Px(48), Px(402), height + Px(6));
@@ -85,6 +84,10 @@ partial class Browser
     }
     void Pick<T>(string title, IEnumerable<T> source, Func<T, string> label, Action<T> choose, Action<T>? delete = null,
         params (string name, Action action)[] extras)
+    {
+        PickAt(0,title,source,label,choose,delete,extras);
+    }
+    void PickAt<T>(int initial,string title, IEnumerable<T> source, Func<T,string> label,Action<T> choose,Action<T>? delete=null,params (string name,Action action)[] extras)
     {
         const int rowHeight = 34, top = 104, area = 340;
         using var f = Dialog(title, top + area + 18);
@@ -106,7 +109,7 @@ partial class Browser
             using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
             if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(9), selected);
             var rect = e.Bounds; rect.Inflate(-Px(11), 0);
-            TextRenderer.DrawText(e.Graphics, list.Items[e.Index]?.ToString(), Font, rect, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            InterfaceText.Draw(e.Graphics, list.Items[e.Index]?.ToString(), Font, rect, ink, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         };
         var buttons = new FlowLayoutPanel { BackColor = paper, WrapContents = false };
         buttons.SetBounds(Px(22), f.Height - Px(46), Px(556), Px(34));
@@ -116,7 +119,7 @@ partial class Browser
             filtered = source.Where(x => label(x).Contains(search.Text, StringComparison.CurrentCultureIgnoreCase)).ToList();
             list.BeginUpdate(); list.Items.Clear();
             list.Items.AddRange(filtered.Select(label).ToArray());
-            if (filtered.Count > 0) list.SelectedIndex = 0;
+            if (filtered.Count > 0) list.SelectedIndex = search.TextLength==0 ? Math.Min(initial,filtered.Count-1) : 0;
             list.EndUpdate();
             empty.Text = search.TextLength > 0 ? "Nothing matches." : "Nothing yet.";
             empty.Visible = filtered.Count == 0; list.Visible = filtered.Count > 0;
@@ -138,7 +141,7 @@ partial class Browser
         {
             var b = Btn(name, a); b.BackColor = selected; b.Size = new Size(Px(Math.Min(108, 530 / (extras.Length + (delete == null ? 1 : 2)))), Px(30));
             b.TabStop = true; b.Margin = new Padding(0, 0, Px(5), 0);
-            using var path = Surface.Round(b.ClientRectangle, Px(12)); b.Region = new Region(path);
+            Corners.Finish(b, 12);
             buttons.Controls.Add(b); if (needsItem) actions.Add(b);
         }
         Button("Select", SelectItem, true);
@@ -200,7 +203,10 @@ partial class Browser
     {
         if (web is not { } c) return;
         using var d = new SaveFileDialog { Filter = "PDF|*.pdf" };
-        if (d.ShowDialog(this) == DialogResult.OK && !await c.PrintToPdfAsync(d.FileName)) MessageBox.Show("Falha ao gerar PDF.");
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        var settings=c.Environment.CreatePrintSettings();
+        settings.MarginTop=settings.MarginBottom=settings.MarginLeft=settings.MarginRight=.25;
+        if(!await c.PrintToPdfAsync(d.FileName,settings)) MessageBox.Show("Falha ao gerar PDF.");
     }
     void Hidden()
     {
@@ -215,7 +221,12 @@ partial class Browser
         var m = Popup();
         void Option(string name, bool on, Action a) => Entry(m, name, () => { a(); UpdateRules(); }, check: on);
         Option("Block Ads and Trackers", !r.NoShield, () => r.NoShield = !r.NoShield);
+        if (data.LimitFingerprinting)
+            Option("Allow Canvas and WebGL readback",r.AllowPixelReadback,()=> r.AllowPixelReadback = !r.AllowPixelReadback);
+        if (data.LimitFontEnumeration)
+            Option("Allow font enumeration",r.AllowFontEnumeration,()=> r.AllowFontEnumeration = !r.AllowFontEnumeration);
         Option("Keep Awake", r.Awake, () => r.Awake = !r.Awake);
+        Option("Darken This Site", r.Darken, () => r.Darken = !r.Darken);
         Option("Allow Pop-ups", r.Popups, () => r.Popups = !r.Popups);
         Rule(m);
         if (!current.Private) Entry(m, "Open Links from This Site in Space…", () =>
@@ -239,33 +250,29 @@ partial class Browser
         });
         m.Show(Cursor.Position);
     }
-    async void Extensions()
-    {
-        if (ProfileView is not { } c || current.Private) { MessageBox.Show("Abra uma página em uma aba normal."); return; }
-        var profile = c.Profile;
-        var all = await profile.GetBrowserExtensionsAsync();
-        Pick("Extensões · selecione para ativar/desativar", all, x => (x.IsEnabled ? "✓  " : "    ") + x.Name, async x => await x.EnableAsync(!x.IsEnabled),
-            null, ("Loja Chrome", () => _ = InstallFromStore(profile)), ("Pasta local", async () =>
-            {
-                using var d = new FolderBrowserDialog();
-                if (d.ShowDialog(this) == DialogResult.OK && Confirm("A extensão poderá acessar seus sites. Confiar nesta pasta?"))
-                    await profile.AddBrowserExtensionAsync(d.SelectedPath);
-            }
-        ), ("Remover", () => Pick("Remover", all, x => x.Name, async x => await RemoveExtension(profile, x))));
-    }
     List<Choice> Choices()
     {
         List<Choice> items = [];
         void Item(int section, string title, Action run) => items.Add(new(section, title, run));
         void Toggle(int section, string title, bool on, Action run) => items.Add(new(section, title, run, on));
         Item(0, "Release notes", () => New("https://github.com/hc6q/Search-Win/releases"));
+        Toggle(4, "Show Home bookmarks on new tabs", data.HomeGrid, () => data.HomeGrid = !data.HomeGrid);
+        Item(5, "Site search shortcuts", SearchKeys);
         Item(4, "Switch tab bar position", () => { session.Side = !session.Side; session.Folded = false; });
+        Toggle(6, "Live Folders · RSS and Atom", data.LiveFolders, () => { data.LiveFolders = !data.LiveFolders; if (data.LiveFolders) PopulateFeeds(); });
         Toggle(4, "Icons only", Compact, ToggleIcons);
         Toggle(4, "Sidebar on the right", session.RightSide, () => { session.RightSide = !session.RightSide; session.Side = true; session.Folded = false; LayoutFrame(); });
+        Item(4, "Close inactive restored tabs · " + (data.CloseAfterHours == 0 ? "Never" : data.CloseAfterHours + " h"), ConfigureArchive);
         Item(4, "Reset sidebar width", () => session.SideWidth = 232);
+        Item(6, "Edit Space…", EditSpace);
         Item(6, "Spaces and profiles", Spaces);
         Item(9, "Manage extensions", Extensions);
-        Item(11, "Search for Windows · hc6q", () => New("https://github.com/hc6q/Search-Win"));
+        Item(9, "Restore extension preferences…", ImportPreferenceFiles);
+        Item(9, "Open extension restore tools…", RestoreAddon);
+        Item(11, $"Search for Windows · Alpha {Updates.Current} · hc6q", () => New("https://github.com/hc6q/Search-Win"));
+        Toggle(11, "Automatic updates", data.AutoUpdates, Updates.Toggle);
+        Item(11, Updates.Label, () => Updates.Check());
+        Item(11, "Graphics and media test", HardwareTest);
         Item(5, "Search engine", () => Pick("Pesquisa", Address.Engines, x => Address.Host(x), x => { data.Engine = x; }, null, ("Personalizar", () =>
         {
             var s = Ask("URL HTTPS · use %s para a consulta", data.Engine)?.Replace("{searchTerms}", "%s");
@@ -273,15 +280,36 @@ partial class Browser
         }
         )));
         Toggle(5, "Suggestions from your search engine", data.Suggestions, () => data.Suggestions = !data.Suggestions);
+        Toggle(8, "Strict tracking prevention",data.StrictTracking,()=>data.StrictTracking = !data.StrictTracking);
+        Toggle(8, "Limit fingerprinting",data.LimitFingerprinting,()=> { data.LimitFingerprinting = !data.LimitFingerprinting; UpdateRules(false); });
+        Toggle(8,"Limit font enumeration",data.LimitFontEnumeration,()=> { data.LimitFontEnumeration = !data.LimitFontEnumeration; UpdateRules(false); });
+        Item(8, "Fingerprinting exceptions", () =>
+        {
+            var allowed = new List<(string label, Action remove)>();
+            foreach (var (host,site) in library.Sites.OrderBy(pair=>pair.Key))
+            {
+                if (site.AllowPixelReadback) allowed.Add((host+" · Canvas and WebGL",()=>site.AllowPixelReadback=false));
+                if (site.AllowFontEnumeration) allowed.Add((host+" · Fonts",()=>site.AllowFontEnumeration=false));
+            }
+            if (allowed.Count == 0) { MessageBox.Show(this,"No exceptions. Use Site Information on a website to add one.","Fingerprinting exceptions"); return; }
+            Pick("Select an exception to remove",allowed,pair=>pair.label,pair=>
+            {
+                pair.remove();
+                UpdateRules(false);
+            });
+        });
         Toggle(8, "Block ads and trackers", data.Shield, () => { data.Shield = !data.Shield; UpdateRules(); });
         Item(8, "Blocked domains", () =>
         {
             if (Ask("Um domínio por linha · reabra o navegador para aplicar", string.Join(Environment.NewLine, data.Blocked), true) is string s)
                 data.Blocked = s.ToLowerInvariant().Split('\n').Select(x => x.Trim()).Where(x => Uri.CheckHostName(x) == UriHostNameType.Dns && x.Contains('.')).Distinct().ToList();
         });
-        Toggle(2, "Liquid Glass", data.LiquidGlass, () => data.LiquidGlass = !data.LiquidGlass);
+        Toggle(2, "Window buttons on the right", data.WindowButtonsRight, () => data.WindowButtonsRight = !data.WindowButtonsRight);
         Toggle(2, "Show Toolbar", data.Toolbar, () => data.Toolbar = !data.Toolbar);
+        Toggle(2, "Reduce animations", data.ReduceAnimations, () => data.ReduceAnimations = !data.ReduceAnimations);
         Toggle(2, "Show pages as cards", data.Cards, () => data.Cards = !data.Cards);
+        Toggle(2, "Bookmarks in the column of icons", data.BookmarksInIcons, () => data.BookmarksInIcons=!data.BookmarksInIcons);
+        Toggle(6, "Show pin folders in the horizontal tab bar", data.HorizontalPinFolders, () => data.HorizontalPinFolders=!data.HorizontalPinFolders);
         Toggle(2, "Bookmarks bar", data.BookmarksBar, () => { data.BookmarksBar = !data.BookmarksBar; foreach (var b in Program.Open) b.LayoutFrame(); });
         Item(2, "Appearance · " + data.Theme, () => Pick("Tema", new[] { "Sistema", "Claro", "Escuro" }, x => x, x => data.Theme = x));
         Item(3, "Choose a background image", () =>
@@ -297,12 +325,11 @@ partial class Browser
         });
         Toggle(7, "Offer to save passwords", data.Passwords, () => data.Passwords = !data.Passwords);
         Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
-        Item(8, "Clear browsing data", async () =>
+        Item(1, "Resource controls · RAM, CPU and bandwidth", ResourcesPanel);
+        Item(8, "Clear browsing data and cache", async () =>
         {
-            if (ProfileView is { } c && !current.Private && Confirm("Excluir cookies, cache, senhas e histórico do perfil atual?"))
-            {
-                library.History.Clear(); library.Downloads.Clear(); await c.Profile.ClearBrowsingDataAsync();
-            }
+            try { await CleanProfile(); }
+            catch (Exception error) { if (!IsDisposed) MessageBox.Show(this,error.Message,"Clear browsing data"); }
         });
         Item(10, "Shortcuts", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>
         {
@@ -328,7 +355,7 @@ partial class Browser
                 Entry(menu, client, () => { data.MailClient = client; Program.Dirty = true; if (own != null) RenderOwn(); }, check: data.MailClient == client);
             menu.Show(Cursor.Position);
         });
-        Item(1, "Bring things over", () => Pick("Import", new[] { "Bookmarks from HTML", "Search settings", "Spaces" }, x => x, x => { if (x.StartsWith("Bookmarks")) ImportLinks(); else TransferFile(x == "Spaces", false); }));
+        Item(1, "Import from another browser", ImportBrowser);
         Item(1, "Save to", Folder);
         Toggle(1, "Ask where to save each file", data.AskDownload, () => data.AskDownload = !data.AskDownload);
         Item(8, "Site permissions", Permissions);
