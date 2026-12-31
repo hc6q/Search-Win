@@ -1,0 +1,38 @@
+name: Windows web lab
+on:
+  push:
+    branches: [windows]
+    paths: [Windows/Lab.cs, .github/workflows/lab.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'hc6q/Search-Win'
+    runs-on: windows-latest
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [jet, motion, speed, checks]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - shell: pwsh
+        run: |
+          dotnet publish Windows/Search.csproj -c Release -p:DefineConstants=LAB -o dist
+          if ($LASTEXITCODE) { exit 1 }
+          $app=Start-Process ./dist/Search.exe -ArgumentList '${{ matrix.suite }}' -PassThru
+          if (!$app.WaitForExit(720000)) { throw 'timeout' }
+          Get-Content metrics.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-${{ matrix.suite }}
+          path: |
+            metrics.txt
+            acid.png

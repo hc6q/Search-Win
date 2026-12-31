@@ -1,0 +1,93 @@
+#if LAB
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+namespace Search;
+partial class Browser
+{
+    public async Task Lab(string suite)
+    {
+        WindowState = FormWindowState.Maximized;
+        void Log(string msg) => File.AppendAllText("metrics.txt",msg+"\n");
+        async Task<string> JS(string exp) => JsonSerializer.Deserialize<string>(await web!.ExecuteScriptAsync("(()=>{try{return String("+exp+")}catch{return ''}})()").WaitAsync(TimeSpan.FromSeconds(12))) ?? "";
+        async Task<bool> Visit(string url)
+        {
+            Go(url);
+            for(int i=0;i<200 && web==null;i++) await Task.Delay(100);
+            if (web==null) return false;
+            await Task.Delay(900);
+            for(int i=0;i<120 && (active!.Loading || web.Source=="about:blank");i++) await Task.Delay(200);
+            return await JS("location.protocol.startsWith('http') && document.readyState!=='loading'")=="true";
+        }
+        async Task Probe(string label,string url,string exp,int delay=2200)
+        {
+            try
+            {
+                if(!await Visit(url)){ Log(label+" unavailable");return; }
+                await Task.Delay(delay);
+                var value=await JS(exp); Log(label+" "+value.Replace("\n"," ").Replace("\r"," ")[..Math.Min(170,value.Length)]);
+            }
+            catch(Exception ex){Log(label+" "+ex.GetType().Name);}
+        }
+        try
+        {
+            Log("WebView2 "+(await Program.Engine.Value).BrowserVersionString+" CPU threads "+Environment.ProcessorCount);
+            if(suite!="checks")
+            {
+                var (path,button,result) = suite switch {
+                    "jet"=>("JetStream2.2","#status a","#result-summary.done .score"),
+                    "motion"=>("MotionMark1.3.1","#start-button","#results .score"),
+                    _=>("Speedometer3.1",".start-tests-button","#result-number")};
+                if(!await Visit("https://browserbench.org/"+path+"/")){Log("unavailable");return;}
+                FullScreen();
+                await Task.Delay(2200);
+                Log(path+" "+await JS("innerWidth+'x'+innerHeight+' '+document.visibilityState"));
+                for(int i=0;i<40 && await JS($"!!document.querySelector('{button}')")!="true";i++) await Task.Delay(500);
+                Log("start "+await JS($"(document.querySelector('{button}').click(),true)"));
+                for(int i=0;i<200;i++){
+                    await Task.Delay(3000);
+                    var score=await JS($"document.querySelector('{result}')?.textContent.trim() || ''");
+                    if(score.Any(char.IsDigit)){
+                        Log("score "+string.Concat(score.Where(ch=>char.IsDigit(ch)||".±%, ".Contains(ch)).Take(48)));
+                        Log("valid "+await JS("document.querySelector('#summary')?.classList.contains('valid') ?? true"));
+                        return;
+                    }
+                }
+                Log("timeout");
+                return;
+            }
+            await Probe("hardware","https://onlinehardwaretester.com/browser-tester/","""JSON.stringify({gpu:!!navigator.gpu,gl2:!!document.createElement('canvas').getContext('webgl2'),usb:!!navigator.usb,codecs:!!window.VideoDecoder,wasm:!!window.WebAssembly})""");
+            await JS("""(window.labGPU='pending',navigator.gpu?.requestAdapter().then(a=>window.labGPU=!!a),true)""");
+            await Task.Delay(2000);
+            Log("WebGPU adapter "+await JS("window.labGPU"));
+            await Probe("HTML5","https://html5test.co/","document.querySelector('#score').innerText.match(/[0-9]+/g)?.join('/')",6000);
+            await Probe("Acid3","http://acid3.acidtests.org/","document.body.innerText.match(/[0-9]+\\s*\\/\\s*100/g)?.join(' ')",8000);
+            if(web!.Source.Contains("acidtests.org/")){
+                using var shot=File.Create("acid.png");
+                await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
+            }
+            foreach(var path in new[]{"dom/nodes/Node-cloneNode.html","dom/nodes/Node-contains.html","url/url-constructor.any.html","html/webappapis/atob/base64.any.html"})
+                await Probe(path,"https://wpt.live/"+path,"""JSON.stringify({pass:document.querySelectorAll('#results tr.pass').length,fail:document.querySelectorAll('#results tr.fail').length,total:document.querySelectorAll('#results tbody tr').length})""",3200);
+            foreach(var host in new[]{"badssl.com","expired.badssl.com","wrong.host.badssl.com","self-signed.badssl.com","untrusted-root.badssl.com"}){
+                var done=new TaskCompletionSource<string>();
+                void End(object? s,CoreWebView2NavigationCompletedEventArgs e)=>done.TrySetResult(e.IsSuccess?"loaded":e.WebErrorStatus.ToString());
+                web!.NavigationCompleted+=End;
+                try{Go("https://"+host+"/"); Log(host+" "+await done.Task.WaitAsync(TimeSpan.FromSeconds(18)));}
+                catch{Log(host+" timeout");}finally{web.NavigationCompleted-=End;}
+            }
+            await Probe("Basemark","https://web.basemark.com/","document.title.includes('GPUScore Web 4.0')?'GPUScore 4 redirect':'check version'");
+            await Probe("Bitmovin","https://bitmovin.com/demos/drm","""JSON.stringify({MSE:!!window.MediaSource,EME:!!navigator.requestMediaKeySystemAccess,H264:MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"'),nativeHLS:!!document.createElement('video').canPlayType('application/vnd.apple.mpegurl')})""");
+            await JS("""(window.labKeys={},['com.widevine.alpha','com.microsoft.playready'].forEach(k=>navigator.requestMediaKeySystemAccess(k,[{initDataTypes:['cenc'],videoCapabilities:[{contentType:'video/mp4; codecs="avc1.42E01E"'}]}]).then(()=>labKeys[k]=true,()=>labKeys[k]=false)),true)""");
+            await Task.Delay(6000);
+            Log("DRM "+await JS("JSON.stringify(window.labKeys)"));
+            foreach (var path in new[]{"webrtc","canvas","fonts","webgl","ip"})
+                await Probe("BrowserLeaks/"+path,"https://browserleaks.com/"+path,"""JSON.stringify({page:document.title.includes('BrowserLeaks'),rows:document.querySelectorAll('tr').length,rtc:!!window.RTCPeerConnection,canvas:!!HTMLCanvasElement.prototype.toDataURL})""",3500);
+            if(await Visit("https://coveryourtracks.eff.org/")){
+                await JS("(document.querySelector('#kcarterlink').click(),true)");
+                await Task.Delay(42000);
+                Log("EFF "+await JS("""JSON.stringify({result:/your results|our tests indicate|within our dataset/i.test(document.body.innerText),unique:/your browser fingerprint appears to be unique|has a unique fingerprint/i.test(document.body.innerText),protection:document.body.innerText.match(/(strong|partial|some|little|no) protection/i)?.[0]})"""));
+            }else Log("EFF unavailable");
+        }
+        catch(Exception e){Log(e.GetType().Name);}
+    }
+}
+#endif

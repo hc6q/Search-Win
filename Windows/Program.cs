@@ -7,7 +7,7 @@ namespace Search;
 
 static class Program
 {
-#if SMOKE
+#if SMOKE || LAB
     public static readonly string Root = Directory.CreateTempSubdirectory("SearchTest").FullName;
 #else
     public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SearchWin");
@@ -110,6 +110,9 @@ static class Program
             try { await Open[0].Smoke(); Open[0].Close(); }
             catch (Exception ex) { File.WriteAllText("failure.log",ex.ToString()); Environment.Exit(1); }
         });
+#endif
+#if LAB
+        Open[0].BeginInvoke(async () => { await Open[0].Lab(args[0]); Environment.Exit(0); });
 #endif
         Application.Run();
     }
