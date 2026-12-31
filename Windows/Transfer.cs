@@ -138,6 +138,8 @@ public static class Transfer
         showToolbar = data.Toolbar,
         sideWidth = s.SideWidth,
         sleepsTabs = data.SleepMinutes > 0,
+        strictTracking = data.StrictTracking,
+        limitFingerprinting = data.LimitFingerprinting,
         blocksAdsAndTrackers = data.Shield
     });
     public static void Apply(string json, State data, Session session)
@@ -153,6 +155,8 @@ public static class Transfer
         if (root.TryGetProperty("sideWidth", out var width) && width.ValueKind == JsonValueKind.Number && width.TryGetDouble(out double points) && points is >= 120 and <= 440) session.SideWidth = (int)Math.Round(points);
         session.Side = Flag("sidebar") ?? session.Side;
         session.Folded = Flag("sidebarHides") ?? session.Folded;
+        data.StrictTracking = Flag("strictTracking") ?? data.StrictTracking;
+        data.LimitFingerprinting = Flag("limitFingerprinting") ?? data.LimitFingerprinting;
         data.Shield = Flag("blocksAdsAndTrackers") ?? data.Shield;
         if (Flag("sleepsTabs") is bool enabled) data.SleepMinutes = enabled ? (data.SleepMinutes > 0 ? data.SleepMinutes : 30) : 0;
     }

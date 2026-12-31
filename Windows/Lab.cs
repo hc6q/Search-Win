@@ -31,6 +31,49 @@ partial class Browser
         try
         {
             Log("WebView2 "+(await Program.Engine.Value).BrowserVersionString+" CPU threads "+Environment.ProcessorCount);
+            if (suite=="privacy")
+            {
+                foreach (bool enabled in new[]{false,true})
+                {
+                    data.LimitFingerprinting=data.StrictTracking=enabled;
+                    if (web!=null) { Configure(current,web); await InstallStyles(current,web); }
+                    Log("Protection "+enabled);
+                    foreach (string page in new[]{"canvas","webgl","fonts"})
+                        await Probe("BrowserLeaks/"+page,"https://browserleaks.com/"+page,"""
+                            (()=>{
+                                const has=id=>/[0-9a-f]{16}/i.test(document.getElementById(id)?.textContent||'');
+                                const c=document.createElement('canvas');
+                                const gl=document.createElement('canvas').getContext('webgl2');
+                                let read=false;
+                                try { read=c.toDataURL().length>0; } catch {}
+                                return JSON.stringify({site:document.title.includes('BrowserLeaks'),canvas:has('canvas-hash'),
+                                    gl:has('gl-report-hash'),font:has('fonts-metrics-hash'),read,debug:!!gl?.getExtension('WEBGL_debug_renderer_info')});
+                            })()
+                            """,5500);
+                    Log("Level "+web?.Profile.PreferredTrackingPreventionLevel);
+                    await JS("""
+                        (()=>{
+                            const c=document.createElement('canvas'),ctx=c.getContext('2d');
+                            const v=document.createElement('video');
+                            document.body.append(v);
+                            v.muted=true;
+                            v.srcObject=c.captureStream(24);
+                            let frames=0;
+                            const tick=setInterval(()=>{
+                                ctx.fillStyle=frames%2?'blue':'black';
+                                ctx.fillRect(0,0,c.width,c.height);
+                                if(++frames>70)clearInterval(tick);
+                            },45);
+                            v.play().catch(()=>{});
+                            window.labVideo=v;
+                            return true;
+                        })()
+                        """);
+                    await Task.Delay(2500);
+                    Log("MediaStream advanced "+await JS("window.labVideo?.currentTime>0.2 && window.labVideo?.readyState>=2"));
+                }
+                return;
+            }
             if(suite=="media")
             {
                 foreach (var format in new[]{"dash","hls"})

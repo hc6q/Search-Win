@@ -18,6 +18,9 @@ partial class Browser
     Page? picking;
     void Configure(Page p, CoreWebView2 c)
     {
+        var protection = data.StrictTracking ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced;
+        if (c.Profile.PreferredTrackingPreventionLevel != protection)
+            c.Profile.PreferredTrackingPreventionLevel = protection;
         c.Profile.PreferredColorScheme = data.Theme switch
         {
             "Escuro" => CoreWebView2PreferredColorScheme.Dark,
@@ -434,6 +437,11 @@ partial class Browser
               else {const o=new MutationObserver(()=>{if(document.documentElement){o.disconnect();attach()}});o.observe(document,{childList:true})}
             }}
             """);
+        if (data.LimitFingerprinting)
+        {
+            var exceptions = sites.Where(entry=>entry.Value.AllowPixelReadback).Select(entry=>entry.Key).ToArray();
+            code.Append(";").Append(Resource("fingerprint.js")).Append("(").Append(JsonSerializer.Serialize(exceptions)).Append(");");
+        }
         scripts[p] = await c.AddScriptToExecuteOnDocumentCreatedAsync(code.ToString());
     }
     async void UpdateRules(bool reloadPage = true)

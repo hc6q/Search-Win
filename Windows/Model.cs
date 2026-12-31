@@ -127,6 +127,7 @@ public class Session
 public class Site
 {
     public bool Darken { get; set; }
+    public bool AllowPixelReadback { get; set; }
     public bool NoShield { get; set; }
     public bool Awake { get; set; }
     public bool Popups { get; set; }
@@ -188,6 +189,8 @@ public class State
     public string Engine { get; set; } = Address.Engines[0];
     public string Theme { get; set; } = "Sistema";
     public string Wallpaper { get; set; } = "";
+    public bool StrictTracking { get; set; }
+    public bool LimitFingerprinting { get; set; }
     public bool Shield { get; set; } = true;
     public bool MemoryHint { get; set; }
     public bool HomeGrid { get; set; } = true;

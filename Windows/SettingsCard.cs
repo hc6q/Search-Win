@@ -147,6 +147,8 @@ partial class Browser
                         "Email links open in" => ("Email links open in", "Write in Gmail or another webmail, in a tab, instead of your mail app", data.MailClient),
                         "Import from another browser" => ("Import from another browser", "Bookmarks, history, tabs, settings and extensions", "Import…"),
                         "Save to" => ("Save to", library.DownloadFolder.Length > 0 ? library.DownloadFolder : "Downloads", "Change…"),
+                        "Strict tracking prevention" => (item.Title, "Use WebView2 Strict instead of Balanced. Some sites may break.", ""),
+                        "Limit fingerprinting" => (item.Title, "Restrict Canvas and WebGL after reload. Allow exceptions in Site Information.", ""),
                         _ => (item.Title, "", "")
                     };
                     bool appearance = item.Title.StartsWith("Appearance · ", StringComparison.Ordinal);

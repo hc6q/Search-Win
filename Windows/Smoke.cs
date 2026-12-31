@@ -472,6 +472,37 @@ partial class Browser
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
         }
         CaptureFrame("sidebar-page");
+        async Task CheckReadback(bool limited)
+        {
+            await InstallStyles(current,web!);
+            var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Done(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs e)=>finished.TrySetResult(e.IsSuccess);
+            web!.NavigationCompleted+=Done;
+            try { web.Reload(); if(!await finished.Task.WaitAsync(TimeSpan.FromSeconds(15))) throw new Exception("Privacy reload"); }
+            finally { web.NavigationCompleted-=Done; }
+            var result=await web.ExecuteScriptAsync("""
+                (()=>{
+                    const c=document.createElement('canvas'), ctx=c.getContext('2d');
+                    ctx.fillRect(0,0,4,4);
+                    const denied=f=>{try{f();return false}catch(e){return e.name==='SecurityError'}};
+                    const gl=document.createElement('canvas').getContext('webgl2');
+                    return [denied(()=>c.toDataURL()),denied(()=>ctx.getImageData(0,0,1,1)),
+                        !!gl && !gl.getExtension('WEBGL_debug_renderer_info') &&
+                        denied(()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4)))];
+                })()
+                """);
+            if (limited ? result!="[true,true,true]" : !result.StartsWith("[false,false,")) throw new Exception("Readback: "+result);
+            File.AppendAllText("compatibility.log","Readback denied "+result+Environment.NewLine);
+        }
+        data.StrictTracking=data.LimitFingerprinting=true;
+        Configure(current,web);
+        if (web.Profile.PreferredTrackingPreventionLevel!=Microsoft.Web.WebView2.Core.CoreWebView2TrackingPreventionLevel.Strict)
+            throw new Exception("Strict tracking prevention");
+        await CheckReadback(true);
+        library.For("fixture.test").AllowPixelReadback=true;
+        await CheckReadback(false);
+        library.For("fixture.test").AllowPixelReadback=false;
+        await CheckReadback(true);
         var parentPage=current;
         var parentCore=web;
         File.WriteAllText(Path.Combine(site,"callback.html"),"""<script>window.opener.postMessage('done','https://fixture.test');window.close()</script>""");
@@ -489,6 +520,9 @@ partial class Browser
         await WaitFor(()=>parentCore.DocumentTitle=="Returned" && current==parentPage && live.Values.All(x=>x.Opener!=parentPage));
         File.AppendAllText("compatibility.log","Sign-in callbacks verified: direct and about:blank"+Environment.NewLine);
         library.For("fixture.test").Popups=false;
+        data.StrictTracking=data.LimitFingerprinting=false;
+        Configure(current,parentCore);
+        await CheckReadback(false);
         await parentCore.ExecuteScriptAsync("document.title='Local test'");
         var loadedTab=current;
         var loadedView=web;

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[media-only]') && '["media"]' || contains(github.event.head_commit.message, '[motion-only]') && '["motion"]' || '["jet","motion","speed","checks"]') }}
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[privacy-only]') && '["privacy"]' || contains(github.event.head_commit.message, '[media-only]') && '["media"]' || contains(github.event.head_commit.message, '[motion-only]') && '["motion"]' || '["jet","motion","speed","checks"]') }}
     steps:
       - uses: actions/checkout@v4
         with:

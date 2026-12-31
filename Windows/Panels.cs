@@ -214,6 +214,8 @@ partial class Browser
         var m = Popup();
         void Option(string name, bool on, Action a) => Entry(m, name, () => { a(); UpdateRules(); }, check: on);
         Option("Block Ads and Trackers", !r.NoShield, () => r.NoShield = !r.NoShield);
+        if (data.LimitFingerprinting)
+            Option("Allow Canvas and WebGL readback",r.AllowPixelReadback,()=> r.AllowPixelReadback = !r.AllowPixelReadback);
         Option("Keep Awake", r.Awake, () => r.Awake = !r.Awake);
         Option("Darken This Site", r.Darken, () => r.Darken = !r.Darken);
         Option("Allow Pop-ups", r.Popups, () => r.Popups = !r.Popups);
@@ -266,6 +268,8 @@ partial class Browser
         }
         )));
         Toggle(5, "Suggestions from your search engine", data.Suggestions, () => data.Suggestions = !data.Suggestions);
+        Toggle(8, "Strict tracking prevention",data.StrictTracking,()=>data.StrictTracking = !data.StrictTracking);
+        Toggle(8, "Limit fingerprinting",data.LimitFingerprinting,()=> { data.LimitFingerprinting = !data.LimitFingerprinting; UpdateRules(false); });
         Toggle(8, "Block ads and trackers", data.Shield, () => { data.Shield = !data.Shield; UpdateRules(); });
         Item(8, "Blocked domains", () =>
         {
