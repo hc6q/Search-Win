@@ -34,6 +34,10 @@ void Check(bool ok, string name)
     Reject("""{"sync":[],"local":{"enabled":false}}""");
     Reject("""{"theme":1e999}""");
     Reject("""{"layout":{"theme":{"ui":{"options":{"settings":{"theme":"dark"}}}}}}""");
+    var encoded = PortableSettings.Normalize(id,Parse("""{"settings":"{\"theme\":\"dark\",\"private\":\"secret\",\"fontSize\":12}"}"""),true,out _);
+    var filtered = PortableSettings.Select(encoded,["settings.theme"]);
+    Check(!encoded.GetRawText().Contains("secret") && PortableSettings.BackupKeys(filtered).Single()=="settings.theme","encoded group filtered");
+    Check(Parse(filtered.GetProperty("preferences").GetProperty("settings").GetString()!).GetProperty("theme").GetString()=="dark","encoded roundtrip");
     var lib = new Library();
     lib.ExtensionShortcuts[id]=4;
     var copy=System.Text.Json.JsonSerializer.Deserialize<Library>(System.Text.Json.JsonSerializer.Serialize(lib))!;

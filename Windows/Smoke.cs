@@ -626,8 +626,19 @@ partial class Browser
                 badgeColors.GetValueOrDefault(pinKeys[0]).ToArgb()!=Color.FromArgb(255,204,0).ToArgb()) throw new Exception("Badge color");
             File.AppendAllText("compatibility.log","Badge RGBA "+badgeColor.GetRawText()+Environment.NewLine);
             CaptureFrame("sidebar-badge");
-            await ExtensionValue(storage,extension.Id,"await chrome.action.setBadgeText({text:'17'}); return true;");
+            var customColors = await ExtensionValue(storage,extension.Id,"""
+                if (chrome.action.setTitle) await chrome.action.setTitle({title:'Live title'});
+                let custom=false;
+                if (chrome.action.setBadgeTextColor && chrome.action.getBadgeTextColor) {
+                    try { await chrome.action.setBadgeTextColor({color:'#112233'}); custom=true; } catch {}
+                }
+                await chrome.action.setBadgeText({text:'17'});
+                return custom;
+                """);
             await WaitFor(()=>pinBadges.GetValueOrDefault(pinKeys[0])=="17");
+            if (customColors.GetBoolean() && badgeTextColors.GetValueOrDefault(pinKeys[0]).ToArgb()!=Color.FromArgb(17,34,51).ToArgb())
+                throw new Exception("Live badge text color mismatch");
+            File.AppendAllText("compatibility.log","Custom badge foreground supported: "+customColors.GetBoolean()+Environment.NewLine);
             await ExtensionValue(storage,extension.Id,"await chrome.action.setBadgeText({text:''}); return true;");
             await WaitFor(()=>!pinBadges.ContainsKey(pinKeys[0]));
             File.AppendAllText("compatibility.log","Live extension badge updated and cleared"+Environment.NewLine);
@@ -648,6 +659,14 @@ partial class Browser
         if(rejected!=1 || !(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','popup','settings']); return v.theme==='dark' && v.popup.showFavicon && !v.popup.other && v.settings.fontSize===20 && v.settings.ignored==='keep';")).GetBoolean())
             throw new Exception("Selective restore changed unrelated values");
         File.AppendAllText("compatibility.log","Selective native preferences restored with sibling values preserved"+Environment.NewLine);
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({general:JSON.stringify({fontSize:16,other:'sensitive'})});return true;");
+        var encoded = await ReadPreferences(storage,extension.Id);
+        if(encoded.GetRawText().Contains("sensitive")) throw new Exception("Encoded field leaked");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({general:JSON.stringify({fontSize:11,other:'keep'})});return true;");
+        await WritePreferences(storage,extension.Id,PortableSettings.Select(encoded,["general.fontSize"]));
+        if(!(await ExtensionValue(storage,extension.Id,"const v=JSON.parse((await chrome.storage.local.get('general')).general); return v.fontSize===16 && v.other==='keep';")).GetBoolean())
+            throw new Exception("Encoded group not merged");
+        File.AppendAllText("compatibility.log","Encoded JSON group roundtrip verified"+Environment.NewLine);
         var syncResult = await ExtensionValue(storage,extension.Id,"if(!chrome.storage.sync) return 'unavailable'; const {ui}=await chrome.storage.sync.get('ui'); return ui.density==='compact' && ui.ignored==='keep'?'verified':'failed';");
         if (syncResult.GetString()=="failed") throw new Exception("Sync merge failed");
         File.AppendAllText("compatibility.log","Storage sync: "+syncResult.GetString()+Environment.NewLine);

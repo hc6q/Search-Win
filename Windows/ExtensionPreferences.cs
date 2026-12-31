@@ -53,16 +53,22 @@ partial class Browser
             const groups = {{JsonSerializer.Serialize(PreferenceGroups)}};
             const read = async area => {
                 const values = await area.get([...names,...groups]);
+                const encoded = (k,v) => groups.includes(k) && typeof v==='string' && v.trimStart().startsWith('{');
                 const select = obj => Object.fromEntries(names.filter(k =>
-                    ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
+                    !encoded(k,obj[k]) && ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
                     .map(k => [k,obj[k]]));
                 function collect(source, depth) {
                     const result = select(source);
                     if (depth < {{PreferenceDepth}}) for (const group of groups) {
-                        const obj = source[group];
+                        let obj = source[group];
+                        const serialized = encoded(group,obj);
+                        if (serialized) {
+                            if (obj.length>65536) continue;
+                            try { obj = JSON.parse(obj); } catch { continue; }
+                        }
                         if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
                         const selected = collect(obj,depth+1);
-                        if (Object.keys(selected).length) result[group] = selected;
+                        if (Object.keys(selected).length) result[group] = serialized ? JSON.stringify(selected) : selected;
                     }
                     return result;
                 }
@@ -90,18 +96,26 @@ partial class Browser
             const api = await import(chrome.runtime.getURL('js/backup-restore.js'));
             await api.restoreFromObject(data);
             return true;
-            """ : """
-            function merge(current, incoming) {
+            """ : $$"""
+            const groups = new Set({{JsonSerializer.Serialize(PreferenceGroups)}});
+            const encoded = (key,v) => groups.has(key) && typeof v==='string' && v.trimStart().startsWith('{');
+            function merge(current, incoming, name) {
+                const serialized = encoded(name,incoming);
+                const stored = encoded(name,current);
+                if (serialized) incoming = JSON.parse(incoming);
+                if (stored) current = JSON.parse(current);
                 if (current !== undefined && (typeof current !== typeof incoming || current === null || Array.isArray(current)))
                     throw Error('Incompatible setting');
                 if (typeof incoming !== 'object') return incoming;
                 const result = {...current};
-                for (const [key,value] of Object.entries(incoming)) result[key] = merge(current?.[key],value);
-                return result;
+                for (const [key,value] of Object.entries(incoming)) result[key] = merge(current?.[key],value,key);
+                return stored || (current===undefined && serialized) ? JSON.stringify(result) : result;
             }
-            function matches(actual, expected) {
+            function matches(actual, expected, name) {
+                if (encoded(name,actual)) actual = JSON.parse(actual);
+                if (encoded(name,expected)) expected = JSON.parse(expected);
                 return typeof expected === 'object'
-                    ? Object.entries(expected).every(([key,value])=>matches(actual?.[key],value))
+                    ? Object.entries(expected).every(([key,value])=>matches(actual?.[key],value,key))
                     : actual === expected;
             }
             const changes = [];

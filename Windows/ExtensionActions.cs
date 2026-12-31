@@ -65,9 +65,9 @@ partial class Browser
         const read = async key => {
             try { return (await action?.[key]?.({})) || ''; } catch { return ''; }
         };
-        const [popup,title,badge,background] = await Promise.all(
-            ['getPopup','getTitle','getBadgeText','getBadgeBackgroundColor'].map(read));
-        return {popup,title,badge,background};
+        const [popup,title,badge,background,foreground] = await Promise.all(
+            ['getPopup','getTitle','getBadgeText','getBadgeBackgroundColor','getBadgeTextColor'].map(read));
+        return {popup,title,badge,background,foreground};
         """;
 
     void ShowAction(Form host, string id, string name, JsonElement info)
@@ -78,7 +78,7 @@ partial class Browser
         if (pinKeys.FirstOrDefault(b=>Equals(b.Tag,id)) is {} pin)
         {
             tip.SetToolTip(pin,host.Text);
-            SetPinBadge(pin,info.GetProperty("badge").GetString(),info.GetProperty("background"));
+            SetPinBadge(pin,info.GetProperty("badge").GetString(),info.GetProperty("background"),info.GetProperty("foreground"));
         }
     }
 

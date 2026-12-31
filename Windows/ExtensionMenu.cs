@@ -322,6 +322,11 @@ partial class Browser
     {
         foreach (var browser in Program.Open.ToArray())
         {
+            if (browser.SameProfile(name) && browser.pinKeys.FirstOrDefault(pin=>Equals(pin.Tag,id)) is {} button)
+            {
+                browser.SetPinBadge(button,null,default,default);
+                browser.tip.SetToolTip(button,button.AccessibleName);
+            }
             if (browser.extensionWindows.TryGetValue((name, id, false, false), out var panel)) panel.Close();
             if (browser.extensionWindows.TryGetValue((name, id, true, false), out var options)) options.Close();
             if (browser.extensionWindows.TryGetValue((name, id, true, true), out var side)) side.Close();

@@ -31,17 +31,31 @@ internal static class PortableSettings
         "toolbar", "sidebar", "editor", "reader", "accessibility", "popup", "panel", "general", "interface", "visual", "typography", "layout", "theme"
     }.SelectMany(key => new[] { key, char.ToUpperInvariant(key[0]) + key[1..] }).Append("UI").ToArray();
 
+    // Some extensions serialize settings groups before writing them to storage.
+    // Decode only named groups and serialize only the filtered children back.
+    static bool Encoded(string name, JsonElement value) =>
+        PreferenceGroups.Contains(name) && value.ValueKind == JsonValueKind.String &&
+        value.GetString()!.TrimStart().StartsWith('{');
+
+    static JsonElement Decode(JsonElement value)
+    {
+        var text = value.GetString()!;
+        if (text.Length > 65536) throw new InvalidDataException("Encoded settings group too large.");
+        return JsonSerializer.Deserialize<JsonElement>(text);
+    }
+
     static IEnumerable<string> PreferenceNames(JsonElement values, string group = "")
     {
         foreach (var pair in values.EnumerateObject())
         {
-            if (group.Count(c => c == '.') < PreferenceDepth && PreferenceGroups.Contains(pair.Name) && pair.Value.ValueKind == JsonValueKind.Object)
+            var value = Encoded(pair.Name,pair.Value) ? Decode(pair.Value) : pair.Value;
+            if (group.Count(c => c == '.') < PreferenceDepth && PreferenceGroups.Contains(pair.Name) && value.ValueKind == JsonValueKind.Object)
             {
-                foreach (var key in PreferenceNames(pair.Value, group + pair.Name + ".")) yield return key;
+                foreach (var key in PreferenceNames(value, group + pair.Name + ".")) yield return key;
                 continue;
             }
             if (!PortableKeys.Contains(pair.Name) ||
-                pair.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False) ||
+                value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False) ||
                 pair.Value.GetRawText().Length > 256)
                 throw new InvalidDataException("Unsupported preference: " + group + pair.Name);
             yield return group + pair.Name;
@@ -88,11 +102,12 @@ internal static class PortableSettings
             foreach (var entry in obj.EnumerateObject())
             {
                 if (!seen.Add(entry.Name)) throw new InvalidDataException("Duplicate preference key.");
-                var v = entry.Value;
+                var encoded = Encoded(entry.Name,entry.Value);
+                var v = encoded ? Decode(entry.Value) : entry.Value;
                 if (depth < PreferenceDepth && PreferenceGroups.Contains(entry.Name) && v.ValueKind == JsonValueKind.Object)
                 {
                     var nested = Collect(v,depth+1);
-                    if (nested.Count > 0) result.Add(entry.Name,nested);
+                    if (nested.Count > 0) result.Add(entry.Name,encoded ? JsonSerializer.Serialize(nested) : nested);
                 }
                 else if (PortableKeys.Contains(entry.Name) &&
                     v.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False &&
@@ -123,10 +138,12 @@ internal static class PortableSettings
             foreach (var entry in obj.EnumerateObject())
             {
                 string key = path + entry.Name;
-                if (entry.Value.ValueKind == JsonValueKind.Object)
+                var encoded = Encoded(entry.Name,entry.Value);
+                var value = encoded ? Decode(entry.Value) : entry.Value;
+                if (value.ValueKind == JsonValueKind.Object)
                 {
-                    var group = Filter(entry.Value,key+".");
-                    if (group.Count != 0) result.Add(entry.Name,group);
+                    var group = Filter(value,key+".");
+                    if (group.Count != 0) result.Add(entry.Name,encoded ? JsonSerializer.Serialize(group) : group);
                 }
                 else if (selected.Contains(key)) result.Add(entry.Name,entry.Value);
             }
