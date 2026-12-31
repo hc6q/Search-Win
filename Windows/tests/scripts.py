@@ -44,9 +44,13 @@ with sync_playwright() as p:
     assert page.evaluate("Array.from(document.querySelectorAll('video'),v=>v.disablePictureInPicture)")==[True,False,False]
     page.evaluate(control+'(false,true)')
     page.evaluate(control+'(false,false)')
-    page.set_content('<textarea spellcheck="false"></textarea><input type=password spellcheck="false"><div contenteditable spellcheck="false"></div>')
     script = (root/'replacements.js').read_text()
-    page.evaluate(script+'([["omw","On my way!"]])')
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Page.enable")
+    cdp.send("Page.addScriptToEvaluateOnNewDocument", {"source":script+'([["omw","On my way!"]]);', "worldName":"SearchTextReplacements", "runImmediately":True})
+    page.route("**/editor",lambda route: route.fulfill(content_type="text/html",body='<textarea spellcheck="false"></textarea><input type=password spellcheck="false"><div contenteditable spellcheck="false"></div>'))
+    page.goto("https://example.org/editor")
+    assert page.evaluate("typeof window.stopSearchReplacements")=="undefined"
     area=page.locator('textarea')
     area.press_sequentially('omw ')
     assert area.input_value()=='On my way! '
@@ -57,7 +61,7 @@ with sync_playwright() as p:
     assert page.locator('input').input_value()=='omw '
     page.locator('div').press_sequentially('omw ')
     assert page.locator('div').inner_text().strip()=='On my way!'
-    page.evaluate(script+'([])')
+    cdp.send("Page.addScriptToEvaluateOnNewDocument", {"source":script+"([]);", "worldName":"SearchTextReplacements", "runImmediately":True})
     area.fill('')
     area.press_sequentially('omw ')
     assert area.input_value()=='omw '

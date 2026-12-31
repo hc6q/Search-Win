@@ -40,6 +40,8 @@ partial class Browser
         try
         {
             if (tab.Core is not {} core) return;
+            if (tab.ReplacementScript==null)
+                await core.CallDevToolsProtocolMethodAsync("Page.enable","{}");
             var entries=data.Profiles[page.Profile].Replacements.Select(p=>new[]{p.Key,p.Value}).ToArray();
             var request=JsonSerializer.Serialize(new {
                 source=Resource("replacements.js")+"("+JsonSerializer.Serialize(entries)+");",
