@@ -70,12 +70,14 @@ partial class Browser
         if(destination==null)return;
         if(!Confirm($"Delete “{name}”? Tabs and pins will move to “{destination}” in all windows of this profile."))return;
         owner.SpaceOrder.RemoveAll(s=>s==name);
+        owner.FoldedSpaces.Remove(name);
         owner.SpaceLooks.Remove(name);
         foreach(var key in owner.Routes.Where(r=>r.Value==name).Select(r=>r.Key).ToArray())owner.Routes.Remove(key);
         foreach(var b in Program.Open.ToArray())
         {
             foreach(var tab in b.session.Tabs.Concat(b.closed).Where(t=>t.Profile==profile && t.Space==name))
                 tab.Space=destination;
+            b.session.CollapsedPins.RemoveWhere(k=>k.Profile==profile && k.Space==name);
             if(b.session.Profile!=profile)continue;
             if(b.session.Space==name)b.session.Space=destination;
             b.RefreshTabs();

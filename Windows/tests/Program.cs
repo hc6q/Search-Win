@@ -76,6 +76,21 @@ Check(!Session.ValidDividers([.4,.41],3) && !Session.ValidDividers([double.NaN],
 Check(state.Windows[0].Selected == 1 && s1.Snapshot(secret).Selected == 0, "private selection");
 state.Profiles["Default"].For("example.org").Hidden.Add("#banner");
 state.Profiles["Other"] = new();
+{
+    Dictionary<string,string> routes45=new() { ["example.org"]="Office",["docs.example.org"]="Reading" };
+    string? Resolve45(string url) => Address.RouteLink(url,routes45,["Office","Reading"]);
+    const string wrapper="https://nam01.safelinks.protection.outlook.com/?url=";
+    const string inside="https%3A%2F%2Fdocs.example.org%2Fnotes";
+    Check(Resolve45(wrapper+inside)=="Reading","Outlook Safe Links nested route");
+    Check(Resolve45("https://statics.teams.cdn.office.net/path/atp-safelinks.html?url="+inside)=="Reading","Teams wrapper");
+    Check(Resolve45("https://safelinks.protection.outlook.com.fake/?url="+inside)==null,"Reject fake wrapper");
+    foreach(string test in new[]{inside+"&URL="+inside,inside+"&%75rl=", "https://a@example.org", "https://example.org%5C@other.test", "http://%40example.org", "javascript:alert(1)"})
+        Check(Resolve45(wrapper+test)==null,"Unclear destination ignored "+test);
+    var opts=new State{SpaceNameAboveTabs=true,CollapseSpacePins=true,SmoothSpeed=true,FloatOnScroll=true};
+    var loaded45=new State();
+    Transfer.Apply(Transfer.Settings(opts,new Session()),loaded45,new Session());
+    Check(loaded45.SpaceNameAboveTabs && loaded45.CollapseSpacePins && loaded45.SmoothSpeed && loaded45.FloatOnScroll,"Portable video and space settings");
+}
 var path = Path.GetTempFileName();
 try
 {
@@ -105,6 +120,16 @@ try
             win.MovePinFolder(FolderKey.Of(a),hidden)==null && win.MovePinFolder(FolderKey.Of(a),p1)==null,"Reject invalid folder targets");
         win.MovePinFolder(FolderKey.Of(a),loose);
         Check(win.Tabs[5]==a && win.Tabs[6]==b && loose.Group=="","Move past loose listed pin");
+    }
+    {
+        var temp=path+".tmp";
+        state.Profiles["Default"].FoldedSpaces.Add("Work");
+        state.Save(temp);
+        File.WriteAllText(path,"{}");
+        Check(State.Load(path).Profiles["Default"].FoldedSpaces.Contains("Work"),"Recover incomplete session");
+        File.WriteAllText(path,"""{"SessionFormat":2,"Windows":[],"Profiles":{}}""");
+        try { State.Load(path); throw new Exception("Read unsupported session"); } catch(NotSupportedException) { Check(true,"Reject newer session"); }
+        File.Delete(temp);
     }
     state.Windows[0].SideIcons=true;
     var writing=state.SaveAsync(path);

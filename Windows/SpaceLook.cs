@@ -126,11 +126,17 @@ partial class Browser
         names.RemoveAt(old);names.Insert(position,next);
         if(position!=old)owner.SpaceOrder=names.Concat(owner.SpaceOrder.Where(x=>x!=original)).Distinct().ToList();
         else owner.SpaceOrder=owner.SpaceOrder.Select(x=>x==original?next:x).Distinct().ToList();
+        if(owner.FoldedSpaces.Remove(original)) owner.FoldedSpaces.Add(next);
         owner.SpaceLooks.Remove(original);
         if(icon!=0||color!=0||gradient!=null)owner.SpaceLooks[next]=new(SpaceIcons[icon].symbol,SpaceColors[color].rgb,gradient);
         foreach(var host in owner.Routes.Where(x=>x.Value==original).Select(x=>x.Key).ToList())owner.Routes[host]=next;
         foreach(var b in Program.Open.ToArray()){
             foreach(var page in b.session.Tabs.Concat(b.closed).Where(p=>p.Profile==profile && p.Space==original))page.Space=next;
+            foreach (var key in b.session.CollapsedPins.Where(k=>k.Profile==profile && k.Space==original).ToArray())
+            {
+                b.session.CollapsedPins.Remove(key);
+                b.session.CollapsedPins.Add(key with {Space=next});
+            }
             if(b.session.Profile!=profile)continue;
             if(b.session.Space==original)b.session.Space=next;
             b.RefreshTabs();

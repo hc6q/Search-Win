@@ -322,7 +322,16 @@ sealed partial class TabStrip : Panel
             if (p is PinHeader header)
             {
                 bool closed = Folded?.Invoke(header) == true;
-                if (dragging && pressed is not PinHeader && i == dropIndex) Tile(cell, wash);
+                if (dragging && pressed is not PinHeader && i == dropIndex)
+                {
+                    if(BeforeFolder(i))
+                    {
+                        var line=vertical ? new Rectangle(cell.X+U(4),cell.Top,cell.Width-U(8),U(2))
+                            : new Rectangle(cell.Left,cell.Top+U(3),U(2),cell.Height-U(6));
+                        Surface.Fill(g,line,U(1),SystemColors.Highlight);
+                    }
+                    else Tile(cell, wash);
+                }
                 Symbols.Draw(g, "folder", icon, color);
                 int right = cell.Right - U(14), d = U(3);
                 using var pen = new Pen(color, Math.Max(1f, DeviceDpi / 80f));

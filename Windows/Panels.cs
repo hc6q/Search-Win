@@ -225,6 +225,7 @@ partial class Browser
             Option("Allow Canvas and WebGL readback",r.AllowPixelReadback,()=> r.AllowPixelReadback = !r.AllowPixelReadback);
         if (data.LimitFontEnumeration)
             Option("Allow font enumeration",r.AllowFontEnumeration,()=> r.AllowFontEnumeration = !r.AllowFontEnumeration);
+        PictureOption(m);
         Option("Keep Awake", r.Awake, () => r.Awake = !r.Awake);
         Option("Darken This Site", r.Darken, () => r.Darken = !r.Darken);
         Option("Allow Pop-ups", r.Popups, () => r.Popups = !r.Popups);
@@ -264,7 +265,14 @@ partial class Browser
         Toggle(4, "Sidebar on the right", session.RightSide, () => { session.RightSide = !session.RightSide; session.Side = true; session.Folded = false; LayoutFrame(); });
         Item(4, "Close inactive restored tabs · " + (data.CloseAfterHours == 0 ? "Never" : data.CloseAfterHours + " h"), ConfigureArchive);
         Item(4, "Reset sidebar width", () => session.SideWidth = 232);
+        Toggle(6,"Space name above the tabs",data.SpaceNameAboveTabs,()=>data.SpaceNameAboveTabs=!data.SpaceNameAboveTabs);
+        if (data.SpaceNameAboveTabs)
+            Toggle(6,"Fold pins under the space’s name",data.CollapseSpacePins,()=>data.CollapseSpacePins=!data.CollapseSpacePins);
         Item(6, "Edit Space…", EditSpace);
+        if (SpaceNames().Skip(1).Any())
+            foreach (var space in SpaceNames()) Item(6,"Delete Space · "+space+"…",()=>DeleteSpace(space));
+        Toggle(5,"Float a playing video when I scroll past it",data.FloatOnScroll,()=>{data.FloatOnScroll=!data.FloatOnScroll;RefreshVideoRules();});
+        Toggle(5,"Smoother speed changes",data.SmoothSpeed,()=>data.SmoothSpeed=!data.SmoothSpeed);
         Item(6, "Spaces and profiles", Spaces);
         Item(9, "Manage extensions", Extensions);
         Item(9, "Restore extension preferences…", ImportPreferenceFiles);

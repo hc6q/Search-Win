@@ -74,7 +74,7 @@ partial class Browser
 {
     public void OpenLink(string url)
     {
-        var name = Address.Route(Address.Host(url), library.Routes, SpaceNames());
+        var name = Address.RouteLink(url, library.Routes, SpaceNames());
         if (name != null) session.Space = name;
         New(url);
     }
@@ -101,6 +101,8 @@ partial class Browser
                 return;
             }
         }
+        l.PendingGet=Address.Web(url) ? new Uri(url).AbsoluteUri : null;
+        l.Attempts=0;
         c.Navigate(url);
     }
 }

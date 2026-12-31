@@ -34,5 +34,15 @@ with sync_playwright() as p:
     page.evaluate("history.pushState(null,'','/detail/test/'+'b'.repeat(32));document.querySelector('span').innerText='Add to Chrome'")
     page.locator('span').click()
     assert page.evaluate('calls') == [expected,'site','site',expected]
+    page.goto('https://example.org/media')
+    page.set_content('<video id="kept" disablepictureinpicture></video><video id="one"></video>')
+    control=(root/'video.js').read_text()
+    page.evaluate(control+'(true,false)')
+    page.evaluate("document.body.append(document.createElement('video'))")
+    page.wait_for_function("Array.from(document.querySelectorAll('video')).every(v=>v.disablePictureInPicture)")
+    page.evaluate(control+'(false,false)')
+    assert page.evaluate("Array.from(document.querySelectorAll('video'),v=>v.disablePictureInPicture)")==[True,False,False]
+    page.evaluate(control+'(false,true)')
+    page.evaluate(control+'(false,false)')
     browser.close()
-print('reader, cancel, picker and store passed')
+print('reader, cancel, picker, store and PiP passed')

@@ -135,6 +135,10 @@ public static class Transfer
         sidebarHides = s.Folded,
         sideIcons = s.SideIcons,
         bookmarksInIcons = data.BookmarksInIcons,
+        spaceNameAboveTabs = data.SpaceNameAboveTabs,
+        collapseSpacePins = data.CollapseSpacePins,
+        floatOnScroll = data.FloatOnScroll,
+        smoothSpeed = data.SmoothSpeed,
         horizontalPinFolders = data.HorizontalPinFolders,
         reduceAnimations = data.ReduceAnimations,
         windowButtonsRight = data.WindowButtonsRight,
@@ -154,6 +158,10 @@ public static class Transfer
         data.Theme = Text(root, "look") switch { "dark" => "Escuro", "light" => "Claro", "system" => "Sistema", _ => data.Theme };
         data.BookmarksBar = Flag("showsBookmarksBar") ?? data.BookmarksBar;
         data.BookmarksInIcons = Flag("bookmarksInIcons") ?? data.BookmarksInIcons;
+        data.SpaceNameAboveTabs = Flag("spaceNameAboveTabs") ?? data.SpaceNameAboveTabs;
+        data.CollapseSpacePins = Flag("collapseSpacePins") ?? data.CollapseSpacePins;
+        data.FloatOnScroll = Flag("floatOnScroll") ?? data.FloatOnScroll;
+        data.SmoothSpeed = Flag("smoothSpeed") ?? data.SmoothSpeed;
         data.HorizontalPinFolders = Flag("horizontalPinFolders") ?? data.HorizontalPinFolders;
         data.ReduceAnimations = Flag("reduceAnimations") ?? data.ReduceAnimations;
         data.WindowButtonsRight = Flag("windowButtonsRight") ?? data.WindowButtonsRight;

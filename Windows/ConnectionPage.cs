@@ -94,6 +94,23 @@ sealed class ConnectionPage : BufferedPanel
 
 partial class Browser
 {
+    void ScheduleRetry(Live tab,string url)
+    {
+        if (tab.Failure is not {} panel || tab.Attempts>=3) return;
+        var timer=new System.Windows.Forms.Timer { Interval=tab.Attempts switch {0=>1000,1=>3000,_=>8000} };
+        panel.Disposed+=(_,_)=>timer.Dispose();
+        timer.Tick+=(_,_)=>{
+            if (tab.Failure!=panel || tab.Loading || tab.Core is not {} core) { timer.Dispose(); return; }
+            if (!panel.Visible || WindowState==FormWindowState.Minimized) { timer.Interval=1000; return; }
+            timer.Stop();
+            tab.Attempts++;
+            tab.PendingGet=url;
+            try { core.Navigate(url); }
+            catch(Exception ex) when(ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            { tab.PendingGet=null; }
+        };
+        timer.Start();
+    }
     void ShowConnectionError(Page page, Live tab, string url, Error error)
     {
         tab.Failure?.Dispose();
@@ -101,7 +118,7 @@ partial class Browser
         {
             if (tab.Loading || tab.Core == null) return;
             if (current != page) SelectPage(page);
-            tab.Core.Navigate(url);
+            LoadDocument(tab.Core,tab,url);
         }) { Bounds=tab.View.Bounds, BackColor=paper, ForeColor=ink, Visible=false };
         tab.Failure=panel;
         stage.Controls.Add(panel);

@@ -175,6 +175,7 @@ public class Session
 
 public class Site
 {
+    public bool DisablePiP { get; set; }
     public bool Darken { get; set; }
     public bool AllowFontEnumeration { get; set; }
     public bool AllowPixelReadback { get; set; }
@@ -190,6 +191,7 @@ public record Archived(string Title, string Url, DateTime Closed);
 public sealed record SpaceLook(string Symbol, int Rgb, SpaceGradient? Gradient=null);
 public class Library
 {
+    public HashSet<string> FoldedSpaces { get; set; } = [];
     public Dictionary<string,SpaceLook> SpaceLooks { get; set; } = [];
     public List<string> SpaceOrder { get; set; } = [];
     public IEnumerable<string> OrderedSpaces(Session session)
@@ -232,8 +234,15 @@ public class Library
     }
 }
 
-public class State
+public class State : System.Text.Json.Serialization.IJsonOnDeserializing
 {
+    // Distinguish an incomplete file from a fresh session without parsing the
+    // full history and every icon twice.
+    void System.Text.Json.Serialization.IJsonOnDeserializing.OnDeserializing()
+    {
+        Windows=null!;
+        Profiles=null!;
+    }
     public List<Session> Windows { get; set; } = [];
     public Dictionary<string, Library> Profiles { get; set; } = new() { ["Default"] = new() };
     public string Engine { get; set; } = Address.Engines[0];
@@ -248,6 +257,10 @@ public class State
     public bool LiveFolders { get; set; } = true;
     public bool AutoUpdates { get; set; } = true;
     public bool BookmarksInIcons { get; set; } = true;
+    public bool SpaceNameAboveTabs { get; set; }
+    public bool CollapseSpacePins { get; set; }
+    public bool FloatOnScroll { get; set; }
+    public bool SmoothSpeed { get; set; }
     public bool HorizontalPinFolders { get; set; }
     public bool ReduceAnimations { get; set; }
     public bool WindowButtonsRight { get; set; }
@@ -272,16 +285,27 @@ public class State
     public int SleepMinutes { get; set; } = 15;
     public List<string> Blocked { get; set; } = [];
     public Dictionary<string, string> Shortcuts { get; set; } = [];
+    public int SessionFormat { get; set; } = 1;
+    static State ReadSnapshot(string path)
+    {
+        var state=JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? throw new JsonException("Empty session");
+        if (state.SessionFormat>1)
+            throw new NotSupportedException("This session needs a newer version of Search.");
+        if (state.Windows==null || state.Profiles==null) throw new JsonException("Incomplete session");
+        if (state.Windows.Any(w=>w==null || w.Tabs==null || !state.Profiles.ContainsKey(w.Profile)))
+            throw new JsonException("Invalid window or profile");
+        return state;
+    }
     public static State Load(string path)
     {
         for(int attempt=0;;attempt++)
         {
-            try { return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path)) ?? throw new JsonException("Empty session"); }
+            try { return ReadSnapshot(path); }
             catch(FileNotFoundException) when(!File.Exists(path+".tmp")) { return new(); }
             catch(IOException) when(attempt<3) { Thread.Sleep(50*(attempt+1)); }
             catch(Exception ex) when((ex is IOException or JsonException) && File.Exists(path+".tmp"))
             {
-                return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path+".tmp")) ?? throw new JsonException("Empty recovery session");
+                return ReadSnapshot(path+".tmp");
             }
         }
     }
@@ -294,11 +318,14 @@ public class State
     }
     static void Write(string path, byte[] snapshot)
     {
-        using(var file=new FileStream(path+".tmp",FileMode.Create,FileAccess.Write,FileShare.None))
+        // Keep a valid recovery file intact until the replacement has reached disk.
+        string staged=path+".writing";
+        using(var file=new FileStream(staged,FileMode.Create,FileAccess.Write,FileShare.None))
         {
             file.Write(snapshot);
             file.Flush(true);
         }
+        File.Move(staged,path+".tmp",true);
         File.Move(path + ".tmp", path, true);
     }
 }
@@ -342,6 +369,31 @@ public static class Address
     }
     public static bool Suggestible(string s) => s.Length is >= 3 and <= 80 && Regex.IsMatch(s, @"^[\p{L} ]+$") && s.Split(' ').All(w => w.Length <= 20);
     public static bool Matches(string host, string domain) => host == domain || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
+    // Use only the destination host for rule selection. Open the intact Microsoft URL.
+    public static string? RouteLink(string url, Dictionary<string,string> routes, IEnumerable<string> spaces)
+    {
+        if (!Web(url) || routes.Count==0) return null;
+        var outer=new Uri(url);
+        string host=outer.IdnHost;
+        if (Matches(host,"safelinks.protection.outlook.com") ||
+            host=="statics.teams.cdn.office.net" && outer.AbsolutePath.EndsWith("/atp-safelinks.html",StringComparison.Ordinal))
+        {
+            var values=outer.Query.TrimStart('?').Split('&').Select(part=>part.Split('=',2))
+                .Where(pair=>Uri.UnescapeDataString(pair[0]).Equals("url",StringComparison.OrdinalIgnoreCase))
+                .Take(2).ToArray();
+            if (values is [{Length:2} pair])
+            {
+                string target=Uri.UnescapeDataString(pair[1]);
+                if (Web(target) && !target.Any(char.IsControl) && target==target.Trim() &&
+                    !Regex.IsMatch(target,@"^https?://[^/?#]*[@%]",RegexOptions.IgnoreCase))
+                {
+                    var match=Route(Host(target),routes,spaces);
+                    if(match!=null)return match;
+                }
+            }
+        }
+        return Route(host,routes,spaces);
+    }
     public static string? Route(string host, Dictionary<string, string> routes, IEnumerable<string> spaces)
         => routes.Where(x => Matches(host, x.Key) && spaces.Contains(x.Value)).OrderByDescending(x => x.Key.Length)
             .Select(x => x.Value).FirstOrDefault();

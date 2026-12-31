@@ -98,10 +98,14 @@ partial class Browser
         if(!Font.Name.StartsWith("Inter") || !input.Font.Name.StartsWith("Inter"))throw new Exception("Bundled Inter not active: "+Font.Name);
         CheckTypography();
         foreach(bool update in new[]{false,true})
+        foreach(bool dark in new[]{false,true})
         {
-            using var prompt=new DropWindow(Updates.Current,update,true,true,true);
+            bool systemDark = update ? !dark : dark;
+            string preference = systemDark ? "Claro" : "Escuro";
+            if (DropWindow.UseDark(true,"Sistema",systemDark)!=systemDark) throw new Exception("System update theme");
+            using var prompt=new DropWindow(Updates.Current,update,true,true,true,preference);
             prompt.Show(this);
-            prompt.TestDrop(update?"update":"install");
+            prompt.TestDrop((update?"update":"install")+(dark?"-dark":"-light"),systemDark);
             prompt.Close();
         }
         var originalTheme=data.Theme;
@@ -252,6 +256,17 @@ partial class Browser
         CaptureFrame("panel-folders-horizontal");
         session.Side=true; LayoutFrame(); RefreshTabs();
         CaptureFrame("panel-folders-sidebar");
+        data.SpaceNameAboveTabs=data.CollapseSpacePins=true;
+        LayoutFrame();
+        if (!spaceHeader.Visible || !favorites.Visible) throw new Exception("Missing space header");
+        CaptureFrame("panel-space-open");
+        spaceHeader.PerformClick();
+        if (!PinsCollapsed || favorites.Visible || !session.Visible.Contains(testPins[0])) throw new Exception("Fold space");
+        CaptureFrame("panel-space-folded");
+        spaceHeader.PerformClick();
+        if (PinsCollapsed || !favorites.Visible) throw new Exception("Expand space");
+        data.SpaceNameAboveTabs=data.CollapseSpacePins=false;
+        LayoutFrame();
         ToggleGroup(testPins[0]);
         if(DisplayGroups(session.Visible).Contains(testPins[1])) throw new Exception("Sidebar folder collapse");
         var draggedPin=session.Tabs[4];
@@ -267,6 +282,10 @@ partial class Browser
         var loose44=new Page{Pinned=true,PinRow=true,Title="Calendar"};
         session.Tabs.AddRange([work44,loose44]);
         ToggleGroup(work44);
+        tabs.TestDrag(8,4,false,-10);
+        tabs.TestDrag(8,4,true,-10);
+        if (loose44.Group!="" || session.Tabs.IndexOf(loose44)+1!=session.Tabs.IndexOf(testPins[0])) throw new Exception("Row before folder");
+        UndoGroup();
         var before44=session.Tabs.ToArray();
         var selected44=current;
         tabs.TestDrag(4,7,false);
@@ -1137,6 +1156,12 @@ partial class Browser
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
         var privateTab=current;
+        var temporary=Rules(privateTab);
+        if (temporary.DisablePiP) throw new Exception("Unexpected PiP default");
+        temporary.DisablePiP=true;
+        if (DocumentRules(privateTab)==DocumentRules(first) || Rules(first).DisablePiP || library.Sites.Values.Any(site=>site.DisablePiP))
+            throw new Exception("Private PiP leaked");
+        temporary.DisablePiP=false;
         var switchWatch=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }
         double switchMean=switchWatch.Elapsed.TotalMilliseconds/40;

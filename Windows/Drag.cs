@@ -154,6 +154,15 @@ partial class TabStrip
         base.OnMouseCaptureChanged(e);
         if (!Capture && dragging) { pressed = null; CancelDrag(); }
     }
+    // The leading quarter is a separate insertion target, outside the folder.
+    bool BeforeFolder(int index)
+    {
+        if (!dragging || pressed is not { Pinned:true, PinRow:true } || pressed is PinHeader ||
+            index<0 || index>=pages.Count || pages[index] is not PinHeader) return false;
+        var cell=Cell(index);
+        return vertical ? mouse.Y<cell.Top+cell.Height/4 : mouse.X<cell.Left+cell.Width/4;
+    }
+    public event Action<Page,PinHeader>? InsertBeforeFolder;
     bool EndDrag(Point pt)
     {
         sourceIndex = dragging ? sourceIndex : -1;
@@ -162,12 +171,14 @@ partial class TabStrip
         mouse = pt;
         LocateDrop();
         var from = pressed; var target = pages.ElementAtOrDefault(dropIndex);
+        bool before=BeforeFolder(dropIndex);
         if (from is PinHeader && FolderDrop().Destination == sourceIndex) target = null;
         pressed = null; CancelDrag();
         if (from is not PinHeader && (vertical ? (RightColumn ? pt.X < 0 : pt.X > Width) : pt.Y > Height)) Divide?.Invoke(from);
         else
         {
-            if (target != null && target != from) Reorder?.Invoke(from, target);
+            if (before && target is PinHeader header) InsertBeforeFolder?.Invoke(from,header);
+            else if (target != null && target != from) Reorder?.Invoke(from, target);
             if (target is PinHeader && !pages.Contains(from) && pages.Contains(target)) from = target;
             int index = pages.IndexOf(from);
             if (!Motion || index < 0 || Cell(index) == carried || IsDisposed) return true;

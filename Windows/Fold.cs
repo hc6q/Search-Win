@@ -15,6 +15,7 @@ partial class Browser
     bool pulling;
     void InstallFold()
     {
+        InstallSpaceHeader();
         chrome.Controls.AddRange([grip, head, foot, railLine, tabs]);
         grip.Paint += (_, e) =>
         {

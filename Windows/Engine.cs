@@ -67,6 +67,7 @@ partial class Browser
             c.Settings.AreHostObjectsAllowed = false;
             c.Settings.IsBuiltInErrorPageEnabled = false;
             string requested = "";
+            bool plainGet = false;
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
@@ -120,6 +121,10 @@ partial class Browser
                     return;
                 }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
+                // Consume the exact browser-issued GET once. Redirects, form
+                // submissions and page-initiated navigations never inherit it.
+                plainGet=!e.IsRedirected && l.PendingGet==e.Uri;
+                l.PendingGet=null;
                 requested = e.Uri;
                 if (l.Failure is { } failed)
                 {
@@ -205,7 +210,12 @@ partial class Browser
                         e.WebErrorStatus is not (CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted or
                             CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired or
                             CoreWebView2WebErrorStatus.ValidProxyAuthenticationRequired))
+                    {
                         ShowConnectionError(p,l,requested,e.WebErrorStatus);
+                        if (plainGet && e.WebErrorStatus is CoreWebView2WebErrorStatus.HostNameNotResolved
+                            or CoreWebView2WebErrorStatus.ConnectionReset or CoreWebView2WebErrorStatus.Disconnected)
+                            ScheduleRetry(l,requested);
+                    }
                 }
                 if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
@@ -436,10 +446,14 @@ partial class Browser
         try
         {
             if (tab.Core != c) return;
-            var id = await c.AddScriptToExecuteOnDocumentCreatedAsync(DocumentRules(p));
+            var rules=DocumentRules(p);
+            var fingerprint=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(rules));
+            if (tab.InstalledRules!=null && fingerprint.AsSpan().SequenceEqual(tab.InstalledRules) && scripts.ContainsKey(p)) return;
+            var id = await c.AddScriptToExecuteOnDocumentCreatedAsync(rules);
             if (tab.Core != c) return;
             if (scripts.Remove(p,out var old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
             scripts[p] = id;
+            tab.InstalledRules=fingerprint;
         }
         catch (Exception) when (tab.View.IsDisposed) { }
         finally { tab.ScriptLock.Release(); }
@@ -487,6 +501,10 @@ partial class Browser
             };
             code.Append(";").Append(Resource("fingerprint.js")).Append("(").Append(JsonSerializer.Serialize(exceptions)).Append(");");
         }
+        string[] blocked = sites.Where(pair=>pair.Value.DisablePiP).Select(pair=>pair.Key).ToArray();
+        if (blocked.Length>0 || data.FloatOnScroll)
+            code.Append(";").Append(Resource("video.js")).Append("(").Append(JsonSerializer.Serialize(blocked))
+                .Append(".includes(location.hostname),").Append(JsonSerializer.Serialize(data.FloatOnScroll)).Append(");");
         return code.ToString();
     }
     async void UpdateRules(bool reloadPage = true)

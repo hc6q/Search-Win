@@ -135,12 +135,15 @@ sealed class Live
 {
     public required WebView2 View;
     public ConnectionPage? Failure;
+    public string? PendingGet;
+    public int Attempts;
     public Page? Opener;
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public ulong Navigation;
     public bool Audible, CanBack, CanForward, Suspending, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
+    public byte[]? InstalledRules;
     public readonly SemaphoreSlim ScriptLock = new(1,1);
     public readonly SemaphoreSlim LimitLock = new(1,1);
     public int CpuRate = 1, NetworkKbps;
@@ -253,6 +256,24 @@ partial class Browser : Form
             else SelectPage(p);
         };
         tabs.Divide += p => Split(p);
+        tabs.InsertBeforeFolder += (from,header) =>
+        {
+            if (from.Private || !from.Pinned || !from.PinRow) return;
+            var first=header.Members.FirstOrDefault(member=>member!=from);
+            int original=session.Tabs.IndexOf(from);
+            if (first==null || original<0 || !session.Tabs.Contains(first)) return;
+            var group=from.Group;
+            session.Tabs.RemoveAt(original);
+            session.Tabs.Insert(session.Tabs.IndexOf(first),from);
+            from.Group="";
+            undoGroup=()=>{
+                if(!session.Tabs.Remove(from))return;
+                from.Group=group;
+                session.Tabs.Insert(Math.Min(original,session.Tabs.Count),from);
+                Changed();
+            };
+            Changed();
+        };
         tabs.Reorder += (from, to) =>
         {
             if (from is PinHeader folder)
@@ -287,6 +308,8 @@ partial class Browser : Form
         };
         stage.Resize += (_, _) => Arrange();
         Resize += (_, _) => { LayoutFrame(); RoundWindow(); };
+        LocationChanged += (_,_) => FitFullScreen();
+        DpiChanged += (_,_) => FitFullScreen();
         Shown += (_, _) =>
         {
             Theme();
@@ -375,7 +398,9 @@ partial class Browser : Form
         chrome.Size = side ? new Size(column, h) : new Size(w, Px(40));
         SetFold(session.Folded && !full);
         if (full) toolbar.Visible = false;
-        bool showBookmarks=data.BookmarksBar && (!Compact || data.BookmarksInIcons);
+        layoutFold=PinsCollapsed;
+        spaceHeader.Visible=HeaderVisible;
+        bool showBookmarks=!layoutFold && data.BookmarksBar && (!Compact || data.BookmarksInIcons);
         favorites.Visible = showBookmarks && !full;
         if (full) { matches.Hide(); address.Hide(); stage.Bounds = ClientRectangle; PageEdges(); return; }
         int pad = data.Cards ? Px(8) : 0;
@@ -406,6 +431,11 @@ partial class Browser : Form
                 head.SetBounds(0, 0, rail, start);
                 foot.SetBounds(0, h - Px(66), rail, Px(66));
             }
+            if (HeaderVisible)
+            {
+                spaceHeader.SetBounds(Px(10),start,rail-Px(20),Px(28));
+                start+=Px(32);
+            }
             tabs.SetBounds(inset, start, rail - (data.Cards ? 0 : 1), Math.Max(1, h - start - Px(Compact ? 66 : 32)));
             railLine.SetBounds(session.RightSide ? 0 : rail - 1, 0, 1, h);
         }
@@ -435,6 +465,8 @@ partial class Browser : Form
     void RefreshTabs(List<Page>? cycleOrder = null)
     {
         if (IsDisposed || current == null) return;
+        if(!full && layoutFold!=PinsCollapsed) { LayoutFrame(); return; }
+        RefreshSpaceHeader();
         CheckPopupTab();
         Text = current.Label + " — Search" + (current.Private ? " · Privada" : "");
         if (data.BookmarksBar) BuildFavorites();
@@ -450,6 +482,7 @@ partial class Browser : Form
             (head.CanBack, head.CanForward, head.Loading) = state; head.Invalidate();
         }
         var visible = cycleOrder ?? session.Visible;
+        if (PinsCollapsed) visible=visible.Where(p=>!p.Pinned).ToList();
         if (!Compact && !data.Cards && visible.Count == 1 && IsEmpty(current)) visible.Clear();
         var rows = DisplayGroups(visible);
         Page selection = current;

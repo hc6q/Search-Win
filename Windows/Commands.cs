@@ -210,11 +210,11 @@ partial class Browser
         Bind(S | Keys.R, "Leitura", Reader);
         Bind(S | Keys.H, "Ocultar elemento", () => StartPicker(false));
         Bind(S | Keys.U, "Elementos ocultos", Hidden);
-        Bind(S | Keys.P, "Vídeo flutuante", () => web?.ExecuteScriptAsync("""
+        Bind(S | Keys.P, "Vídeo flutuante", () => { if (web!=null && !Rules(current).DisablePiP) _=web.ExecuteScriptAsync("""
           (async()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');
           if(document.pictureInPictureElement)await document.exitPictureInPicture();
           else if(v) await v.requestPictureInPicture()})()
-          """));
+          """); });
         Bind(C | Keys.P, "Imprimir", () => web?.ShowPrintUI());
         Bind(C | Keys.O, "Abrir arquivo", OpenFile);
         Bind(C | Keys.Oemcomma, "Configurações", Settings);
@@ -267,6 +267,26 @@ partial class Browser
     }
     void MovePane(int d) => SelectPage(panes[(panes.IndexOf(current) + d + panes.Count) % panes.Count]);
     static void Copy(string text) { if (text.Length > 0) Clipboard.SetText(text); }
+    bool fitting;
+    void FitFullScreen()
+    {
+        if (!full || fitting || !IsHandleCreated || WindowState==FormWindowState.Minimized) return;
+        fitting=true;
+        BeginInvoke(() => {
+            try
+            {
+                if (IsDisposed || !full || WindowState!=FormWindowState.Maximized) return;
+                var screen=Screen.FromControl(this).Bounds;
+                if (MaximizedBounds==screen) return;
+                WindowState=FormWindowState.Normal;
+                MaximizedBounds=screen;
+                Bounds=screen;
+                WindowState=FormWindowState.Maximized;
+                LayoutFrame();
+            }
+            finally { fitting=false; }
+        });
+    }
     void FullScreen()
     {
         full = !full;
