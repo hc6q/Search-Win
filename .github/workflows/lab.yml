@@ -10,11 +10,11 @@ jobs:
   measure:
     if: github.repository == 'hc6q/Search-Win'
     runs-on: windows-latest
-    timeout-minutes: 16
+    timeout-minutes: ${{ matrix.suite == 'endurance' && 135 || 16 }}
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[session-only]') && '["session"]' || contains(github.event.head_commit.message, '[privacy-only]') && '["privacy"]' || contains(github.event.head_commit.message, '[media-only]') && '["media"]' || contains(github.event.head_commit.message, '[motion-only]') && '["motion"]' || '["jet","motion","speed","checks"]') }}
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[endurance]') && '["endurance","checks","media","privacy"]' || contains(github.event.head_commit.message, '[session-only]') && '["session"]' || contains(github.event.head_commit.message, '[privacy-only]') && '["privacy"]' || contains(github.event.head_commit.message, '[media-only]') && '["media"]' || contains(github.event.head_commit.message, '[motion-only]') && '["motion"]' || '["jet","motion","speed","checks"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +27,8 @@ jobs:
           dotnet publish Windows/Search.csproj -c Release -p:DefineConstants=LAB -o dist
           if ($LASTEXITCODE) { exit 1 }
           $app=Start-Process ./dist/Search.exe -ArgumentList '${{ matrix.suite }}' -PassThru
-          if (!$app.WaitForExit(720000)) { throw 'timeout' }
+          $limit = if ('${{ matrix.suite }}' -eq 'endurance') { 7800000 } else { 720000 }
+          if (!$app.WaitForExit($limit)) { throw 'timeout' }
           Get-Content metrics.txt
           if ($app.ExitCode -ne 0) { throw 'lab failed' }
       - uses: actions/upload-artifact@v4

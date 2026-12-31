@@ -31,6 +31,46 @@ partial class Browser
         try
         {
             Log("WebView2 "+(await Program.Engine.Value).BrowserVersionString+" CPU threads "+Environment.ProcessorCount);
+            if (suite=="endurance")
+            {
+                var start=System.Diagnostics.Stopwatch.StartNew();
+                data.SleepMinutes=2;
+                var pages = new List<Page>();
+                foreach (string url in new[]{"https://example.org/","https://developer.mozilla.org/en-US/","https://en.wikipedia.org/wiki/Web_browser"})
+                {
+                    New();
+                    if(!await Visit(url)) throw new Exception("Site failed "+url);
+                    pages.Add(current);
+                    Log("Loaded "+new Uri(web!.Source).Host);
+                }
+                Program.Window();
+                var second=Program.Open.Last();
+                var local=Path.Combine(Program.Root,"playback.html");
+                File.WriteAllText(local,"""
+                    <video muted autoplay></video><script>
+                    const c=document.createElement('canvas'), ctx=c.getContext('2d');
+                    const video=document.querySelector('video');
+                    video.srcObject=c.captureStream(8);
+                    setInterval(()=>{ctx.fillStyle=Date.now()%1000<500?'blue':'red';ctx.fillRect(0,0,300,150)},125);
+                    </script>
+                    """);
+                second.New(new Uri(local).AbsoluteUri);
+                await Task.Delay(5000);
+                double previous=0;
+                for(int sample=1;sample<=24;sample++)
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(5));
+                    var playback=JsonSerializer.Deserialize<double>(await second.web!.ExecuteScriptAsync("document.querySelector('video').currentTime"));
+                    int sleeping=pages.Count(p=>live[p].Suspended);
+                    Log($"Sample {sample} elapsed {start.Elapsed.TotalMinutes:F1} min memory {MemoryMiB()} MiB sleeping {sleeping} media {playback:F1} s");
+                    if(playback<=previous || Program.Open.Count!=2 || sleeping!=2) throw new Exception("Session interrupted");
+                    previous=playback;
+                    SelectPage(pages[sample%3]);
+                    if(await JS("document.readyState")!="complete") throw new Exception("Resume failed");
+                }
+                Log("Endurance OK");
+                return;
+            }
             if (suite=="session")
             {
                 sleep.Stop();
@@ -243,7 +283,7 @@ partial class Browser
                 Log("EFF "+await JS("""JSON.stringify({result:/your results|our tests indicate|within our dataset/i.test(document.body.innerText),unique:/your browser fingerprint appears to be unique|has a unique fingerprint/i.test(document.body.innerText),protection:document.body.innerText.match(/(strong|partial|some|little|no) protection/i)?.[0]})"""));
             }else Log("EFF unavailable");
         }
-        catch(Exception e){Log(e.GetType().Name); if(suite=="session"){Log(e.Message);Environment.Exit(1);}}
+        catch(Exception e){Log(e.GetType().Name); if(suite is "session" or "endurance"){Log(e.Message);Environment.Exit(1);}}
     }
 }
 #endif
