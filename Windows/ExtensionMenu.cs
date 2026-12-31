@@ -143,7 +143,7 @@ partial class Browser
                             const read = async key => {
                                 try { return (await action?.[key]?.({})) || ''; } catch { return ''; }
                             };
-                            return {popup:await read('getPopup'), title:await read('getTitle'), badge:await read('getBadgeText')};
+                            return {popup:await read('getPopup'), title:await read('getTitle'), badge:await read('getBadgeText'),background:await read('getBadgeBackgroundColor')};
                             """);
                         if (host.IsDisposed || !SameProfile(name)) return;
                         var title = info.GetProperty("title").GetString()?.Trim();
@@ -153,7 +153,7 @@ partial class Browser
                         if (pinKeys.FirstOrDefault(b=>Equals(b.Tag,id)) is {} pin)
                         {
                             tip.SetToolTip(pin,host.Text);
-                            SetPinBadge(pin,badge);
+                            SetPinBadge(pin,badge,info.GetProperty("background"));
                         }
                         var popup = info.GetProperty("popup");
                         if (!host.IsDisposed && !string.IsNullOrWhiteSpace(popup.GetString()) &&

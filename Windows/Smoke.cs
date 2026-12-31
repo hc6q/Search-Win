@@ -434,11 +434,15 @@ partial class Browser
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
         await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit'}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
-        var actionBadge = await ExtensionValue(storage,extension.Id,"if(!chrome.action?.setBadgeText || !chrome.action?.getBadgeText) return false; await chrome.action.setBadgeText({text:'42'}); return await chrome.action.getBadgeText({})==='42';");
+        var actionBadge = await ExtensionValue(storage,extension.Id,"if(!chrome.action?.setBadgeText || !chrome.action?.getBadgeText) return false; await chrome.action.setBadgeText({text:'42'}); if(chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({color:'#ffcc00'}); return await chrome.action.getBadgeText({})==='42';");
         if (actionBadge.GetBoolean())
         {
             await OpenExtensions(pinKeys[0],extension.Id);
             if(pinBadges.GetValueOrDefault(pinKeys[0])!="42") throw new Exception("Extension badge missing");
+            var badgeColor = await ExtensionValue(storage,extension.Id,"return chrome.action.getBadgeBackgroundColor ? await chrome.action.getBadgeBackgroundColor({}) : null;");
+            if(badgeColor.ValueKind==System.Text.Json.JsonValueKind.Array && badgeColor[0].GetInt32()==255 &&
+                badgeColors.GetValueOrDefault(pinKeys[0]).ToArgb()!=Color.FromArgb(255,204,0).ToArgb()) throw new Exception("Badge color");
+            File.AppendAllText("compatibility.log","Badge RGBA "+badgeColor.GetRawText()+Environment.NewLine);
             CaptureFrame("sidebar-badge");
             extensionPopup?.Close();
         }

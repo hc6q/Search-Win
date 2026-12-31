@@ -72,10 +72,16 @@ partial class Browser
     readonly List<ToolKey> keysBar = [];
     readonly List<SettingButton> pinKeys = [];
     readonly Dictionary<SettingButton,string> pinBadges = new();
-    void SetPinBadge(SettingButton pin,string? value)
+    readonly Dictionary<SettingButton,Color> badgeColors = new();
+    void SetPinBadge(SettingButton pin,string? value,System.Text.Json.JsonElement background)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl)) pinBadges.Remove(pin);
         else pinBadges[pin] = value.Length <= 4 ? value : value[..3]+"…";
+        badgeColors.Remove(pin);
+        if (background.ValueKind == System.Text.Json.JsonValueKind.Array && background.GetArrayLength()==4 &&
+            background[0].TryGetByte(out var r) && background[1].TryGetByte(out var g) &&
+            background[2].TryGetByte(out var b) && background[3].TryGetByte(out var a) && a>0)
+            badgeColors[pin]=Color.FromArgb(a,r,g,b);
         pin.Invalidate();
     }
     string? displayedPins;
@@ -112,18 +118,20 @@ partial class Browser
                         int w = Math.Clamp(InterfaceText.Width(e.Graphics,badge,font)+Px(6),Px(13),b.Width);
                         var rect = new Rectangle(b.Width-w,b.Height-Px(13),w,Px(13));
                         e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                        Surface.Fill(e.Graphics,rect,Px(5),Color.FromArgb(192,48,48));
-                        InterfaceText.Draw(e.Graphics,badge,font,rect,Color.White,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
+                        var fill = badgeColors.GetValueOrDefault(b,Color.FromArgb(192,48,48));
+                        Surface.Fill(e.Graphics,rect,Px(5),fill);
+                        var textColor = (299*fill.R + 587*fill.G + 114*fill.B) > 145000 ? Color.Black : Color.White;
+                        InterfaceText.Draw(e.Graphics,badge,font,rect,textColor,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
                     }
                 };
-                b.Disposed += (_, _) => { pinBadges.Remove(b); b.Image?.Dispose(); };
+                b.Disposed += (_, _) => { pinBadges.Remove(b); badgeColors.Remove(b); b.Image?.Dispose(); };
                 pinKeys.Add(b); toolbar.Controls.Add(b);
             }
             var button = pinKeys[i];
             var (id, title) = pins[i];
             if (!Equals(button.Tag, id) || button.AccessibleDescription != session.Profile)
             {
-                button.AccessibleDescription = session.Profile; pinBadges.Remove(button);
+                button.AccessibleDescription = session.Profile; pinBadges.Remove(button); badgeColors.Remove(button);
                 button.Image?.Dispose(); button.Image = ReadExtensionIcon(id);
                 button.Tag = id; button.AccessibleName = title;
                 button.Text = title.Length > 0 ? System.Globalization.StringInfo.GetNextTextElement(title) : "•";
