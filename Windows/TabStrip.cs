@@ -328,11 +328,12 @@ sealed partial class TabStrip : Panel
                 using var pen = new Pen(color, Math.Max(1f, DeviceDpi / 80f));
                 if (closed) g.DrawLines(pen, new Point[] {new(right-d/2,mid-d),new(right+d/2,mid),new(right-d/2,mid+d)});
                 else g.DrawLines(pen, new Point[] {new(right-d,mid-d/2),new(right,mid+d/2),new(right+d,mid-d/2)});
-                if (cell.Width > U(86))
-                {
-                    InterfaceText.Draw(g, header.Group, font, new Rectangle(cell.X+U(33),cell.Y,cell.Width-U(82),cell.Height),color,flags);
+                bool countVisible = cell.Width >= U(122);
+                int textWidth = cell.Width - U(countVisible ? 82 : 53);
+                if (textWidth >= U(22))
+                    InterfaceText.Draw(g, header.Group, font, new Rectangle(cell.X+U(30),cell.Y,textWidth,cell.Height),color,flags);
+                if (countVisible)
                     InterfaceText.Draw(g, header.Members.Count.ToString(), small, new Rectangle(right-U(34),cell.Y,U(24),cell.Height),muted,flags|TextFormatFlags.HorizontalCenter);
-                }
                 return;
             }
             bool child = vertical && !icons && p is { Pinned:true, PinRow:true, Group.Length:>0 };
