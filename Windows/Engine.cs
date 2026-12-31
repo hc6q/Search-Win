@@ -135,6 +135,12 @@ partial class Browser
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
                 if (opener != null && Address.Host(c.Source) == "accounts.google.com") p.Draft = true;
                 if (p.Url != c.Source) p.ScrollY = 0;
+                if(p.Host!=Address.Host(c.Source))
+                {
+                    DropIcon(p);
+                    l.Favicon?.Dispose(); l.Favicon=null;
+                    tabs.RedrawPage(p);
+                }
                 p.Url = c.Source;
                 if (current == p) CheckPopupTab();
                 if (current == p && (storeButton.Visible || StorePackage.ParseId(p.Url) != null)) Arrange();
@@ -153,8 +159,9 @@ partial class Browser
             {
                 try
                 {
+                    var source=c.Source;
                     using var png = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
-                    if (png == null || view.IsDisposed) return;
+                    if (png == null || view.IsDisposed || c.Source!=source) return;
                     var old = l.Favicon;
                     l.Favicon = null;
                     old?.Dispose();
@@ -162,6 +169,7 @@ partial class Browser
                     {
                         using var icon = Image.FromStream(png);
                         l.Favicon = new Bitmap(icon, 32, 32);
+                        SaveIcon(p,l.Favicon);
                     }
                     tabs.RedrawPage(p);
                 }

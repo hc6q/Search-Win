@@ -66,6 +66,16 @@ partial class Browser
                 await Task.Delay(50);
             }
         }
+        using(var iconSample=new Bitmap(32,32))
+        {
+            using(var brush=Graphics.FromImage(iconSample))brush.Clear(Color.Blue);
+            var iconTab=new Page{Url="https://example.org/"};
+            var hidden=new Page{Private=true,Url=iconTab.Url};
+            SaveIcon(iconTab,iconSample); SaveIcon(hidden,iconSample);
+            if(hidden.IconPixels!=null || TabImage(iconTab) is not Bitmap restored || restored.GetPixel(5,5).B!=255)
+                throw new Exception("Restored icon");
+            DropIcon(iconTab);
+        }
         if (live.Count != 0) throw new Exception("Blank tab created a renderer");
         void CaptureFrame(string name){
             using var bitmap=new Bitmap(ClientSize.Width,ClientSize.Height);

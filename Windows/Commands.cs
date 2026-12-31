@@ -293,10 +293,10 @@ partial class Browser
         {
             if (p.Group != "") Item(FoldedGroup(p) ? "Unfold Group" : "Fold Group", () => ToggleGroup(p));
             var group = Branch(menu, "Move to Group");
-            Entry(group, "New Group…", () => { if (Ask("New Group", p.Group) is { Length: > 0 } name) { p.Group = name; Changed(); } });
-            foreach (string g in session.Visible.Select(t => t.Group).Where(g => g != "").Distinct())
-                Entry(group, g, () => { p.Group = g; Changed(); }, check: p.Group == g);
-            if (p.Group != "") { Rule(group); Entry(group, "Remove from Group", () => { p.Group = ""; Changed(); }); }
+            Entry(group, "New Group…", () => { if (Ask("New Group", p.Group) is { Length: > 0 } name) { MoveGroup(p,name); } });
+            foreach (string g in session.Visible.Where(t=>!t.Pinned && t.Private==p.Private).Select(t => t.Group).Where(g => g != "").Distinct())
+                Entry(group, g, () => { MoveGroup(p,g); }, check: p.Group == g);
+            if (p.Group != "") { Rule(group); Entry(group, "Remove from Group", () => MoveGroup(p,"")); }
             if (!p.Private)
             {
                 Item("Pin Tab", () => { p.Pinned = true; p.PinRow = false; p.Home = p.Url; }, page);

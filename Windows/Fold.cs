@@ -94,14 +94,14 @@ partial class Browser
         double Seconds(long stamp) => Stopwatch.GetElapsedTime(stamp, now).TotalSeconds;
         Point p = PointToClient(Cursor.Position);
         int axis = session.Side ? (session.RightSide ? ClientSize.Width - 1 - p.X : p.X) : p.Y;
-        bool inside = ClientRectangle.Contains(p);
+        bool inside = ClientRectangle.Contains(p) && !Program.Open.Any(b=>b!=this && b.Visible && b.ContainsFocus && b.Bounds.Contains(Cursor.Position));
         if (pulling || openPopups > 0 || tabs.Capture || head.Capture || foot.Capture) away = 0;
         else if (!showing)
         {
             if (inside && axis < Px(session.Side ? 6 : 12) && MouseButtons == MouseButtons.None)
             {
                 if (atEdge == 0) atEdge = now;
-                if (session.Side || Seconds(atEdge) >= .05) Slide(true);
+                if (Seconds(atEdge) >= .05) Slide(true);
             }
             else atEdge = 0;
         }

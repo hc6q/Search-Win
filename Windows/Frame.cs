@@ -242,7 +242,7 @@ partial class Browser
         tabs.IsPlaying = p => live.GetValueOrDefault(p)?.Audible == true;
         tabs.IsLoading = p => live.GetValueOrDefault(p)?.Loading == true;
         tabs.ToggleAudio += ToggleTabAudio;
-        tabs.IconFor = p => live.GetValueOrDefault(p)?.Favicon;
+        tabs.IconFor = TabImage;
         address.Controls.Add(central);
         input.BorderStyle = BorderStyle.None;
         input.Font = Typography.UI(11.625f);

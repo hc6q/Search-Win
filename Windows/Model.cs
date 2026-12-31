@@ -34,6 +34,8 @@ public class Page
     public string Alias { get; set; } = "";
     public string Home { get; set; } = "";
     public bool PinRow { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public byte[]? IconPixels { get; set; }
     public string PinLetter { get; set; } = "";
     public bool Pinned { get; set; }
     public bool Muted { get; set; }

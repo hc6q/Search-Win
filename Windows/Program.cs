@@ -290,7 +290,7 @@ partial class Browser : Form
             if (live.Values.Any(l => l.Downloads > 0)) e.Cancel = !Confirm("Downloads are still running. Close this window?");
             else if (data.ConfirmQuit && Program.Open.Count == 1 && e.CloseReason == CloseReason.UserClosing) e.Cancel = !Confirm("Quit Search?");
         };
-        FormClosed += (_, _) => { foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
+        FormClosed += (_, _) => { foreach(var icon in restoredIcons.Values)icon.Dispose(); foreach (var item in live.Values) item.Favicon?.Dispose(); sleep.Dispose(); tip.Dispose(); stage.BackgroundImage?.Dispose(); };
         BindKeys();
     }
 
@@ -501,6 +501,7 @@ partial class Browser : Form
         if (remember && !p.Private && !p.Draft && p.Url != "") closed.Push(p);
         if (companion == p) companion = null;
         int index = session.Visible.IndexOf(p);
+        if(restoredIcons.Remove(p,out var image)) image.Dispose();
         session.Tabs.Remove(p); panes.Remove(p);
         scripts.Remove(p);
         if (live.Remove(p, out var l))
