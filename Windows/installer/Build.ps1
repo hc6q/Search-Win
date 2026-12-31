@@ -71,7 +71,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public class DropInput {
-    [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, IntPtr title);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out System.Drawing.Rectangle bounds);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, int msg, int key, int point);
@@ -115,7 +115,7 @@ function Test-InteractivePrompt([bool]$Confirm) {
         Add-Type -AssemblyName System.Drawing
         for ($i=0; $i -lt 100 -and !$process.HasExited; $i++) {
             Start-Sleep -Milliseconds 40
-            $wizard = [DropInput]::FindWindow('TWizardForm',$null)
+            $wizard = [DropInput]::FindWindow('TWizardForm',[IntPtr]::Zero)
             if (![DropInput]::IsWindowVisible($wizard)) { continue }
             $bounds = [Drawing.Rectangle]::Empty
             if (![DropInput]::GetWindowRect($wizard,[ref]$bounds)) { continue }

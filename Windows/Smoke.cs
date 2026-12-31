@@ -1057,7 +1057,7 @@ partial class Browser
             {
                 var view = active!.View;
                 var target = WindowFromPoint(view.PointToScreen(new Point(view.Width-30,view.Height-40)));
-                if (openPopups == 0 || !IsChild(view.Handle,target)) throw new Exception("Missing page click target");
+                if (openPopups == 0 || Control.FromHandle(target) is not PageMenuShield) throw new Exception("Missing page click target");
                 PostMessage(target,0x201,1,0);
                 PostMessage(target,0x202,0,0);
             }
