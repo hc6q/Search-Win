@@ -41,7 +41,10 @@ partial class Browser
                 FullScreen();
                 await Task.Delay(2200);
                 Log(path+" "+await JS("innerWidth+'x'+innerHeight+' '+document.visibilityState"));
-                for(int i=0;i<40 && await JS($"!!document.querySelector('{button}')")!="true";i++) await Task.Delay(500);
+                // MotionMark samples 300 frames while the button is disabled.
+                string ready = $"!!document.querySelector('{button}:not(:disabled)')";
+                for(int i=0;i<120 && await JS(ready)!="true";i++) await Task.Delay(500);
+                if(await JS(ready)!="true"){ Log("start unavailable"); return; }
                 Log("start "+await JS($"(document.querySelector('{button}').click(),true)"));
                 for(int i=0;i<200;i++){
                     await Task.Delay(3000);
