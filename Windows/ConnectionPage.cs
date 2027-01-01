@@ -16,6 +16,8 @@ sealed class ConnectionPage : BufferedPanel
         string L(string br, string en) => pt ? br : en;
         (title,detail,reason) = error switch
         {
+            Error.RedirectFailed => (L("Falha no redirecionamento","Redirect failed"),
+                L("O site não concluiu o redirecionamento. Confira o endereço.","The site could not finish redirecting. Check the address."),"ERR_REDIRECT_FAILED"),
             Error.CannotConnect => (L("Não foi possível conectar","Couldn’t connect"),
                 L("Confira se o endereço está correto e se o servidor está disponível.","Check the address and make sure the server is available."),"ERR_CONNECTION_FAILED"),
             Error.HostNameNotResolved => (L("Servidor não encontrado","Server not found"),

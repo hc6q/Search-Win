@@ -68,6 +68,7 @@ partial class Browser
             c.Settings.IsBuiltInErrorPageEnabled = false;
             string requested = "";
             bool plainGet = false;
+            int redirects = 0;
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
@@ -123,6 +124,7 @@ partial class Browser
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
                 // Consume the exact browser-issued GET once. Redirects, form
                 // submissions and page-initiated navigations never inherit it.
+                redirects = e.IsRedirected && e.NavigationId==l.Navigation ? redirects+1 : 0;
                 plainGet=!e.IsRedirected && l.PendingGet==e.Uri;
                 l.PendingGet=null;
                 requested = e.Uri;
@@ -205,7 +207,14 @@ partial class Browser
                 if (l.Navigation == e.NavigationId && !view.IsDisposed)
                 {
                     l.Loading = false; tabs.RedrawPage(p);
-                    if (!e.IsSuccess && !l.Preview && Address.Web(requested) && e.HttpStatusCode == 0 &&
+                    // Chromium stops at 20 hops. WebView2 can report this as an
+                    // abort, just like a download or a 204 with no new document.
+                    if (!e.IsSuccess && !l.Preview && Address.Web(requested) &&
+                        (e.WebErrorStatus == CoreWebView2WebErrorStatus.RedirectFailed ||
+                        (redirects >= 19 && e.WebErrorStatus == CoreWebView2WebErrorStatus.ConnectionAborted &&
+                         c.Source == requested)))
+                        ShowConnectionError(p,l,requested,CoreWebView2WebErrorStatus.RedirectFailed);
+                    else if (!e.IsSuccess && !l.Preview && Address.Web(requested) && e.HttpStatusCode == 0 &&
                         // WebView2 also reports ConnectionAborted for a superseded URL or download.
                         e.WebErrorStatus is not (CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted or
                             CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired or
