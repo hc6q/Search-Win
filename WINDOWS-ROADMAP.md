@@ -1,6 +1,34 @@
-# Search para Windows · Alpha 50
+# Search para Windows · Alpha 51
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.50) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.51) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 51 · Painéis de extensões
+
+- Se o conteúdo chegar depois da abertura e ultrapassar a janela em mais de 16 px, o painel pode crescer uma vez por página. Arrastar a borda mantém o tamanho escolhido. Use **Reset panel size** no menu da extensão para voltar ao ajuste automático.
+- Listas com rolagem própria continuam dentro do painel. Ao ajustar a janela, o Search considera a área útil do monitor e mantém as bordas visíveis mesmo em telas à esquerda da principal.
+- O uBlock Origin Lite conserva o ajuste específico dele.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, salve seu trabalho e abra **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Evidências e limites da Alpha 51
+
+- [Windows e WebView2](https://github.com/hc6q/Search-Win/actions/runs/53156294418) passaram em `b9d21e6`. As 490 verificações incluem cálculos de posição em 100%, 125%, 150%, 175% e 200%, com coordenadas negativas e uma área útil reduzida. As escalas foram simuladas. Falta mover a janela entre monitores físicos.
+- Uma lista de 500 itens rolou 800 px sem alterar a altura do painel. Em seguida, o conteúdo externo cresceu para 425 px e o painel se ajustou. O tamanho manual persistiu após a navegação e a reabertura. O backup nativo do uBlock Origin Lite foi restaurado.
+- Após uma [falha de DNS no teste da tag anterior](https://github.com/hc6q/Search-Win/actions/runs/53137873007), o teste registra o domínio local antes de entregar a janela ao WebView2. O retorno direto e via `about:blank` passou com páginas locais. Não houve login com uma conta real.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53156318461) passou na atualização da Alpha 50, na reabertura com restauração de aba, na reinstalação, no arraste e no cancelamento. A sessão persistiu após a desinstalação. A [verificação do pacote](https://github.com/hc6q/Search-Win/actions/runs/53156643135) confere o SHA-256 do arquivo do Actions e dos arquivos anexados.
+- O [teste da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53156780125) também passou. Os dois ZIPs baixados passaram no teste de integridade, com quatro pesos da Inter conferidos. O código do atualizador encontrou a versão no feed público e validou o instalador.
+
+### Depois da Alpha 51 · branch windows
+
+Em [c64ffe8](https://github.com/hc6q/Search-Win/commit/c64ffe8), a restauração seletiva reconhece `styleSystemControls`, `selectionColor` e `scrollbarColor` dentro de `theme` ou `Theme`. O primeiro aceita apenas booleanos. As duas cores aceitam `#RRGGBB`, `auto` ou uma string vazia. A seleção de campos preserva a cor da barra de rolagem e o CSS do destino quando esses campos ficam de fora. Os [testes no Windows](https://github.com/hc6q/Search-Win/actions/runs/53156451209) passaram com 494 verificações e uma extensão de teste. Ainda falta validar esses campos no Dark Reader real.
+
+O [teste do menu de contexto](https://github.com/hc6q/Search-Win/actions/runs/53156881829) em `ac89461` confirmou que a extensão recebeu um ID de aba, que a URL coincidiu com a página clicada, que `chrome.tabs.get` encontrou a mesma página e que `chrome.action.getPopup` aceitou o ID e retornou o painel padrão. O registro contém apenas quatro booleanos. A extensão de teste tinha permissão para o endereço local. Isso ainda não demonstra que duas abas com o mesmo endereço e painéis diferentes possam ser distinguidas a partir da barra de ferramentas.
+
+### Próximas etapas
+
+1. Ampliar a compatibilidade por aba onde o WebView2 fornecer uma associação confiável entre a página e a extensão. Validar formatos de backup com extensões reais.
+2. Conferir painéis, vídeo e saída da tela cheia em dois monitores físicos com escalas diferentes.
+3. Validar com Windows Hello configurado, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 50 · Painéis dinâmicos e temas de extensões
 
@@ -24,18 +52,6 @@ O instalador passou nos testes de arraste, cancelamento, reinstalação, atualiz
 ### Comparação dos painéis
 
 O [Search original](https://github.com/hc6q/Search-Win/blob/main/Sources/Search/ExtensionPopup.swift) guarda o tamanho por extensão e usa 360 × 240 pontos na primeira abertura. O Windows agora inicia painéis comuns com as mesmas dimensões lógicas e mantém o tratamento específico do uBlock Origin Lite. O limite de 800 × 600 também coincide. O mínimo automático de 260 × 150 no Windows ainda difere. O teste no WebView2 simulou um redimensionamento para 384 × 278 e confirmou que a medida permaneceu após a navegação e a reabertura. Não houve comparação pixel a pixel em monitores físicos.
-
-### Após a Alpha 50 · branch windows
-
-O [teste de conteúdo tardio](https://github.com/hc6q/Search-Win/actions/runs/53137981381) passou no Windows em `db97c2d`. A extensão de teste aumentou a altura do conteúdo para 425 px sem navegar. O painel cresceu e depois respeitou o tamanho manual na navegação e na reabertura. As 469 verificações e a restauração nativa do uBlock Origin Lite passaram. Esta mudança ainda não está no instalador publicado.
-
-O ajuste aproveita a consulta do painel aberto e permite um crescimento por documento quando o conteúdo excede a área visível em mais de 16 px. Não encolhe a janela, não substitui a escolha manual e não altera o tratamento específico do uBlock Origin Lite.
-
-### Próximas etapas
-
-1. Validar painéis em escalas diferentes e medir o comportamento de listas extensas que devem manter a rolagem interna.
-2. Ampliar a cobertura de ações específicas por aba e de formatos de backup. Conferir vídeo, saída da tela cheia e escala em dois monitores físicos.
-3. Validar com Windows Hello configurado, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 49 · Restauração da janela
 
