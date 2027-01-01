@@ -1079,8 +1079,33 @@ partial class Browser
         data.Toolbar=true; LayoutFrame();
         FocusToolbar();
         if (upper.SelectedText != current.Url || address.Visible) throw new Exception("Edit full URL in toolbar");
-        upper.Text="https://fixture.test/index.html";
-        InputKeys(upper,new KeyEventArgs(Keys.Enter));
+        // The previous document can still have the same title and loading flag.
+        // Only proceed after the requested toolbar navigation has committed.
+        var navigationCore=web;
+        ulong? toolbarNavigation=null;
+        var toolbarLoaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void TrackStart(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationStartingEventArgs args)
+        {
+            if (args.Uri=="https://fixture.test/index.html") toolbarNavigation=args.NavigationId;
+        }
+        void TrackFinish(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs args)
+        {
+            if (args.NavigationId==toolbarNavigation) toolbarLoaded.TrySetResult(args.IsSuccess);
+        }
+        navigationCore.NavigationStarting+=TrackStart;
+        navigationCore.NavigationCompleted+=TrackFinish;
+        try
+        {
+            upper.Text="https://fixture.test/index.html";
+            InputKeys(upper,new KeyEventArgs(Keys.Enter));
+            if (current.Url != "https://fixture.test/index.html" || editingTop) throw new Exception("Toolbar input handoff");
+            if (!await toolbarLoaded.Task.WaitAsync(TimeSpan.FromSeconds(12))) throw new Exception("Toolbar page failed");
+        }
+        finally
+        {
+            navigationCore.NavigationStarting-=TrackStart;
+            navigationCore.NavigationCompleted-=TrackFinish;
+        }
         if (current.Url != "https://fixture.test/index.html" || editingTop) throw new Exception("Toolbar navigation");
         data.Toolbar=hadToolbar; LayoutFrame();
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
