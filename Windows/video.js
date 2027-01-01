@@ -24,7 +24,12 @@
       } else if (!document.pictureInPictureElement && !v.disablePictureInPicture &&
                  !v.paused && !v.ended && box.bottom <= 0 && navigator.userActivation.isActive) {
         await v.requestPictureInPicture();
-        if (disposed && document.pictureInPictureElement === v) await document.exitPictureInPicture();
+        // Intersection callbacks can arrive while the native PiP request
+        // is pending. Recheck the viewport before claiming this window.
+        if (document.pictureInPictureElement !== v) return;
+        const latest = v.getBoundingClientRect();
+        if (disposed || !v.isConnected || (latest.bottom > 0 && latest.top < innerHeight))
+          await document.exitPictureInPicture();
         else floating = v;
       }
     } catch { /* WebView2 may require a more recent user activation. */ }
