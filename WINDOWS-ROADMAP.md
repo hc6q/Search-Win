@@ -1,6 +1,34 @@
-# Search para Windows · Alpha 52
+# Search para Windows · Alpha 53
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.52) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.53) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 53 · Recuperação dos indicadores de extensões
+
+Quando uma troca de página interrompe a leitura de uma extensão, o Search mantém os últimos dados válidos e tenta recuperar o título, o contador e o painel sem exigir que você feche a janela. Há até três novas tentativas com intervalos crescentes. A consulta para ao fechar o painel ou mudar de aba.
+
+O suporte por aba depende das permissões da extensão e das APIs do WebView2. Endereços ambíguos continuam usando a ação geral. O uBlock Origin Lite mantém sua integração específica.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Evidências da Alpha 53
+
+- [Windows e WebView2](https://github.com/hc6q/Search-Win/actions/runs/53169901461) passaram com 501 verificações em `8f37e32`. Uma extensão de teste mudou de painel, definiu o contador em 23 e alterou o título de uma aba. Após uma falha de leitura simulada, a mesma janela exibiu o painel e os indicadores esperados. A desativação fechou o painel e limpou o contador. A reativação permitiu reabrir o painel com o contador correto.
+- A recuperação usa intervalos de 650 ms, 1,3 s e 2,6 s após exceções consecutivas. Uma leitura concluída reinicia a contagem. Uma falha persistente pode exigir a reabertura do painel. A simulação não cobre a queda do processo de renderização.
+- [Instalador](https://github.com/hc6q/Search-Win/actions/runs/53169940762) validado no Windows com atualização da Alpha 52, reabertura, restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- [Hashes e pacotes](https://github.com/hc6q/Search-Win/actions/runs/53170256695) validados no GitHub e após download. Os dois ZIPs passaram no teste de integridade, incluindo a conferência dos quatro pesos originais da Inter. O código do atualizador encontrou a Alpha 53 no feed público e validou o SHA-256 do instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53170464460) passou.
+
+### Validação adicional com Dark Reader
+
+O [teste em perfil descartável](https://github.com/hc6q/Search-Win/actions/runs/53170538133) usou o pacote assinado do Dark Reader 4.9.138. A extensão gravou duas configurações de tema. O Search restaurou somente o brilho de 103 para 91 e preservou o contraste em 115. A leitura confirmou os valores em `chrome.storage.sync`. O teste não acessou uma conta nem verificou sincronização na nuvem, reinicialização ou a interface após a restauração.
+
+A [primeira execução](https://github.com/hc6q/Search-Win/actions/runs/53170144373) falhou em um teste posterior de navegação porque a ajuda do Dark Reader ficou ativa. O teste agora restaura a aba original e fecha as abas criadas durante a instalação no perfil descartável. Essa mudança de teste é posterior à Alpha 53 e não altera o navegador distribuído.
+
+### Próximas etapas
+
+1. Verificar a persistência das preferências restauradas ao reiniciar a extensão, incluindo o que sua própria interface exibe. Cobrir falhas persistentes nas consultas e a interrupção das novas tentativas ao fechar o painel.
+2. Conferir o posicionamento dos painéis e a saída da tela cheia em monitores físicos com escalas diferentes.
+3. Validar Windows Hello, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital segue pendente.
 
 ## Alpha 52 · Ações e preferências de extensões
 
@@ -17,12 +45,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, s
 - [Instalador](https://github.com/hc6q/Search-Win/actions/runs/53163975808) validado na atualização da Alpha 51 com reabertura e restauração de aba. Também passaram reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
 - [SHA-256 e integridade dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53164326013) conferidos no GitHub e após o download. O código do atualizador reconheceu a Alpha 52 no feed público e validou o arquivo do instalador. Os dois ZIPs contêm os quatro pesos originais da Inter.
 - A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53164474047) passou. Depois da publicação, [o teste adicional em `578635a`](https://github.com/hc6q/Search-Win/actions/runs/53164537471) carregou duas páginas com a mesma URL em dois controles WebView2 do mesmo perfil. O Search recusou a associação ambígua. Quando o segundo controle navegou para outra página, recuperou o ID original. O commit acrescentou apenas o teste.
-
-### Próximas etapas
-
-1. Verificar as mudanças de contador, título e disponibilidade por aba durante a troca de painel. Validar a importação de preferências com extensões reais além do uBlock Origin Lite.
-2. Conferir o posicionamento dos painéis e a saída da tela cheia em monitores físicos com escalas diferentes.
-3. Validar Windows Hello, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo segue pendente.
 
 ## Alpha 51 · Painéis de extensões
 
