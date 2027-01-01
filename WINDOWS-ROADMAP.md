@@ -1,6 +1,31 @@
-# Search para Windows · Alpha 57
+# Search para Windows · Alpha 58
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.57) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.58) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 58 · Privacidade na barra de endereço
+
+A barra agora rejeita entradas como `usuário:senha@host` sem protocolo antes que virem uma pesquisa. A correção cobre a resolução de endereços digitados, inclusive com porta ou senha contendo espaços. Endereços HTTP e HTTPS com credenciais explícitas continuam bloqueados.
+
+Se um site entrar em um ciclo de redirecionamentos e atingir o limite do WebView2, o Search mostra uma mensagem de erro com opção de tentar novamente. Uma resposta 204 preserva a página aberta.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+[Resultados e limites dos testes](https://github.com/hc6q/Search-Win/actions/runs/53197650001)
+
+### Evidências da Alpha 58
+
+- [Modelo e interface no Windows](https://github.com/hc6q/Search-Win/actions/runs/53196955469) em `c075be6`. Passaram 579 asserções, incluindo a regressão de credenciais. O teste do WebView2 confirmou a mensagem de erro do loop, a preservação da página após 204 e o isolamento privado de cookies e armazenamento.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53196958808) passou na atualização da Alpha 57 com restauração da aba, reinstalação, desinstalação com sessão preservada, cancelamento e arraste. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53197280066) foram verificados no GitHub e após download. Os dois ZIPs passaram no teste de integridade e incluem os quatro pesos originais da Inter.
+- A [matriz de casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) separa a cobertura das 12 áreas, as medições e as lacunas.
+- O [teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53197650001) confirmou recarga automática após queda do renderizador, recuperação da rede e bloqueio de dois certificados autoassinados. Como ambos foram classificados como inválidos, falta isolar expiração com uma cadeia confiável. O atualizador reconheceu o feed público e validou o executável.
+- A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53197965921) passou. Na [rodada posterior](https://github.com/hc6q/Search-Win/actions/runs/53198349802), o WebView2 bloqueou redirecionamentos para javascript e data. O último estado de uma rajada de 250 chamadas a pushState foi o de número 200. Com chamadas espaçadas, a aba chegou à 250ª e navegou corretamente pelo fim do histórico.
+
+### Próximas etapas
+
+1. P0 · Verificar a apresentação de domínios semelhantes, avisos para redirecionamentos bloqueados, reenvio de POST e recuperação após encerramento do processo principal.
+2. P1 · Ampliar a cobertura de rede e downloads interrompidos, cookies entre origens, seleção de arquivos grandes e entrada por IME.
+3. P2 · Medir consumo sustentado de memória e CPU, testar Narrador, contraste, zoom persistente, pesquisa e atalhos conflitantes.
+4. Em equipamento físico, validar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 57 · Duplo clique na barra superior
 
@@ -18,12 +43,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 ### Seleção de vários arquivos
 
 Depois da publicação, o [teste em `8f4297b`](https://github.com/hc6q/Search-Win/actions/runs/53195245735) selecionou dois arquivos pelo diálogo do Windows, incluindo um nome com espaço. Ao reabrir o seletor e cancelar, o WebView2 disparou o evento de cancelamento e manteve os nomes e tamanhos dos dois anexos no formulário local. Nenhum arquivo foi enviado pela rede. A alteração ficou restrita aos testes.
-
-### Próximas etapas
-
-1. Testar o duplo toque físico na barra superior e a saída de impressão com impressora configurada.
-2. Validar a transição de vídeo e painéis entre monitores físicos com escalas diferentes, a tecla Esc física e a reprodução com DRM.
-3. Verificar Windows Hello, chave USB, vozes instaladas e preenchimento com dados sintéticos. A assinatura digital continua pendente.
 
 ## Alpha 56 · Impressão pelo Windows
 
