@@ -1,6 +1,30 @@
-# Search para Windows · Alpha 55
+# Search para Windows · Alpha 56
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.55) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.56) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 56 · Impressão pelo Windows
+
+Em uma página web, abra **File → Print via Windows…** para escolher a impressora e ajustar as opções no diálogo do sistema. **Ctrl+P** continua abrindo a prévia de impressão do navegador. **Export as PDF…** continua disponível no mesmo menu.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 56
+
+- Os [testes no Windows e WebView2](https://github.com/hc6q/Search-Win/actions/runs/53190907652) passaram com 501 verificações em `db11c0f`. Em um formulário HTTPS local, cancelar a seleção manteve o campo vazio. Ao reabrir o seletor e escolher o arquivo de teste, o formulário recebeu o nome e o tamanho esperados. Nenhum arquivo foi enviado pela rede.
+- O novo comando abriu o diálogo de impressão do Windows. Cancelar preservou a aba e o endereço original. O teste separado de PDF também passou. Não houve impressão física.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53190952025) passou na atualização da Alpha 55 com reabertura e restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53193852609) foram conferidos no GitHub e após download. Os dois ZIPs passaram no teste de integridade e contêm os quatro pesos originais da Inter. O código do atualizador detectou a versão no feed público e validou o instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53194014600) também passou.
+
+### Teclado e vídeo
+
+Após a publicação, o [teste em `8d53a3b`](https://github.com/hc6q/Search-Win/actions/runs/53193970943) usou `SendKeys` no Windows com o player em foco. Esc encerrou a tela cheia do vídeo e preservou o F11 quando o navegador já estava nesse modo. O teste confirmou o retorno às dimensões originais sem chamar diretamente o comando do Search. A entrada foi simulada pelo sistema, sem teclado físico.
+
+### Próximas etapas
+
+1. Ampliar o teste de seleção de arquivos para vários anexos e verificar se cancelar uma nova escolha preserva uma seleção já feita. Testar a saída de impressão com impressora configurada.
+2. Validar a transição de vídeo e painéis entre monitores físicos com escalas diferentes, a tecla Esc física e a reprodução com DRM.
+3. Verificar Windows Hello, chave USB, vozes instaladas e preenchimento com dados sintéticos. A assinatura digital continua pendente.
 
 ## Alpha 55 · Vídeo em tela cheia
 
@@ -21,12 +45,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho 
 ### Seletor nativo de arquivos
 
 Depois da revisão da Alpha 55, o [teste no Windows em `70f46ce`](https://github.com/hc6q/Search-Win/actions/runs/53185814407) executou o comando Ctrl+O. Cancelar preservou o endereço atual. O seletor nativo abriu o arquivo temporário “Seleção de arquivo.html” e o WebView2 exibiu o título e o caminho esperados. O teste usou apenas a janela de diálogo do processo de teste. O seletor de upload de um formulário web é um fluxo separado.
-
-### Próximas etapas
-
-1. Validar o seletor nativo de upload de um formulário web e a impressão pelo diálogo do Windows. Os testes automatizados já cobrem a atribuição direta de um arquivo de teste ao formulário e a criação de PDF.
-2. Conferir vídeo e painéis de extensão entre monitores físicos de escalas diferentes. Validar a tecla Esc física e a reprodução protegida por DRM.
-3. Verificar Windows Hello, chave USB, vozes instaladas e preenchimento com dados sintéticos. A assinatura digital continua pendente.
 
 ## Alpha 54 · Reinício individual de extensões
 
