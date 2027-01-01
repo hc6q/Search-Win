@@ -16,6 +16,7 @@ partial class Browser
         string root="http://127.0.0.1:"+((IPEndPoint)server.LocalEndpoint).Port;
         using var stop=new CancellationTokenSource();
         var http=new HttpCases(root);
+        int posted=0, getAfterPost=0;
         int loops=0, emptyRequests=0, reloads=0;
         async Task Serve()
         {
@@ -36,9 +37,20 @@ partial class Browser
                         int colon=field.IndexOf(':');
                         if(colon>0) headers[field[..colon]]=field[(colon+1)..].Trim();
                     }
+                    string bodyText="";
                     if(int.TryParse(headers.GetValueOrDefault("Content-Length"),out int length) && length is >0 and <1024)
-                        await reader.ReadBlockAsync(new char[length],read.Token);
+                    {
+                        var chars=new char[length];
+                        int count=await reader.ReadBlockAsync(chars,read.Token);
+                        bodyText=new string(chars,0,count);
+                    }
                     string path=line.Split(' ')[1];
+                    if(path=="/posted")
+                    {
+                        if(line.StartsWith("POST ") && bodyText=="q=example") Interlocked.Increment(ref posted);
+                        else if(line.StartsWith("GET ")) Interlocked.Increment(ref getAfterPost);
+                        else throw new Exception("Unexpected local form method or body");
+                    }
                     if(await http.Reply(stream,path,headers,stop.Token)) continue;
                     string status=path switch {
                         "/redirect"=>"302 Found\r\nLocation: /final",
@@ -250,6 +262,12 @@ partial class Browser
             await AssertJs("window.inlineRan===undefined","404 350ms CSP inline blocked");
             await core.ExecuteScriptAsync("document.querySelector('input').value='example';document.forms[0].submit()");
             await Loaded("post");
+            if(posted!=1 || !Command(Keys.Control|Keys.R,out var reload)) throw new Exception("Initial POST or reload shortcut");
+            reload();
+            for(int i=0;i<40 && Volatile.Read(ref posted)==1 && Volatile.Read(ref getAfterPost)==0;i++) await Task.Delay(50);
+            await Wait(()=>active is {Loading:false},"POST refresh");
+            Report($"Ctrl+R after form: POST={posted}, GET={getAfterPost}");
+            if(posted>2 || posted+getAfterPost>2) throw new Exception("Repeated form requests");
             core.GoBack(); await Loaded("/locked");
             Report("POST back form restored="+await core.ExecuteScriptAsync("document.querySelector('input').value==='example'"));
             Navigate(root+"/loop");
