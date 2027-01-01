@@ -78,15 +78,9 @@ partial class Browser
         var lite = !settings && id == LiteId && page.AbsolutePath == "/popup.html";
         var owner = library;
         var saved = settings || side ? null : owner.PopupSizes.GetValueOrDefault(id);
-        static Size Fit(int w, int h, Rectangle screen, int dpi)
-        {
-            int Scale(int n) => (int)Math.Round(n * dpi / 96d);
-            return new Size(Math.Min(Math.Max(1, screen.Width - Scale(36)), Scale(Math.Clamp(w,260,800))),
-                Math.Min(Math.Max(1, screen.Height - Scale(84)), Scale(Math.Clamp(h,150,600))));
-        }
         var size = settings || side
             ? new Size(Math.Min(Px(side ? 390 : 950), area.Width - Px(36)), Math.Min(Px(680), area.Height - Px(84)))
-            : Fit(saved?.Width ?? (lite ? 280 : 360), saved?.Height ?? (lite ? 300 : 240), area, DeviceDpi);
+            : PopupGeometry.Fit(saved?.Width ?? (lite ? 280 : 360), saved?.Height ?? (lite ? 300 : 240), area, anchor.DeviceDpi);
         var host = new Form
         {
             Text = extension.Name,
@@ -99,7 +93,7 @@ partial class Browser
         };
         var point = anchor == this ? Cursor.Position : anchor.PointToScreen(new Point(anchor.Width, anchor.Height));
         host.Location = settings ? new Point(area.Left + (area.Width - host.Width) / 2, area.Top + (area.Height - host.Height) / 2) :
-            new Point(Math.Clamp(point.X - host.Width, area.Left, Math.Max(area.Left, area.Right - host.Width)), Math.Clamp(point.Y + Px(4), area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+            PopupGeometry.Anchor(area,host.Size,point.X,point.Y + Px(4));
         if (side)
         {
             host.Height = Math.Min(Height, area.Height);
@@ -234,9 +228,8 @@ partial class Browser
                             measured = true;
                             var edge = host.Right;
                             var bounds = Screen.FromControl(host).WorkingArea;
-                            host.ClientSize = Fit(w,h,bounds,host.DeviceDpi);
-                            host.Location = new Point(Math.Max(bounds.Left, edge - host.Width),
-                                Math.Max(bounds.Top, Math.Min(host.Top, bounds.Bottom - host.Height)));
+                            host.ClientSize = PopupGeometry.Fit(w,h,bounds,host.DeviceDpi);
+                            host.Location = PopupGeometry.Anchor(bounds,host.Size,edge,host.Top);
                             Remember(new PopupSize(Math.Clamp(w,260,800), Math.Clamp(h,150,600), false));
                         }
                         if (raw != "null") break;

@@ -707,6 +707,21 @@ partial class Browser
                 throw new Exception("Missing initial size");
             var liveCore = liveHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
             var initialHeight = liveHost.ClientSize.Height;
+            var listScroll = await liveCore.ExecuteScriptAsync("""
+                (() => {
+                    const list = document.createElement('div');
+                    list.id='long-list';
+                    list.style.cssText='height:64px;overflow:auto';
+                    list.innerHTML='<div style="height:24px">Item</div>'.repeat(500);
+                    document.body.append(list);
+                    list.scrollTop=800;
+                    return list.scrollTop===800 && list.scrollHeight>=12000 && window.scrollY===0;
+                })()
+                """);
+            await Task.Delay(1400);
+            if (listScroll!="true" || liveHost.ClientSize.Height!=initialHeight)
+                throw new Exception("Nested list resized its popup");
+            File.AppendAllText("compatibility.log","500 rows scrolled inside stable popup OK"+Environment.NewLine);
             await liveCore.ExecuteScriptAsync("document.body.style.minHeight='425px'");
             await WaitFor(()=>liveHost.ClientSize.Height >= Px(425));
             if (initialHeight >= liveHost.ClientSize.Height) throw new Exception("No late growth");

@@ -18,6 +18,20 @@ void Check(bool ok, string name)
     Check(!new Library().PopupSizes.ContainsKey("a"), "profile isolation");
 }
 {
+    var display = new Rectangle(-2560,-200,2560,1400);
+    foreach (int dpi in new[]{96,120,144,168,192})
+    {
+        var client = PopupGeometry.Fit(360,240,display,dpi);
+        Check(client == new Size(360*dpi/96,240*dpi/96), $"popup at {dpi} dpi");
+        var largest = PopupGeometry.Fit(int.MaxValue,int.MaxValue,display,dpi);
+        Check(largest == new Size(800*dpi/96,600*dpi/96), $"popup cap at {dpi} dpi");
+        var outer = largest + new Size(16,44);
+        foreach (var edge in new[]{new Point(-3000,-500), new Point(300,1600)})
+            Check(display.Contains(new Rectangle(PopupGeometry.Anchor(display,outer,edge.X,edge.Y),outer)), $"outer popup {edge} dpi {dpi}");
+    }
+    Check(PopupGeometry.Fit(800,600,new Rectangle(0,0,1024,768),192)==new Size(952,600),"popup on compact high DPI screen");
+}
+{
     var work = new Rectangle(0,0,1920,1040);
     var min = new Size(660,420);
     var centered = new WindowPlacement(new Rectangle(460,220,1000,600),work,96);

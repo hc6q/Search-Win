@@ -24,3 +24,19 @@ internal readonly record struct WindowPlacement(Rectangle Normal, Rectangle Work
             width,height);
     }
 }
+
+internal static class PopupGeometry
+{
+    // Client dimensions are stored in logical units. The outer frame and
+    // taskbar are already in physical pixels on the destination monitor.
+    public static Size Fit(int w, int h, Rectangle screen, int dpi)
+    {
+        int Scale(int n) => (int)Math.Round(n * dpi / 96d);
+        return new Size(Math.Min(Math.Max(1, screen.Width - Scale(36)), Scale(Math.Clamp(w,260,800))),
+            Math.Min(Math.Max(1, screen.Height - Scale(84)), Scale(Math.Clamp(h,150,600))));
+    }
+
+    public static Point Anchor(Rectangle work, Size outer, int right, int top) =>
+        new(Math.Clamp(right - outer.Width, work.Left, Math.Max(work.Left, work.Right - outer.Width)),
+            Math.Clamp(top, work.Top, Math.Max(work.Top, work.Bottom - outer.Height)));
+}

@@ -381,11 +381,12 @@ partial class Browser
                     ClosePage(p,false);
                     return;
                 }
-                popup.NewWindow = c;
-                InstallShield(p,c,env);
 #if SMOKE
+                // Register the local test origin before assigning the pending navigation.
                 c.SetVirtualHostNameToFolderMapping("identity.test",Path.Combine(Program.Root,"fixture"),CoreWebView2HostResourceAccessKind.DenyCors);
 #endif
+                popup.NewWindow = c;
+                InstallShield(p,c,env);
                 c.WindowCloseRequested += (_,_) => BeginInvoke(() =>
                 {
                     if (!live.ContainsKey(p)) return;
