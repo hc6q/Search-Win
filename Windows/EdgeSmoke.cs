@@ -15,6 +15,7 @@ partial class Browser
         server.Start();
         string root="http://127.0.0.1:"+((IPEndPoint)server.LocalEndpoint).Port;
         using var stop=new CancellationTokenSource();
+        var http=new HttpCases(root);
         int loops=0, emptyRequests=0, reloads=0;
         async Task Serve()
         {
@@ -29,12 +30,16 @@ partial class Browser
                     read.CancelAfter(1200);
                     var line=await reader.ReadLineAsync(read.Token);
                     if (line==null) continue;
-                    int length=0;
+                    var headers=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
                     while(await reader.ReadLineAsync(read.Token) is {Length:>0} field)
-                        if(field.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase))
-                            length=int.Parse(field[15..]);
-                    if(length is >0 and <1024) await reader.ReadBlockAsync(new char[length],read.Token);
+                    {
+                        int colon=field.IndexOf(':');
+                        if(colon>0) headers[field[..colon]]=field[(colon+1)..].Trim();
+                    }
+                    if(int.TryParse(headers.GetValueOrDefault("Content-Length"),out int length) && length is >0 and <1024)
+                        await reader.ReadBlockAsync(new char[length],read.Token);
                     string path=line.Split(' ')[1];
+                    if(await http.Reply(stream,path,headers,stop.Token)) continue;
                     string status=path switch {
                         "/redirect"=>"302 Found\r\nLocation: /final",
                         "/js"=>"302 Found\r\nLocation: javascript:void(0)",
@@ -81,6 +86,7 @@ partial class Browser
             var page=current;
             var core=web!;
             await AssertJs("window.inlineRan===true","script control");
+            await http.Verify(core);
             await AssertJs("""
                 (()=>{
                     const input=document.querySelector('input');
