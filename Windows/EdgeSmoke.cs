@@ -16,6 +16,7 @@ partial class Browser
         string root="http://127.0.0.1:"+((IPEndPoint)server.LocalEndpoint).Port;
         using var stop=new CancellationTokenSource();
         var http=new HttpCases(root);
+        int preserved=0;
         int posted=0, getAfterPost=0;
         int loops=0, emptyRequests=0, reloads=0;
         async Task Serve()
@@ -45,6 +46,11 @@ partial class Browser
                         bodyText=new string(chars,0,count);
                     }
                     string path=line.Split(' ')[1];
+                    if(path is "/307" or "/308" or "/preserved")
+                    {
+                        if(!line.StartsWith("POST ") || bodyText!="q=redirect") throw new Exception("Redirect changed form method or body");
+                        Interlocked.Increment(ref preserved);
+                    }
                     if(path=="/posted")
                     {
                         if(line.StartsWith("POST ") && bodyText=="q=example") Interlocked.Increment(ref posted);
@@ -53,6 +59,8 @@ partial class Browser
                     }
                     if(await http.Reply(stream,path,headers,stop.Token)) continue;
                     string status=path switch {
+                        "/307"=>"307 Temporary Redirect\r\nLocation: /preserved",
+                        "/308"=>"308 Permanent Redirect\r\nLocation: /preserved",
                         "/redirect"=>"302 Found\r\nLocation: /final",
                         "/js"=>"302 Found\r\nLocation: javascript:void(0)",
                         "/data"=>"302 Found\r\nLocation: data:text/plain,blocked",
@@ -285,6 +293,14 @@ partial class Browser
             }
             core.GoBack(); await Loaded("/locked");
             Report("POST back form restored="+await core.ExecuteScriptAsync("document.querySelector('input').value==='example'"));
+            foreach(int status in new[]{307,308})
+            {
+                await core.ExecuteScriptAsync($"document.querySelector('input').value='redirect';document.forms[0].action='/{status}';document.forms[0].submit()");
+                await Loaded("post");
+                if(preserved!=(status==307?2:4) || core.Source!=root+"/preserved") throw new Exception("POST redirect "+status);
+                Report($"POST {status} preserved method and body OK");
+                core.GoBack();await Loaded("/locked");
+            }
             Navigate(root+"/loop");
             await Wait(()=>loops>=2 && active is { Loading:false,Failure:not null },"redirect loop");
             Report("redirect loop stopped requests="+loops);
