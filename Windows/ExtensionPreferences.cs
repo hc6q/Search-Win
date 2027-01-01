@@ -266,7 +266,7 @@ partial class Browser
                 throw;
             }
             host.Close();
-            MessageBox.Show(this,"Settings restored. Reopen the extension to see the changes.",extension.Name);
+            MessageBox.Show(this,"Settings restored. If the old values are still visible, choose Restart extension in the extension menu.",extension.Name);
         }
         else
         {

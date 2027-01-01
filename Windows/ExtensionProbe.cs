@@ -42,16 +42,40 @@ partial class Browser
                     """);
                 return result.GetString() ?? throw new IOException("Reader did not save the test theme");
             }
-            var area=await SetTheme(91,108);
+            var area=await SetTheme(90,110);
             var backup=await ReadPreferences(core,id);
             string key=(area=="sync"?"sync.":"")+"theme.brightness";
             if (!PortableSettings.BackupKeys(backup).Contains(key)) throw new IOException("Reader brightness missing");
-            if (await SetTheme(103,115)!=area) throw new IOException("Reader storage area changed");
+            if (await SetTheme(105,115)!=area) throw new IOException("Reader storage area changed");
             await WritePreferences(core,id,PortableSettings.Select(backup,[key]));
             var after=await ReadPreferences(core,id);
             var theme=after.GetProperty(area=="sync"?"sync":"preferences").GetProperty("theme");
-            if (theme.GetProperty("brightness").GetInt32()!=91 || theme.GetProperty("contrast").GetInt32()!=115)
+            if (theme.GetProperty("brightness").GetInt32()!=90 || theme.GetProperty("contrast").GetInt32()!=115)
                 throw new IOException("Reader selective restore mismatch");
+            host.Close();
+            await RestartExtension(profile,installed);
+            installed=(await profile.GetBrowserExtensionsAsync()).Single(e=>e.Id==id && e.IsEnabled);
+            using var reopened=new Form { ClientSize=new Size(430,590) };
+            reopened.Show(this);
+            var popup=await LoadExtensionPage(reopened,profile.ProfileName,id,pages.Popup!);
+            var fresh=popup.CoreWebView2;
+            var persisted=await ReadPreferences(fresh,id);
+            var saved=persisted.GetProperty(area=="sync"?"sync":"preferences").GetProperty("theme");
+            if (saved.GetProperty("brightness").GetInt32()!=90 || saved.GetProperty("contrast").GetInt32()!=115)
+                throw new IOException("Reader settings changed after restart");
+            var controls=await ExtensionValue(fresh,id,"""
+                for(let i=0;i<50;i++) {
+                    const values=Array.from(document.querySelectorAll('.filter-settings .updown__value-text,.slider__value'),
+                        e=>e.textContent.trim()).slice(0,8);
+                    if (values.length>=2) return values;
+                    await new Promise(resolve=>setTimeout(resolve,100));
+                }
+                return [];
+                """);
+            var labels=controls.EnumerateArray().Select(v=>v.GetString()).ToArray();
+            if (labels.Length<2 || !((labels[0]=="-10" && labels[1]=="+15") || (labels[0]=="90%" && labels[1]=="115%")))
+                throw new IOException("Unexpected Dark Reader controls: "+controls.GetRawText());
+            File.AppendAllText("compatibility.log",$"Dark Reader {package.Version} restarted, storage and controls verified {controls.GetRawText()}"+Environment.NewLine);
             File.AppendAllText("compatibility.log",$"Dark Reader {package.Version} {area} brightness restored and contrast retained OK"+Environment.NewLine);
         }
         finally

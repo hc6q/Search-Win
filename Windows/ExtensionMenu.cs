@@ -357,6 +357,12 @@ partial class Browser
                 Entry(sub, "Move right", () => MoveExtensionPin(owner, id, 1), enabled: owner.ExtensionPins.Keys.Last() != id);
             }
             Rule(sub);
+            if (enabled) Entry(sub, "Restart extension…", () => ExtensionTask(async () =>
+            {
+                if (!SameProfile(name) || !ext.IsEnabled) return;
+                if (!Confirm($"Restart {ext.Name} in this profile? Its panels and options will close in all windows of this profile. Save any edits first.")) return;
+                if (SameProfile(name)) await RestartExtension(profile,ext);
+            }));
             Entry(sub, enabled ? "Disable in this profile" : "Enable in this profile", () => ExtensionTask(async () =>
             {
                 await ext.EnableAsync(!enabled); ClosePanels(name, id);
@@ -393,6 +399,30 @@ partial class Browser
         else menu.Show(anchor, new Point(anchor.Width, anchor.Height), ToolStripDropDownDirection.BelowLeft);
         return menu;
     }
+    static readonly HashSet<(string Profile,string Id)> restartingExtensions = [];
+    static async Task RestartExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension)
+    {
+        var key = (profile.ProfileName,extension.Id);
+        if (!extension.IsEnabled || !restartingExtensions.Add(key)) return;
+        try
+        {
+            ClosePanels(key.ProfileName,key.Id);
+            await extension.EnableAsync(false);
+            try { await extension.EnableAsync(true); }
+            catch (Exception error)
+            {
+                var current = (await profile.GetBrowserExtensionsAsync()).FirstOrDefault(e=>e.Id==key.Id);
+                if (current==null) throw;
+                if (!current.IsEnabled)
+                {
+                    try { await current.EnableAsync(true); }
+                    catch { throw new IOException("Restart failed. Open Extensions and choose Enable in this profile.",error); }
+                }
+            }
+        }
+        finally { restartingExtensions.Remove(key); }
+    }
+
     static void ClosePanels(string name, string id)
     {
         foreach (var browser in Program.Open.ToArray())
