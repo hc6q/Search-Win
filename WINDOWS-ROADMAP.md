@@ -1,6 +1,32 @@
-# Search para Windows · Alpha 54
+# Search para Windows · Alpha 55
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.54) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.55) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 55 · Vídeo em tela cheia
+
+- Esc sai do player. Se você já estava em tela cheia com F11, o navegador continua nesse modo.
+- Ao mudar de aba ou fechar a aba do vídeo, o Search restaura o estado anterior da janela. A nova aba não herda a tela cheia do player.
+- Uma solicitação de tela cheia de uma página em segundo plano não toma o controle da janela ativa.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 55
+
+- A [execução no Windows](https://github.com/hc6q/Search-Win/actions/runs/53185555357) passou com 501 verificações em `5440716`. O vídeo local gerado por canvas entrou e saiu duas vezes da tela cheia pela API da página. O comando de Esc do Search encerrou o modo do player e manteve F11 quando o navegador já estava em tela cheia. A troca para Configurações e o retorno à página preservaram o WebView2, a posição e as dimensões da janela e da área web.
+- O teste acionou o comando de Esc pelo código do navegador. Não testou uma tecla física, DRM ou dois monitores. A máquina tinha uma tela a 96 DPI. As verificações de geometria da janela normal e maximizada também passaram.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53185573698) passou na atualização da Alpha 54 com reabertura e restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- [Pacotes e hashes](https://github.com/hc6q/Search-Win/actions/runs/53185866152) conferidos no GitHub e após download. Os ZIPs passaram no teste de integridade e contêm os quatro pesos originais da Inter. O código do atualizador detectou a versão no feed público e validou o SHA-256 do instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53186019020) também passou.
+
+### Seletor nativo de arquivos
+
+Depois da revisão da Alpha 55, o [teste no Windows em `70f46ce`](https://github.com/hc6q/Search-Win/actions/runs/53185814407) executou o comando Ctrl+O. Cancelar preservou o endereço atual. O seletor nativo abriu o arquivo temporário “Seleção de arquivo.html” e o WebView2 exibiu o título e o caminho esperados. O teste usou apenas a janela de diálogo do processo de teste. O seletor de upload de um formulário web é um fluxo separado.
+
+### Próximas etapas
+
+1. Validar o seletor nativo de upload de um formulário web e a impressão pelo diálogo do Windows. Os testes automatizados já cobrem a atribuição direta de um arquivo de teste ao formulário e a criação de PDF.
+2. Conferir vídeo e painéis de extensão entre monitores físicos de escalas diferentes. Validar a tecla Esc física e a reprodução protegida por DRM.
+3. Verificar Windows Hello, chave USB, vozes instaladas e preenchimento com dados sintéticos. A assinatura digital continua pendente.
 
 ## Alpha 54 · Reinício individual de extensões
 
@@ -24,12 +50,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 O [teste de falhas persistentes](https://github.com/hc6q/Search-Win/actions/runs/53177360218) confirmou que a leitura da ação para após três novas tentativas, conserva o último contador válido e cancela a nova tentativa pendente ao fechar o painel.
 
 O [teste de vídeo no WebView2](https://github.com/hc6q/Search-Win/actions/runs/53178126301) reproduziu um fluxo local sem áudio gerado por canvas. Após dois ciclos de `requestFullscreen()` e `exitFullscreen()`, a janela recuperou seu estado e a janela e a área web recuperaram suas dimensões e posições. O ambiente tinha uma tela a 96 DPI. O teste não cobre DRM, troca de monitor nem comparação de pixels. A [primeira execução](https://github.com/hc6q/Search-Win/actions/runs/53177852111) tentou inserir o vídeo durante uma navegação ainda em andamento. O teste agora aguarda o evento de conclusão com o identificador correspondente.
-
-### Próximas etapas
-
-1. Validar a transição entre monitores físicos com escalas diferentes durante vídeo em tela cheia e com painéis de extensão. Verificar a volta à janela normal e maximizada.
-2. Ampliar os testes de vídeo para saída com Esc e alternância de abas. Comparar com a renderização do original em hardware equivalente.
-3. Verificar Windows Hello, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital segue pendente.
 
 ## Alpha 53 · Recuperação dos indicadores de extensões
 

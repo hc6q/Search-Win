@@ -6,6 +6,8 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Em **Settings → Appearance → Window buttons on the right**, mova os botões de minimizar, maximizar e fechar para o canto superior direito. Desative a opção para voltar à posição original.
 
+Com um vídeo em tela cheia, pressione **Esc** para voltar à página. Se você ativou **F11** antes de ampliar o vídeo, o navegador permanece em tela cheia até você pressionar **F11** novamente. Mudar de aba encerra a tela cheia do player.
+
 ## Recursos e limpeza na Alpha 29
 
 Em **Settings → General → Resource controls**, ajuste os limites para todas as janelas. **Reset limits → Apply** desliga os controles.
