@@ -242,6 +242,11 @@ partial class Browser
     {
         action = () => { };
         if (current == null) return false;
+        if (key==Keys.Escape && fullscreenDocument is {} owner)
+        {
+            action=()=> { if (fullscreenDocument==owner) LeaveDocumentFullscreen(); };
+            return true;
+        }
         if(key==(Keys.Control|Keys.Z) && undoGroup!=null && !input.Focused && !central.Focused && own==null && active?.View.ContainsFocus!=true)
         { action=UndoGroup;return true; }
         if (commands.TryGetValue(key, out var entry)) { action = entry.action; return true; }
@@ -303,7 +308,50 @@ partial class Browser
             finally { fitting=false; }
         });
     }
+    CoreWebView2? fullscreenDocument;
+    bool fullscreenBeforeDocument;
+
+    void DocumentFullscreenChanged(Page page, CoreWebView2 core)
+    {
+        if (!core.ContainsFullScreenElement)
+        {
+            if (fullscreenDocument==core) LeaveDocumentFullscreen(false);
+            return;
+        }
+        if (page!=current || web!=core)
+        {
+            _ = ExitDocument(core);
+            return;
+        }
+        if (fullscreenDocument==core) return;
+        fullscreenBeforeDocument=full;
+        fullscreenDocument=core;
+        if (!full) ToggleWindowFullscreen();
+    }
+
+    static async Task ExitDocument(CoreWebView2 core)
+    {
+        try { await core.ExecuteScriptAsync("if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});"); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        { /* The outgoing WebView may have already closed. */ }
+    }
+
+    void LeaveDocumentFullscreen(bool requestExit=true)
+    {
+        if (fullscreenDocument is not {} core) return;
+        fullscreenDocument=null;
+        if (requestExit) _ = ExitDocument(core);
+        if (!fullscreenBeforeDocument && full) ToggleWindowFullscreen();
+    }
+
     void FullScreen()
+    {
+        bool wasFull=full;
+        LeaveDocumentFullscreen();
+        if (wasFull==full) ToggleWindowFullscreen();
+    }
+
+    void ToggleWindowFullscreen()
     {
         var screen = Screen.FromControl(this);
         if (!full)

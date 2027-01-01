@@ -71,7 +71,7 @@ partial class Browser
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
-                if (panes.Contains(p) && p != current) { current = p; DismissAddress(); Arrange(); Changed(); }
+                if (panes.Contains(p) && p != current) { LeaveDocumentFullscreen(); current = p; DismissAddress(); Arrange(); Changed(); }
             };
             view.KeyDown += (_, e) =>
             {
@@ -328,7 +328,7 @@ partial class Browser
             };
             c.ContainsFullScreenElementChanged += (_, _) =>
             {
-                if (current == p && full != c.ContainsFullScreenElement) FullScreen();
+                DocumentFullscreenChanged(p,c);
             };
             c.ProcessFailed += (_, e) =>
             {

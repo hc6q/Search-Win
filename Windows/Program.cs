@@ -527,6 +527,7 @@ partial class Browser : Form
     void SelectPage(Page p, List<Page>? cycleOrder)
     {
         if (!session.Tabs.Contains(p)) return;
+        if (p!=current) LeaveDocumentFullscreen();
         if(walkTab!=null && walkTab!=p)StopWalk();
         if (!p.Private && (visitIndex < 0 || visitedTabs[visitIndex] != p))
         {
@@ -562,6 +563,7 @@ partial class Browser : Form
     }
     void ClosePage(Page p, bool remember = true)
     {
+        if (current==p) LeaveDocumentFullscreen(false);
         p.AddressDraft=null;
         if (remember && !p.Private && !p.Draft && p.Url != "") closed.Push(p);
         if (companion == p) companion = null;
