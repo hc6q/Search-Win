@@ -1497,6 +1497,7 @@ partial class Browser
             ClosePage(failureTab);
             File.AppendAllText("compatibility.log","Search network error, tab isolation and retry OK"+Environment.NewLine);
         }
+        await CheckEdges();
         string md=Path.Combine(Program.Root,"test.md");
         File.WriteAllText(md,"# Markdown test\n\n<script>document.title='fail'</script>");
         Navigate(new Uri(md).AbsoluteUri);

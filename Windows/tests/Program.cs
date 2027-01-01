@@ -142,6 +142,7 @@ Check(Webmail.Compose("https://site.invalid","Gmail")==null && Webmail.Compose("
 Check(new Session{Tabs=[new Page{Draft=true}]}.Snapshot(null).Tabs.Count==0,"Draft excluded from restore");
 Check(!Transfer.Spaces([new Page{Draft=true,Url="https://example.org/compose?body=Confidential"}]).Contains("Confidential"),"Draft excluded from export");
 string Resolve(string s) => Address.Resolve(s, Address.Engines[0]);
+AddressEdges.Run(Check);
 foreach(var routePath in new[]{"settings/privacy","bookmarks","history","downloads"}) Check(Address.Internal("search://"+routePath)!=null,"Internal page "+routePath);
 foreach(var routePath in new[]{"https://history","search://external","search://other@settings","search://settings:80/"}) Check(Address.Internal(routePath)==null,"Unrecognized page "+routePath);
 Check(Resolve("example.org") == "https://example.org/", "domain");
@@ -253,6 +254,24 @@ try
     var watch = Stopwatch.StartNew();
     for (int i = 0; i < 50; i++) Check(State.Load(path).Windows[0].Tabs.Count == 1004, "bulk restore");
     Console.WriteLine($"1004 tabs · mean model load {watch.Elapsed.TotalMilliseconds / 50:F2} ms");
+    foreach(int n in new[]{50,100,500})
+    {
+        var window = new Session();
+        for(int j=0;j<n;j++) window.Tabs.Add(new Page{Url=$"https://example.test/{j}",Pinned=j<2});
+        window.Tabs.Add(new Page{Url="https://private.test/",Private=true});
+        state.Windows=[window.Snapshot(window.Tabs[n-1])];
+        state.Save(path);
+        File.Move(path,path+".tmp");
+        try
+        {
+            var recovered=State.Load(path).Windows.Single().Tabs;
+            Check(recovered.Count==n && recovered[0].Pinned && recovered[1].Pinned,"temporary recovery count");
+            Check(recovered.Select(t=>t.Url).SequenceEqual(window.Tabs.Take(n).Select(t=>t.Url)),"private exclusion and order");
+            File.WriteAllText(path,"{\"Windows\":[");
+            Check(State.Load(path).Windows.Single().Tabs.Count==n,"truncated session fallback");
+        }
+        finally { File.Delete(path+".tmp"); }
+    }
 }
 finally { File.Delete(path); }
 var json = Transfer.Spaces([p1, p2, secret]);

@@ -370,6 +370,10 @@ public static class Address
         if (!s.Any(char.IsWhiteSpace) && Uri.TryCreate("https://" + s, UriKind.Absolute, out var url)
             && url.UserInfo.Length == 0 && (url.Host.Contains('.') || url.IsLoopback || url.HostNameType == UriHostNameType.IPv6))
             return new UriBuilder(url) { Scheme = url.IsLoopback ? "http" : "https", Port = url.IsDefaultPort ? -1 : url.Port }.Uri.AbsoluteUri;
+        // A missing scheme must not turn user:password@host into a search query.
+        int colon = s.IndexOf(':');
+        if (colon >= 0 && s.AsSpan(0, colon).IndexOfAny(" \t\r\n/?#") < 0 &&
+            s.IndexOf('@', colon + 1) >= 0) return "";
         return s == "" ? "" : engine.Replace("%s", Uri.EscapeDataString(s));
     }
     public static bool Suggestible(string s) => s.Length is >= 3 and <= 80 && Regex.IsMatch(s, @"^[\p{L} ]+$") && s.Split(' ').All(w => w.Length <= 20);
