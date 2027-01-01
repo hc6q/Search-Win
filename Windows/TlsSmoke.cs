@@ -19,7 +19,10 @@ partial class Browser
         foreach(bool expired in new[]{false,true})
         {
             var now=DateTimeOffset.UtcNow;
-            using var certificate=request.CreateSelfSigned(now.AddDays(-2),now.AddDays(expired?-1:1));
+            using var generated=request.CreateSelfSigned(now.AddDays(-2),now.AddDays(expired?-1:1));
+            // Schannel requires a key container for the server credential.
+            // Import only in this disposable process, without installing any trust root.
+            using var certificate=new X509Certificate2(generated.Export(X509ContentType.Pfx));
             using var server=new TcpListener(IPAddress.Loopback,0);
             server.Start();
             using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -41,7 +44,10 @@ partial class Browser
                             await tls.WriteAsync("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n<title>TLS accepted</title>"u8.ToArray(),stop.Token);
                         }
                     }
-                    catch(Exception ex) when(ex is IOException or AuthenticationException){}
+                    catch(Exception ex) when(ex is IOException or AuthenticationException)
+                    {
+                        File.AppendAllText("trace.log","TLS fixture "+ex.GetBaseException().Message+Environment.NewLine);
+                    }
                 }
             }
             var serving=Serve();
