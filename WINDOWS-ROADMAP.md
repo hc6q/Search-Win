@@ -1,6 +1,35 @@
-# Search para Windows · Alpha 53
+# Search para Windows · Alpha 54
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.53) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.54) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 54 · Reinício individual de extensões
+
+Em **Extensions → escolha a extensão → Restart extension…**, você pode reiniciar uma extensão ativa sem fechar o navegador. O comando atua apenas no perfil atual e mantém a instalação, o atalho e a fixação na barra.
+
+Salve suas edições antes de confirmar. O Search fecha os painéis e as opções dessa extensão em todas as janelas do perfil. Se ainda aparecerem valores antigos após importar preferências, use o reinício e reabra o painel.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização do navegador fecha as abas privadas.
+
+### Evidências da Alpha 54
+
+- O [teste no Windows](https://github.com/hc6q/Search-Win/actions/runs/53177238588) passou com 501 verificações em `4900db7`. O Search restaurou o brilho de 105 para 90 e manteve o contraste em 115 no Dark Reader 4.9.138. Após desativar e reativar a extensão, o teste confirmou os valores em `chrome.storage.sync` e leu os controles do painel reaberto, que exibiram `-10` e `+15`. A restauração nativa do uBlock Origin Lite também passou.
+- O teste usou um perfil descartável. Não validou a reinicialização completa do Windows, a sincronização em nuvem ou a compatibilidade universal com outras extensões. Reiniciar é opcional e pode descartar edições ainda abertas.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53177285302) passou na atualização da Alpha 53 com reabertura e restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- Os [pacotes e hashes](https://github.com/hc6q/Search-Win/actions/runs/53177585704) foram conferidos no GitHub e após download. Os dois ZIPs passaram no teste de integridade e incluem os quatro pesos originais da Inter. O atualizador reconheceu a versão no feed público e validou o instalador.
+
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53177760683) também passou.
+
+### Testes adicionais na branch windows
+
+O [teste de falhas persistentes](https://github.com/hc6q/Search-Win/actions/runs/53177360218) confirmou que a leitura da ação para após três novas tentativas, conserva o último contador válido e cancela a nova tentativa pendente ao fechar o painel.
+
+O [teste de vídeo no WebView2](https://github.com/hc6q/Search-Win/actions/runs/53178126301) reproduziu um fluxo local sem áudio gerado por canvas. Após dois ciclos de `requestFullscreen()` e `exitFullscreen()`, a janela recuperou seu estado e a janela e a área web recuperaram suas dimensões e posições. O ambiente tinha uma tela a 96 DPI. O teste não cobre DRM, troca de monitor nem comparação de pixels. A [primeira execução](https://github.com/hc6q/Search-Win/actions/runs/53177852111) tentou inserir o vídeo durante uma navegação ainda em andamento. O teste agora aguarda o evento de conclusão com o identificador correspondente.
+
+### Próximas etapas
+
+1. Validar a transição entre monitores físicos com escalas diferentes durante vídeo em tela cheia e com painéis de extensão. Verificar a volta à janela normal e maximizada.
+2. Ampliar os testes de vídeo para saída com Esc e alternância de abas. Comparar com a renderização do original em hardware equivalente.
+3. Verificar Windows Hello, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital segue pendente.
 
 ## Alpha 53 · Recuperação dos indicadores de extensões
 
@@ -23,12 +52,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 O [teste em perfil descartável](https://github.com/hc6q/Search-Win/actions/runs/53170538133) usou o pacote assinado do Dark Reader 4.9.138. A extensão gravou duas configurações de tema. O Search restaurou somente o brilho de 103 para 91 e preservou o contraste em 115. A leitura confirmou os valores em `chrome.storage.sync`. O teste não acessou uma conta nem verificou sincronização na nuvem, reinicialização ou a interface após a restauração.
 
 A [primeira execução](https://github.com/hc6q/Search-Win/actions/runs/53170144373) falhou em um teste posterior de navegação porque a ajuda do Dark Reader ficou ativa. O teste agora restaura a aba original e fecha as abas criadas durante a instalação no perfil descartável. Essa mudança de teste é posterior à Alpha 53 e não altera o navegador distribuído.
-
-### Próximas etapas
-
-1. Verificar a persistência das preferências restauradas ao reiniciar a extensão, incluindo o que sua própria interface exibe. Cobrir falhas persistentes nas consultas e a interrupção das novas tentativas ao fechar o painel.
-2. Conferir o posicionamento dos painéis e a saída da tela cheia em monitores físicos com escalas diferentes.
-3. Validar Windows Hello, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital segue pendente.
 
 ## Alpha 52 · Ações e preferências de extensões
 
