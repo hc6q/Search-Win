@@ -161,7 +161,8 @@ partial class Browser
     }
 
 #if SMOKE
-    bool failNextActionRead;
+    int simulatedReadFailures;
+    bool retryBudgetExhausted;
 #endif
     // WebView2 exposes no action-change event. Sample only while a popup is
     // open, with at most one outstanding request, and stop on navigation away.
@@ -181,9 +182,9 @@ partial class Browser
             try
             {
 #if SMOKE
-                if (failNextActionRead)
+                if (simulatedReadFailures>0)
                 {
-                    failNextActionRead = false;
+                    simulatedReadFailures--;
                     throw new InvalidOperationException("Simulated navigation interruption");
                 }
 #endif
@@ -216,7 +217,14 @@ partial class Browser
                 // A navigation can destroy the JS context between two reads.
                 // Leave the last valid UI intact and retry only this live host.
                 System.Diagnostics.Debug.WriteLine(ex.Message);
-                if (!Active() || ++failures > 3) return;
+                if (!Active()) return;
+                if (++failures > 3)
+                {
+#if SMOKE
+                    retryBudgetExhausted = true;
+#endif
+                    return;
+                }
                 timer.Interval = interval << (failures - 1);
                 timer.Start();
             }

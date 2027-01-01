@@ -1293,7 +1293,7 @@ partial class Browser
                 var scopedHost = extensionPopup ?? throw new Exception("Scoped action not opened");
                 var panelCore = scopedHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
                 await WaitFor(()=>panelCore.DocumentTitle=="Side panel");
-                failNextActionRead = true;
+                simulatedReadFailures = 1;
                 await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
                     const tabId={{resolved.Value}};
                     await chrome.action.setTitle({tabId,title:'Scoped title'});
@@ -1301,7 +1301,7 @@ partial class Browser
                     await chrome.action.setPopup({tabId,popup:'panel.html'});
                     return true;
                     """);
-                await WaitFor(()=>!failNextActionRead && panelCore.DocumentTitle=="Panel" &&
+                await WaitFor(()=>simulatedReadFailures==0 && panelCore.DocumentTitle=="Panel" &&
                     scopedHost.Text.EndsWith("Scoped title") && pinBadges.GetValueOrDefault(pin)=="23");
                 if (extensionPopup!=scopedHost || tip.GetToolTip(pin)!=scopedHost.Text)
                     throw new Exception("Scoped action state lost");
@@ -1322,7 +1322,22 @@ partial class Browser
                 await OpenExtensions(pin,extension.Id);
                 if (extensionPopup==null || inactiveActions.Contains(pin) || pinBadges.GetValueOrDefault(pin)!="23")
                     throw new Exception("Scoped indicator did not recover");
-                extensionPopup.Close();
+                var exhaustedPanel=extensionPopup;
+                retryBudgetExhausted=false;
+                simulatedReadFailures=5;
+                await WaitFor(()=>retryBudgetExhausted);
+                if (simulatedReadFailures!=1 || extensionPopup!=exhaustedPanel || pinBadges.GetValueOrDefault(pin)!="23")
+                    throw new Exception("Persistent failures lost the last good state or exceeded the retry limit");
+                exhaustedPanel.Close();
+                simulatedReadFailures=2;
+                await OpenExtensions(pin,extension.Id);
+                await WaitFor(()=>simulatedReadFailures==1);
+                extensionPopup!.Close();
+                await Task.Delay(1100);
+                if (simulatedReadFailures!=1 || extensionPopup!=null)
+                    throw new Exception("Retry ran after panel close");
+                simulatedReadFailures=0;
+                File.AppendAllText("compatibility.log","Three retries exhausted with badge intact, pending retry cancelled on close OK"+Environment.NewLine);
                 library.ExtensionPins.Remove(extension.Id);
                 data.Toolbar = false;
                 LayoutFrame();
