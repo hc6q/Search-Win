@@ -70,6 +70,26 @@ partial class Browser
         if (!full || fullscreenDocument!=null) throw new Exception("Esc cancelled browser F11");
         FullScreen();
         await WaitVideo(()=>original==(Bounds,WindowState,view.Bounds));
+        // Exercise Windows keyboard routing with the player focused, without
+        // calling the command handler or dispatching a synthetic DOM event.
+        async Task SendEscape()
+        {
+            Activate();
+            view.Focus();
+            await WaitVideo(()=>Form.ActiveForm==this && view.ContainsFocus);
+            SendKeys.SendWait("{ESC}");
+            await WaitVideo(()=>!core.ContainsFullScreenElement && fullscreenDocument==null);
+        }
+        await EnterVideo();
+        await SendEscape();
+        await WaitVideo(()=>!full && original==(Bounds,WindowState,view.Bounds));
+        FullScreen();
+        await EnterVideo();
+        await SendEscape();
+        if (!full) throw new Exception("Keyboard Esc cancelled browser F11");
+        FullScreen();
+        await WaitVideo(()=>original==(Bounds,WindowState,view.Bounds));
+        File.AppendAllText("compatibility.log","Windows keyboard Esc exited focused player and preserved nested F11 OK"+Environment.NewLine);
         var videoTab=current;
         await EnterVideo();
         Settings();
