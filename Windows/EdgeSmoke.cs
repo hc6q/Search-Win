@@ -2,6 +2,8 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Kind=Microsoft.Web.WebView2.Core.CoreWebView2PermissionKind;
+using Decision=Microsoft.Web.WebView2.Core.CoreWebView2PermissionState;
 
 namespace Search;
 partial class Browser
@@ -13,7 +15,7 @@ partial class Browser
         server.Start();
         string root="http://127.0.0.1:"+((IPEndPoint)server.LocalEndpoint).Port;
         using var stop=new CancellationTokenSource();
-        int loops=0;
+        int loops=0, emptyRequests=0;
         async Task Serve()
         {
             while(!stop.IsCancellationRequested)
@@ -27,7 +29,11 @@ partial class Browser
                     read.CancelAfter(1200);
                     var line=await reader.ReadLineAsync(read.Token);
                     if (line==null) continue;
-                    while(!string.IsNullOrEmpty(await reader.ReadLineAsync(read.Token))) {}
+                    int length=0;
+                    while(await reader.ReadLineAsync(read.Token) is {Length:>0} field)
+                        if(field.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase))
+                            length=int.Parse(field[15..]);
+                    if(length is >0 and <1024) await reader.ReadBlockAsync(new char[length],read.Token);
                     string path=line.Split(' ')[1];
                     string status=path switch {
                         "/redirect"=>"302 Found\r\nLocation: /final",
@@ -36,6 +42,7 @@ partial class Browser
                         "/missing"=>"404 Not Found",
                         _=>"200 OK"
                     };
+                    if(path=="/empty") Interlocked.Increment(ref emptyRequests);
                     if(path=="/loop") Interlocked.Increment(ref loops);
                     if(path=="/slow") await Task.Delay(350,stop.Token);
                     string body=path=="/empty"?"":$"<title>{(line.StartsWith("POST ")? "post":path)}</title>"+
@@ -94,6 +101,91 @@ partial class Browser
                     container.remove();return ok;
                 })()
                 ""","12000 nodes RTL fallback long layout");
+            await AssertJs("""
+                (()=>{
+                    const decoder=new TextDecoder();
+                    const bad=decoder.decode(new Uint8Array([0xc3,0x28]))==='\uFFFD(';
+                    const bom=decoder.decode(new Uint8Array([0xef,0xbb,0xbf,0x41]))==='A';
+                    const num=new Intl.NumberFormat('pt-BR').format(1234.5)==='1.234,5';
+                    const date=new Date('2026-01-01T02:00:00Z');
+                    const local=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric'}).format(date);
+                    return bad && bom && num && local==='2025';
+                })()
+                ""","UTF8 malformed BOM Intl pt-BR Sao Paulo");
+            await AssertJs("""
+                (()=>{
+                    const text='אב😀漢'.repeat(20000);
+                    const input=document.createElement('textarea');input.dir='auto';input.value=text+'\r\nnext';
+                    document.body.append(input);
+                    const result=getComputedStyle(input).direction==='rtl' && input.value===text+'\nnext';
+                    input.remove();return result;
+                })()
+                ""","long Unicode auto direction multiline");
+            await AssertJs("""
+                (()=>{
+                    const box=document.createElement('div');
+                    box.innerHTML='<a href="#target">Skip</a><main tabindex="-1" id="target">content</main>';
+                    document.body.append(box);box.lastChild.focus();
+                    const ok=document.activeElement===box.lastChild;
+                    box.remove();
+                    return ok && typeof matchMedia('(prefers-reduced-motion: reduce)').matches==='boolean';
+                })()
+                ""","programmatic focus and reduced motion query");
+            await core.ExecuteScriptAsync("""
+                (()=>{
+                    window.edgeStatus={};
+                    const img=new Image();img.onerror=()=>edgeStatus.broken=true;img.src='/missing';
+                    const frame=document.createElement('iframe');frame.sandbox='';
+                    frame.onload=()=>edgeStatus.sandbox=frame.contentDocument===null;
+                    frame.srcdoc='<p>isolated</p>';document.body.append(frame);
+                    const anim=frame.animate([{opacity:0},{opacity:1}],{duration:80});
+                    anim.finished.then(()=>edgeStatus.animation=true);
+                })()
+                """);
+            for(int i=0;i<50;i++){
+                if(await core.ExecuteScriptAsync("Object.keys(edgeStatus).length===3")=="true")break;
+                await Task.Delay(80);
+            }
+            await AssertJs("edgeStatus.animation && edgeStatus.broken && edgeStatus.sandbox","animation broken image sandbox origin");
+            await AssertJs("""
+                (()=>{
+                    const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;
+                    const ctx=canvas.getContext('2d');ctx.fillRect(0,0,16,16);
+                    return ctx.isPointInPath(new Path2D('M0 0 L10 0 L10 10 Z'),5,2);
+                })()
+                ""","canvas 2d path");
+            const string origin="https://permissions.test";
+            foreach(var kind in new[]{Kind.Camera,Kind.Microphone,Kind.Geolocation,Kind.Notifications,Kind.ClipboardRead})
+            {
+                try
+                {
+                    foreach(var state in new[]{Decision.Deny,Decision.Allow,Decision.Default})
+                    {
+                        await core.Profile.SetPermissionStateAsync(kind,origin,state);
+                        var saved=await core.Profile.GetNonDefaultPermissionSettingsAsync();
+                        var actual=saved.SingleOrDefault(x=>x.PermissionKind==kind && x.PermissionOrigin.TrimEnd('/')==origin);
+                        if ((actual?.PermissionState??Decision.Default)!=state) throw new Exception("Permission "+kind+" "+state);
+                    }
+                }
+                finally { await core.Profile.SetPermissionStateAsync(kind,origin,Decision.Default); }
+                Report("profile deny allow revoke "+kind+" OK");
+            }
+            int baseline=live.Count;
+            var lazy=Enumerable.Range(0,500).Select(i=>new Page{Url=root+"/lazy/"+i,Profile=page.Profile,Space=page.Space}).ToArray();
+            try
+            {
+                for(int i=0;i<lazy.Length;i++)
+                {
+                    session.Tabs.Add(lazy[i]);
+                    if(i is 49 or 99 or 499)
+                    {
+                        LayoutFrame();tabs.Refresh();
+                        if(!session.Visible.Contains(lazy[i]) || live.Count!=baseline)throw new Exception("Lazy tabs");
+                        Report("lazy tabs "+(i+1)+" live="+live.Count);
+                    }
+                }
+            }
+            finally {session.Tabs.RemoveAll(lazy.ToHashSet().Contains);LayoutFrame();}
             var view=active!.View;
             double initial=view.ZoomFactor;
             foreach(double zoom in new[]{.25,2,5}) {
@@ -134,11 +226,13 @@ partial class Browser
             Report("pushState replaceState hash back forward OK");
             var empty=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             void Completed(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs e)
-            { if(e.HttpStatusCode==204) empty.TrySetResult(204); }
+            { if(Volatile.Read(ref emptyRequests)==1) empty.TrySetResult(e.HttpStatusCode); }
             core.NavigationCompleted+=Completed;
             try {
                 core.Navigate(root+"/empty");
-                await empty.Task.WaitAsync(TimeSpan.FromSeconds(6));
+                int status=await empty.Task.WaitAsync(TimeSpan.FromSeconds(6));
+                if(core.Source!=root+"/final#three" || active is not {Loading:false,Failure:null}) throw new Exception("204 replaced document");
+                Report("204 completion status="+status);
                 Report("204 source preserved="+(core.Source==root+"/final#three")+" overlay="+(active?.Failure!=null));
             } finally {core.NavigationCompleted-=Completed;}
             Navigate(root+"/missing"); await Loaded("/missing");
