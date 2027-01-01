@@ -1,6 +1,28 @@
-# Search para Windows · Alpha 58
+# Search para Windows · Alpha 59
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.58) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.59) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 59 · Confirmação de reenvio
+
+Ao recarregar uma página que reenviaria um formulário por POST, o Search pede confirmação. **Cancel** mantém a página sem repetir a solicitação. **Continue** permite um novo envio. A verificação usa o método e o endereço de destino, sem copiar os campos do formulário.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 59
+
+- [Antes da correção](https://github.com/hc6q/Search-Win/actions/runs/53199389059), Ctrl+R repetiu o POST automaticamente. [Na execução do Windows](https://github.com/hc6q/Search-Win/actions/runs/53199873986), cancelar preservou a página sem novo POST. Confirmar enviou uma única cópia. Passaram as 579 asserções do modelo e a suíte de interface.
+- Após encerrar o processo durante a gravação, o [teste de reinício](https://github.com/hc6q/Search-Win/actions/runs/53199158994) recuperou a sessão temporária quando ainda não havia arquivo principal e preservou a sessão confirmada quando ela já existia. O teste também verificou a exibição de IDN na barra e a leitura do fim de um arquivo de 256 MiB e 17 bytes.
+- [Rede e isolamento](https://github.com/hc6q/Search-Win/actions/runs/53199303146) passaram com cache 304, transferência truncada, intervalo 206 explícito, CORS e HttpOnly. O [relatório de casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) registra os limites de cada cenário.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53199878476) atualizou a Alpha 58 e reabriu a aba. Reinstalação, desinstalação com preservação de sessão, cancelamento e instalação por arraste passaram.
+- Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53200257748) foram conferidos no GitHub e após download. O atualizador reconheceu o feed público e validou o executável. A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53200415092) também passou.
+- [Após a publicação](https://github.com/hc6q/Search-Win/actions/runs/53200795018), o teste de duas janelas confirmou a seleção de cada aba após a recuperação. HTTP 307 e 308 mantiveram o método POST e o corpo sintético. Só os testes mudaram nessa etapa.
+
+### Próximas etapas
+
+1. P0 · Verificar retorno pelo histórico a formulários POST, redirecionamentos entre origens e apresentação de domínios semelhantes nas sugestões.
+2. P1 · Cobrir retomada automática de downloads interrompidos, cookies entre sites, atualização de service workers, entrada por IME e rejeição de arquivos fora do filtro.
+3. P2 · Medir consumo sustentado de memória e CPU, testar Narrador, contraste, zoom persistente, busca e atalhos conflitantes.
+4. Em equipamento físico, validar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 58 · Privacidade na barra de endereço
 
@@ -19,13 +41,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - A [matriz de casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) separa a cobertura das 12 áreas, as medições e as lacunas.
 - O [teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53197650001) confirmou recarga automática após queda do renderizador, recuperação da rede e bloqueio de dois certificados autoassinados. Como ambos foram classificados como inválidos, falta isolar expiração com uma cadeia confiável. O atualizador reconheceu o feed público e validou o executável.
 - A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53197965921) passou. Na [rodada posterior](https://github.com/hc6q/Search-Win/actions/runs/53198349802), o WebView2 bloqueou redirecionamentos para javascript e data. O último estado de uma rajada de 250 chamadas a pushState foi o de número 200. Com chamadas espaçadas, a aba chegou à 250ª e navegou corretamente pelo fim do histórico.
-
-### Próximas etapas
-
-1. P0 · Verificar a apresentação de domínios semelhantes, avisos para redirecionamentos bloqueados, reenvio de POST e recuperação após encerramento do processo principal.
-2. P1 · Ampliar a cobertura de rede e downloads interrompidos, cookies entre origens, seleção de arquivos grandes e entrada por IME.
-3. P2 · Medir consumo sustentado de memória e CPU, testar Narrador, contraste, zoom persistente, pesquisa e atalhos conflitantes.
-4. Em equipamento físico, validar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 57 · Duplo clique na barra superior
 

@@ -1,8 +1,53 @@
-# Search para Windows · Casos de borda da Alpha 58
+# Search para Windows · Casos de borda das Alphas 58 e 59
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
 
-## Falhas reproduzidas
+## Confirmação de reenvio na Alpha 59
+
+[Antes da mudança](https://github.com/hc6q/Search-Win/actions/runs/53199389059), o teste de Ctrl+R logo após uma submissão registrou dois POSTs idênticos no servidor local. A [versão corrigida](https://github.com/hc6q/Search-Win/actions/runs/53199873986) foi testada com o mesmo corpo sintético. O teste acionou os botões da janela de confirmação e verificou as requisições recebidas.
+
+| Etapa | POST acumulados | GET no destino | Resultado |
+|---|---:|---:|---|
+| Envio inicial | 1 | 0 | Documento de resposta aberto |
+| Ctrl+R e Cancel | 1 | 0 | Documento preservado, sem painel de erro |
+| Ctrl+R e Continue | 2 | 0 | Um novo POST com o mesmo conteúdo |
+| Voltar | 2 | 0 | Campo de formulário recuperado |
+
+A proteção cobre recargas de documento que o WebView2 classifica como Reload e que repetiriam o POST ao destino. Ela não evita dois cliques no botão de envio do site, requisições JavaScript, nem substitui a proteção contra duplicação no servidor. Não houve envio de dados pessoais nem transações reais.
+
+## Recuperação após encerramento do processo principal
+
+Na [execução do Windows em 8dbe0c0](https://github.com/hc6q/Search-Win/actions/runs/53199158994), o processo do Search terminou abruptamente depois de descarregar a nova sessão para o disco e renomear o arquivo para `session.json.tmp`, antes da troca do arquivo principal. Cada cenário iniciou outra instância com o mesmo perfil temporário.
+
+| Estado anterior | Resultado no reinício |
+|---|---|
+| Primeira gravação, sem arquivo principal | Recuperou a versão temporária completa |
+| Sessão válida e temporário mais recente | Abriu o último arquivo principal confirmado. A alteração mais recente do pin não persistiu |
+
+Os dois testes verificaram a posição da aba ativa, a URL da aba fixada, a ausência dos marcadores privado e de rascunho no temporário e a gravação posterior sem resíduos de `.tmp`. O ponto de interrupção só existe na compilação de teste. Não houve queda de energia nem interrupção no meio da escrita de bytes.
+
+## Barra superior e arquivo grande
+
+A barra em modo de leitura mostrou `xn--pple-43d.test` para um nome iniciado por “а” cirílico, `xn--bcher-kva.test` para `bücher.test` e manteve `apple.test` para o controle ASCII. A verificação usou a propriedade de texto da barra e não fez consultas DNS. Ainda faltam o modo de edição e as sugestões.
+
+O seletor nativo abriu um arquivo de 268.435.473 bytes. A página confirmou o tamanho pelo campo de arquivo e leu os 17 bytes finais com a File API. Não houve upload ou processamento do arquivo inteiro.
+
+## Cache HTTP, falha de transferência e isolamento
+
+O [teste de rede em 9da02f8](https://github.com/hc6q/Search-Win/actions/runs/53199303146) rodou em loopback usando duas origens, uma com endereço IPv4 e outra com o nome localhost.
+
+- Após a primeira leitura, o servidor recebeu o ETag em `If-None-Match`. A resposta 304 permitiu à página recuperar o conteúdo original do cache.
+- Uma resposta que terminou após 8 dos 16 bytes prometidos gerou erro de leitura. Outra requisição explícita com `Range: bytes=8-` recebeu 206 e os oito bytes restantes corretos. A retomada automática de um download no painel continua pendente.
+- A página leu a resposta com CORS autorizado. Sem autorização, a requisição chegou ao servidor e o navegador impediu que o código da página lesse a resposta.
+- O cookie HttpOnly com SameSite Strict ficou oculto de document.cookie no caminho correspondente e foi enviado ao servidor na mesma origem. Isso não verifica cookies de terceiros.
+
+## Verificações posteriores à publicação
+
+A [rodada em 7f3d3dd](https://github.com/hc6q/Search-Win/actions/runs/53200795018) ampliou o cenário de substituição para duas janelas. A primeira tentativa de teste verificava o estado sem aguardar a inicialização completa. Depois de aguardar a seleção inicial em ambas, o teste confirmou as abas ativas, a posição do pin, a exclusão dos dados privados e os índices selecionados salvos em disco. Não foi necessário alterar a restauração no aplicativo.
+
+Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo corpo no endereço inicial e no destino de redirecionamentos 307 e 308. Isso verifica o envio original dentro da mesma origem. Não cobre a volta pelo histórico a um documento enviado por POST.
+
+## Falhas reproduzidas na Alpha 58
 
 1. Sem protocolo, a entrada fictícia `name:dummy@example.test` se tornava uma URL de pesquisa. A versão corrigida recusa esse formato antes de construir a consulta. O teste só examinou a string produzida. Não há evidência de envio de dados reais. Uma URL válida com `@` no caminho continua funcionando.
 2. [Um loop de respostas 302](https://github.com/hc6q/Search-Win/actions/runs/53196612263) terminava com `ConnectionAborted` e sem mensagem. O Search passou a mostrar o erro de redirecionamento no limite observado e quando o motor informa `RedirectFailed`. O reconhecimento do limite usa a contagem de redirecionamentos e o endereço final. Outros runtimes podem reportar o erro de forma diferente.
@@ -13,13 +58,13 @@ A bateria usa a implementação do Search em Windows Forms e WebView2, com perfi
 | Área | Exercitado | Ainda em aberto ou parcial |
 |---|---|---|
 | P0 · 1. Endereço | Entrada vazia, espaços, HTTPS incompleto, localhost, IPv6, porta, credenciais, tamanhos de 2.049 e 65.537 caracteres no caminho, mil parâmetros, fragmentos, controles, espaços, %, %ZZ, IDN, punycode, domínio de alfabetos mistos, esquemas, barras, ../, ponto final e caixa | A função de resolução manteve o domínio de alfabetos mistos em Unicode. Isso não comprova proteção contra homógrafos. Sem protocolo, porta inválida, tel, mailto e esquema personalizado podem virar pesquisas. A rejeição de javascript digitado não cobre links nem todos os redirecionamentos. O teste de tamanho chama a função diretamente, sem simular colagem na UI. |
-| P0 · 2. Navegação | 302 com voltar e avançar, pushState, replaceState, hash, 204, 404, POST e voltar, loop, conexão recusada e nova tentativa, callbacks de login | Reenvio após POST, bfcache comprovado, retenção completa do histórico, downloads por link, política completa de popups e janelas |
+| P0 · 2. Navegação | 302 com voltar e avançar, pushState, replaceState, hash, 204, 404, POST e voltar, loop, conexão recusada e nova tentativa, callbacks de login | Retorno pelo histórico a uma resposta POST, bfcache comprovado, retenção completa do histórico, downloads por link, política completa de popups e janelas |
 | P0 · 3. Abas | Fechar e reabrir pelo comando Ctrl+Shift+T, pins, reordenação, mute, alternância, suspensão, maximização, F11 e vídeo. Faixa com 50, 100 e 500 abas adicionais sob demanda | Não foram carregados 500 sites simultâneos. Faltam duplicação sob carga, timers, indicador sonoro e várias janelas em monitores físicos. |
-| P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS, terceiros, matriz SameSite e fronteiras de arquivos locais. |
-| P0/P1 · 8. Sessão e dados | Principal ausente ou truncado com temporário íntegro em 50, 100 e 500 abas, ordem, pins, exclusão de abas privadas, 1.004 abas em disco. Quota local excedida, limpeza das chaves de teste e nova gravação, bookmark HTML, cookies e localStorage entre perfis | Faltam queda do processo principal durante gravação e falha simultânea das duas cópias. Sincronização iCloud fora do escopo do port. |
-| P1 · 4. Formulários | Required, readonly, disabled, texto misto, preferência de preenchimento, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, anexos enormes, filtro accept negativo, preenchimento real e cofres |
+| P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, terceiros, matriz SameSite e fronteiras de arquivos locais. |
+| P0/P1 · 8. Sessão e dados | Principal ausente ou truncado com temporário íntegro em 50, 100 e 500 abas, ordem, pins, exclusão de abas privadas, 1.004 abas em disco. Quota local excedida, limpeza das chaves de teste e nova gravação, bookmark HTML, cookies e localStorage entre perfis | Faltam queda durante a escrita parcial e falha simultânea das duas cópias. Sincronização iCloud fora do escopo do port. |
+| P1 · 4. Formulários | Required, readonly, disabled, texto misto, preferência de preenchimento, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, filtro accept negativo, preenchimento real e cofres |
 | P1 · 5. Renderização | Zoom direto do WebView em 25%, 200% e 500%, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
-| P1 · 7. Rede | Loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, 304, atualização de service worker, range, retomada, grandes transferências e streaming instável. |
+| P1 · 7. Rede | Loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização de service worker, retomada automática, grandes transferências e streaming instável. |
 | P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |
