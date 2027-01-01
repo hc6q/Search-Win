@@ -36,8 +36,22 @@ internal static class CrxFixture
                 chrome.runtime.onInstalled.addListener(() => {
                     chrome.contextMenus?.create({id:'test-page',title:'Fixture page command',contexts:['page']});
                 });
-                chrome.contextMenus?.onClicked.addListener(info => {
-                    if (info.menuItemId === 'test-page') chrome.storage.local.set({commandRan:true});
+                chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
+                    if (info.menuItemId !== 'test-page') return;
+                    // Report capability flags only, never URLs or tab identifiers.
+                    const result = {hasId:Number.isInteger(tab?.id) && tab.id>=0,
+                        matchesPage:!!info.pageUrl && tab?.url===info.pageUrl, lookup:false, action:false};
+                    if (result.hasId) {
+                        try {
+                            const found = await chrome.tabs.get(tab.id);
+                            result.lookup = found.id===tab.id && !!info.pageUrl && found.url===info.pageUrl;
+                        } catch {}
+                        try {
+                            const popup = await chrome.action.getPopup({tabId:tab.id});
+                            result.action = popup===chrome.runtime.getURL('panel.html');
+                        } catch {}
+                    }
+                    await chrome.storage.local.set({commandRan:true,tabSupport:result});
                 });
                 """);
             Put("side.html","<title>Side panel</title>");

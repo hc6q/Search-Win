@@ -1253,6 +1253,9 @@ partial class Browser
                 await Task.Delay(60);
             }
             File.AppendAllText("compatibility.log","contextMenus.onClicked verified"+Environment.NewLine);
+            var tabSupport = await ExtensionValue(check.CoreWebView2,extension.Id,
+                "return (await chrome.storage.local.get('tabSupport')).tabSupport;");
+            File.AppendAllText("compatibility.log","Context menu tab support "+tabSupport.GetRawText()+Environment.NewLine);
         }
         await extension.EnableAsync(false);
         using (var disabled = Popup())
