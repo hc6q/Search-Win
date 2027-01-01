@@ -214,6 +214,16 @@ partial class Browser
         }
     }
 
+    void PrintViaWindows()
+    {
+        if (web is not {} page) return;
+        try { page.ShowPrintUI(CoreWebView2PrintDialogKind.System); }
+        catch (Exception ex) when (ex is InvalidOperationException or NotImplementedException or System.Runtime.InteropServices.COMException)
+        {
+            MessageBox.Show(this,"The Windows print dialog could not open. Try Print or Export as PDF.","Search");
+        }
+    }
+
     static Task<bool> PrintPdf(CoreWebView2 c,string path)
     {
         var settings=c.Environment.CreatePrintSettings();

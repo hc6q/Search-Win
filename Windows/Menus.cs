@@ -337,6 +337,7 @@ partial class Browser
         Entry(file, "Capture Full Page…", CaptureWhole, enabled: web != null);
         Entry(file, "Export as PDF…", Pdf, enabled: web != null);
         CommandItem(file, "Print…", "Imprimir", web != null);
+        Entry(file, "Print via Windows…", PrintViaWindows, enabled: web != null);
         Rule(menu);
         if (!current.Private && web is { } storeView && StorePackage.ParseId(storeView.Source) != null)
         {

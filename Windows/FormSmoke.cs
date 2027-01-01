@@ -29,6 +29,7 @@ partial class Browser
                 Configure(current,core);
                 if (core.Profile.IsGeneralAutofillEnabled!=enabled) throw new Exception("Autofill preference mismatch");
             }
+            await CheckNativeDialogs(core,path);
             var doc=await core.CallDevToolsProtocolMethodAsync("DOM.getDocument","{}");
             var root=JsonSerializer.Deserialize<JsonElement>(doc).GetProperty("root").GetProperty("nodeId").GetInt32();
             var query=await core.CallDevToolsProtocolMethodAsync("DOM.querySelector",JsonSerializer.Serialize(

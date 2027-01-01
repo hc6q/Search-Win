@@ -1,0 +1,97 @@
+#if SMOKE
+using Microsoft.Web.WebView2.Core;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+namespace Search;
+
+partial class Browser
+{
+    delegate bool VisitWindow(IntPtr window, IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumWindows(VisitWindow callback,IntPtr state);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle,out uint process);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr handle,StringBuilder name,int length);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")]
+    static extern IntPtr SetDialogText(IntPtr handle,uint message,IntPtr w,string text,uint flags,uint timeout,out IntPtr result);
+
+    // Only target a newly opened common dialog in the isolated WebView2
+    // browser or the test host. Never submit a print job.
+    static HashSet<IntPtr> TestDialogs(uint browser)
+    {
+        var windows=new HashSet<IntPtr>();
+        EnumWindows((handle,_)=>{
+            GetWindowThreadProcessId(handle,out uint pid);
+            if ((pid==browser || pid==Environment.ProcessId) && IsWindowVisible(handle))
+            {
+                var name=new StringBuilder(64);
+                GetClassName(handle,name,name.Capacity);
+                if (name.ToString()=="#32770") windows.Add(handle);
+            }
+            return true;
+        },IntPtr.Zero);
+        return windows;
+    }
+
+    static async Task DriveDialog(uint browser,Func<Task> show,string? file=null)
+    {
+        var before=TestDialogs(browser);
+        var driver=Task.Run(async ()=>{
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            IntPtr target=IntPtr.Zero;
+            try
+            {
+                while (true)
+                {
+                    await Task.Delay(150,timeout.Token);
+                    var available=TestDialogs(browser);
+                    available.ExceptWith(before);
+                    if (available.Count!=1) continue;
+                    target=available.Single();
+                    if (file==null) { PostMessage(target,0x10,0,0); break; }
+                    var field=GetDlgItem(target,1148);
+                    var ok=GetDlgItem(target,1);
+                    if (field==IntPtr.Zero || ok==IntPtr.Zero) continue;
+                    var edit=GetDlgItem(field,1001);
+                    if (SetDialogText(edit!=IntPtr.Zero?edit:field,0x0c,0,file,2,1500,out var accepted)==0 || accepted==0)
+                        throw new IOException("Could not populate file name");
+                    PostMessage(ok,0xf5,0,0);
+                    break;
+                }
+                while (TestDialogs(browser).Contains(target)) await Task.Delay(100,timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException($"Native dialog timeout, found={target!=0}, selecting={file!=null}");
+            }
+            finally
+            {
+                if (target!=0 && TestDialogs(browser).Contains(target)) PostMessage(target,0x10,0,0);
+            }
+        });
+        await Task.WhenAll(show(),driver).WaitAsync(TimeSpan.FromSeconds(14));
+    }
+
+    async Task CheckNativeDialogs(CoreWebView2 core,string path)
+    {
+        var original=core.Source;
+        const string field="document.querySelector('#dynamic-form input[type=file]')";
+        Task Pick()=>core.CallDevToolsProtocolMethodAsync("Runtime.evaluate",JsonSerializer.Serialize(new {
+            expression=field+".click()",userGesture=true
+        }));
+        await DriveDialog(core.BrowserProcessId,Pick);
+        if (await core.ExecuteScriptAsync(field+".files.length")!="0") throw new Exception("Cancelled picker changed input");
+        await DriveDialog(core.BrowserProcessId,Pick,path);
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (await core.ExecuteScriptAsync(field+".files[0]?.name")!=JsonSerializer.Serialize(Path.GetFileName(path)))
+            await Task.Delay(80,timeout.Token);
+        if (await core.ExecuteScriptAsync(field+".files[0].size")!=new FileInfo(path).Length.ToString())
+            throw new Exception("Wrong native file size");
+        File.AppendAllText("compatibility.log","Native HTML file picker cancel and selection OK"+Environment.NewLine);
+        await core.ExecuteScriptAsync(field+".value=''");
+        await DriveDialog(core.BrowserProcessId,()=>{PrintViaWindows();return Task.CompletedTask;});
+        if (core.Source!=original || core!=web) throw new Exception("Print cancellation changed the tab");
+        File.AppendAllText("compatibility.log","Windows print dialog opened and cancelled OK"+Environment.NewLine);
+    }
+}
+#endif
