@@ -1284,6 +1284,48 @@ partial class Browser
                         throw new Exception("Unique tab did not recover");
                     File.AppendAllText("compatibility.log","Two live WebViews with equal URLs rejected, unique match recovered OK"+Environment.NewLine);
                 }
+                library.ExtensionPins[extension.Id] = extension.Name;
+                data.Toolbar = true;
+                LayoutFrame();
+                var pin = pinKeys.Single(button=>Equals(button.Tag,extension.Id));
+                await OpenExtensions(pin,extension.Id);
+                var scopedHost = extensionPopup ?? throw new Exception("Scoped action not opened");
+                var panelCore = scopedHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+                await WaitFor(()=>panelCore.DocumentTitle=="Side panel");
+                failNextActionRead = true;
+                await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
+                    const tabId={{resolved.Value}};
+                    await chrome.action.setTitle({tabId,title:'Scoped title'});
+                    await chrome.action.setBadgeText({tabId,text:'23'});
+                    await chrome.action.setPopup({tabId,popup:'panel.html'});
+                    return true;
+                    """);
+                await WaitFor(()=>!failNextActionRead && panelCore.DocumentTitle=="Panel" &&
+                    scopedHost.Text.EndsWith("Scoped title") && pinBadges.GetValueOrDefault(pin)=="23");
+                if (extensionPopup!=scopedHost || tip.GetToolTip(pin)!=scopedHost.Text)
+                    throw new Exception("Scoped action state lost");
+                File.AppendAllText("compatibility.log","Scoped badge and title recovered after interrupted read and panel change OK"+Environment.NewLine);
+                await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
+                    await chrome.action.disable({{resolved.Value}});
+                    return true;
+                    """);
+                await WaitFor(()=>extensionPopup==null);
+                if (!inactiveActions.Contains(pin) || pinBadges.ContainsKey(pin))
+                    throw new Exception("Disabled scoped indicator");
+                await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
+                    const tabId={{resolved.Value}};
+                    await chrome.action.enable(tabId);
+                    await chrome.action.setPopup({tabId,popup:'side.html'});
+                    return true;
+                    """);
+                await OpenExtensions(pin,extension.Id);
+                if (extensionPopup==null || inactiveActions.Contains(pin) || pinBadges.GetValueOrDefault(pin)!="23")
+                    throw new Exception("Scoped indicator did not recover");
+                extensionPopup.Close();
+                library.ExtensionPins.Remove(extension.Id);
+                data.Toolbar = false;
+                LayoutFrame();
+                File.AppendAllText("compatibility.log","Scoped disable, clear and enable OK"+Environment.NewLine);
                 scopedAvailable = true;
                 File.AppendAllText("compatibility.log","Scoped panel OK"+Environment.NewLine);
             }

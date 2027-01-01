@@ -160,11 +160,16 @@ partial class Browser
         }
     }
 
+#if SMOKE
+    bool failNextActionRead;
+#endif
     // WebView2 exposes no action-change event. Sample only while a popup is
     // open, with at most one outstanding request, and stop on navigation away.
     void WatchAction(Form host, CoreWebView2 core, string profile, string id, string name, JsonElement initial, Func<Task> fitOverflow, string readAction)
     {
-        var timer = new System.Windows.Forms.Timer { Interval=650 };
+        const int interval = 650;
+        int failures = 0;
+        var timer = new System.Windows.Forms.Timer { Interval=interval };
         var previous = initial.GetRawText();
         string? lastPopup = initial.GetProperty("popup").GetString();
         bool Active() => !host.IsDisposed && extensionPopup==host && SameProfile(profile);
@@ -175,6 +180,13 @@ partial class Browser
             if (!Active()) return;
             try
             {
+#if SMOKE
+                if (failNextActionRead)
+                {
+                    failNextActionRead = false;
+                    throw new InvalidOperationException("Simulated navigation interruption");
+                }
+#endif
                 var next = await ExtensionValue(core,id,readAction);
                 if (!Active()) return;
                 if (previous!=next.GetRawText())
@@ -196,9 +208,18 @@ partial class Browser
                 }
                 if (next.GetProperty("overflow").ValueKind==JsonValueKind.True)
                     await fitOverflow();
-                if (Active()) timer.Start();
+                failures = 0;
+                if (Active()) { timer.Interval = interval; timer.Start(); }
             }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+            catch (Exception ex)
+            {
+                // A navigation can destroy the JS context between two reads.
+                // Leave the last valid UI intact and retry only this live host.
+                System.Diagnostics.Debug.WriteLine(ex.Message);
+                if (!Active() || ++failures > 3) return;
+                timer.Interval = interval << (failures - 1);
+                timer.Start();
+            }
         };
         timer.Start();
     }
