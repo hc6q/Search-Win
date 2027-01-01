@@ -18,14 +18,14 @@ jobs:
           GH_REPO: hc6q/Search-Win
         run: |
           set -euo pipefail
-          tag=windows-v0.1.0-alpha.50
-          draft=repos/hc6q/Search-Win/releases/506438012
+          tag=windows-v0.1.0-alpha.51
+          draft=repos/hc6q/Search-Win/releases/506590350
           verify_target() {
-            gh api "$draft" | jq -e --arg tag "$tag" '.draft and .tag_name==$tag and .target_commitish=="602dd0dcdb407bf7a1d0a9d5bdd30406583cde82"'
+            gh api "$draft" | jq -e --arg tag "$tag" '.draft and .tag_name==$tag and .target_commitish=="b9d21e67b3235d4273e30d3e4feac374e77ccaaf"'
           }
           verify_target
-          gh api repos/hc6q/Search-Win/actions/artifacts/18400459904/zip > archive.zip
-          echo "53855358031b3ea1dfa8ed5a2c00d22898a256a3c432698fc1269249c9942ae2  archive.zip" | sha256sum -c -
+          gh api repos/hc6q/Search-Win/actions/artifacts/18408890820/zip > archive.zip
+          echo "98cdf18461cdfc63189618394ba7a1b7ba424103ad6a924b0b897958998e88e8  archive.zip" | sha256sum -c -
           unzip archive.zip
           tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
           for z in Search-Windows-x64*.zip; do
@@ -37,7 +37,7 @@ jobs:
             matches() { gh api "$draft" | jq -e --arg name "$f" --arg digest "sha256:$hash" 'any(.assets[]; .name==$name and .digest==$digest and .state=="uploaded")'; }
             if ! matches; then
               verify_target
-              gh release upload "$tag" "$f" --clobber
+              gh release upload "$tag" "$f"
             fi
             matches
             echo "Verified $f $hash"
