@@ -89,6 +89,36 @@ partial class Browser
             throw new Exception("Wrong native file size");
         File.AppendAllText("compatibility.log","Native HTML file picker cancel and selection OK"+Environment.NewLine);
         await core.ExecuteScriptAsync(field+".value=''");
+        var extra=Path.Combine(Program.Root,"segundo anexo.txt");
+        File.WriteAllText(extra,"Second fixture");
+        try
+        {
+            await core.ExecuteScriptAsync(field+".multiple=true");
+            await DriveDialog(core.BrowserProcessId,Pick,$"\"{path}\" \"{extra}\"");
+            using var multiTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (await core.ExecuteScriptAsync(field+".files.length")!="2")
+                await Task.Delay(80,multiTimeout.Token);
+            async Task CheckFiles()
+            {
+                var json=await core.ExecuteScriptAsync("Array.from("+field+".files, f => f.name + ':' + f.size)");
+                var actual=JsonSerializer.Deserialize<string[]>(json)!;
+                var expected=new[]{path,extra}.Select(f=>Path.GetFileName(f)+":"+new FileInfo(f).Length);
+                if (!actual.Order().SequenceEqual(expected.Order())) throw new Exception("Multiple file selection changed");
+            }
+            await CheckFiles();
+            await core.ExecuteScriptAsync(field+".addEventListener('cancel',()=>window.pickerCancelled=true,{once:true})");
+            await DriveDialog(core.BrowserProcessId,Pick);
+            using var cancelTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (await core.ExecuteScriptAsync("window.pickerCancelled")!="true")
+                await Task.Delay(80,cancelTimeout.Token);
+            await CheckFiles();
+            File.AppendAllText("compatibility.log","Native multiple file selection preserved on cancel OK"+Environment.NewLine);
+        }
+        finally
+        {
+            await core.ExecuteScriptAsync(field+".value='';"+field+".multiple=false;delete window.pickerCancelled");
+            File.Delete(extra);
+        }
         await DriveDialog(core.BrowserProcessId,()=>{PrintViaWindows();return Task.CompletedTask;});
         if (core.Source!=original || core!=web) throw new Exception("Print cancellation changed the tab");
         File.AppendAllText("compatibility.log","Windows print dialog opened and cancelled OK"+Environment.NewLine);
