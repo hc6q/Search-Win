@@ -16,6 +16,8 @@ partial class Browser
         string root="http://127.0.0.1:"+((IPEndPoint)server.LocalEndpoint).Port;
         using var stop=new CancellationTokenSource();
         var http=new HttpCases(root);
+        string otherOrigin=root.Replace("127.0.0.1","localhost");
+        int foreignRequests=0;
         int preserved=0;
         int posted=0, getAfterPost=0;
         int loops=0, emptyRequests=0, reloads=0;
@@ -51,6 +53,15 @@ partial class Browser
                         if(!line.StartsWith("POST ") || bodyText!="q=redirect") throw new Exception("Redirect changed form method or body");
                         Interlocked.Increment(ref preserved);
                     }
+                    if(path.StartsWith("/foreign/",StringComparison.Ordinal))
+                    {
+                        bool get=path=="/foreign/303";
+                        if(headers.GetValueOrDefault("Host")!=new Uri(otherOrigin).Authority ||
+                            headers.GetValueOrDefault("Cookie")?.Contains("sourceMarker=")==true ||
+                            !line.StartsWith(get?"GET ":"POST ") || bodyText!=(get?"":"q=cross"))
+                            throw new Exception("Cross-origin redirect method, cookie or body");
+                        Interlocked.Increment(ref foreignRequests);
+                    }
                     if(path=="/posted")
                     {
                         if(line.StartsWith("POST ") && bodyText=="q=example") Interlocked.Increment(ref posted);
@@ -59,6 +70,9 @@ partial class Browser
                     }
                     if(await http.Reply(stream,path,headers,stop.Token)) continue;
                     string status=path switch {
+                        "/cross303"=>"303 See Other\r\nLocation: "+otherOrigin+"/foreign/303",
+                        "/cross307"=>"307 Temporary Redirect\r\nLocation: "+otherOrigin+"/foreign/307",
+                        "/cross308"=>"308 Permanent Redirect\r\nLocation: "+otherOrigin+"/foreign/308",
                         "/307"=>"307 Temporary Redirect\r\nLocation: /preserved",
                         "/308"=>"308 Permanent Redirect\r\nLocation: /preserved",
                         "/redirect"=>"302 Found\r\nLocation: /final",
@@ -293,6 +307,16 @@ partial class Browser
             }
             core.GoBack(); await Loaded("/locked");
             Report("POST back form restored="+await core.ExecuteScriptAsync("document.querySelector('input').value==='example'"));
+            core.GoForward();
+            await Wait(()=>active is { Loading:false } && (page.Url==root+"/posted" || active?.Failure!=null),"forward to POST");
+            Report($"forward POST requests={posted} GET={getAfterPost} title={core.DocumentTitle} panel={active?.Failure!=null}");
+            if(posted!=2 || getAfterPost!=0 || core.DocumentTitle!="post" || active?.Failure!=null)
+                throw new Exception($"History POST count={posted} GET={getAfterPost} title={core.DocumentTitle} panel={active?.Failure!=null}");
+            Navigate(root+"/after-form"); await Loaded("/after-form");
+            core.GoBack(); await Loaded("post");
+            if(posted!=2 || getAfterPost!=0) throw new Exception("Back repeated form");
+            Report("back to POST without network resubmission OK");
+            core.GoBack();await Loaded("/locked");
             foreach(int status in new[]{307,308})
             {
                 await core.ExecuteScriptAsync($"document.querySelector('input').value='redirect';document.forms[0].action='/{status}';document.forms[0].submit()");
@@ -301,6 +325,18 @@ partial class Browser
                 Report($"POST {status} preserved method and body OK");
                 core.GoBack();await Loaded("/locked");
             }
+            await AssertJs("document.cookie='sourceMarker=local; Path=/; SameSite=Lax';document.cookie.includes('sourceMarker=local')","source host cookie control");
+            foreach(int status in new[]{303,307,308})
+            {
+                int previous=foreignRequests;
+                await core.ExecuteScriptAsync($"document.querySelector('input').value='cross';document.forms[0].action='/cross{status}';document.forms[0].submit()");
+                await Loaded(status==303?"/foreign/303":"post");
+                if(foreignRequests!=previous+1 || core.Source!=otherOrigin+"/foreign/"+status)
+                    throw new Exception("Unexpected cross-origin destination "+status);
+                Report($"cross-origin {status} {(status==303?"GET":"POST")} without source cookie OK");
+                core.GoBack();await Loaded("/locked");
+            }
+            await core.ExecuteScriptAsync("document.cookie='sourceMarker=; Path=/; Max-Age=0'");
             Navigate(root+"/loop");
             await Wait(()=>loops>=2 && active is { Loading:false,Failure:not null },"redirect loop");
             Report("redirect loop stopped requests="+loops);
