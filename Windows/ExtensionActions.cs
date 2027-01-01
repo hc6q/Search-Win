@@ -69,7 +69,9 @@ partial class Browser
             ['getPopup','getTitle','getBadgeText','getBadgeBackgroundColor','getBadgeTextColor'].map(read));
         let enabled = null;
         try { enabled = (await action?.isEnabled?.()) ?? null; } catch {}
-        return {popup,title,badge,background,foreground,enabled};
+        const doc = document.scrollingElement;
+        const overflow = doc && (doc.scrollWidth > doc.clientWidth + 16 || doc.scrollHeight > doc.clientHeight + 16);
+        return {popup,title,badge,background,foreground,enabled,overflow};
         """;
 
     readonly HashSet<SettingButton> inactiveActions = [];
@@ -132,7 +134,7 @@ partial class Browser
 
     // WebView2 exposes no action-change event. Sample only while a popup is
     // open, with at most one outstanding request, and stop on navigation away.
-    void WatchAction(Form host, CoreWebView2 core, string profile, string id, string name, JsonElement initial)
+    void WatchAction(Form host, CoreWebView2 core, string profile, string id, string name, JsonElement initial, Func<Task> fitOverflow)
     {
         var timer = new System.Windows.Forms.Timer { Interval=650 };
         var previous = initial.GetRawText();
@@ -164,7 +166,9 @@ partial class Browser
                     }
                     previous=next.GetRawText();
                 }
-                timer.Start();
+                if (next.GetProperty("overflow").ValueKind==JsonValueKind.True)
+                    await fitOverflow();
+                if (Active()) timer.Start();
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
         };

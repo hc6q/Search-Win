@@ -167,6 +167,15 @@ partial class Browser
             if (!settings) host.Deactivate += (_, _) => { if (!host.IsDisposed) host.BeginInvoke(() => { if (!host.IsDisposed && !host.ContainsFocus) host.Close(); }); };
             if (!settings)
             {
+                bool measured = false, grew = false;
+                async Task FitOverflow()
+                {
+                    // At most one late adjustment per document. Viewport-relative
+                    // layouts can otherwise keep growing in response to a resize.
+                    if (!measured || manual || dragging || grew) return;
+                    grew = true;
+                    await Measure(true);
+                }
                 if (!lite)
                 {
                     try
@@ -184,7 +193,7 @@ partial class Browser
                             }
                         }
                         if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
-                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info);
+                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info,FitOverflow);
                     }
                     catch (Exception) when (!host.IsDisposed) { /* Keep the declared popup on older runtimes. */ }
                 }
@@ -192,8 +201,9 @@ partial class Browser
                 if (!lite) host.Opacity=1;
                 if (lite) await LitePanel(view.CoreWebView2, page, source);
                 if (host.IsDisposed) return;
-                async Task Measure()
+                async Task Measure(bool growOnly = false)
                 {
+                    if (!growOnly) { measured = false; grew = false; }
                     int ticket = ++generation;
                     for (int attempt = 0; attempt < (lite ? 12 : 1); attempt++)
                     {
@@ -216,6 +226,12 @@ partial class Browser
                         if (host.IsDisposed || manual || dragging || ticket != generation) return;
                         if (System.Text.Json.JsonSerializer.Deserialize<int[]>(raw) is [var w, var h] && w > 0 && h > 0)
                         {
+                            if (growOnly)
+                            {
+                                w = Math.Max(w,(int)Math.Round(host.ClientSize.Width * 96d / host.DeviceDpi));
+                                h = Math.Max(h,(int)Math.Round(host.ClientSize.Height * 96d / host.DeviceDpi));
+                            }
+                            measured = true;
                             var edge = host.Right;
                             var bounds = Screen.FromControl(host).WorkingArea;
                             host.ClientSize = Fit(w,h,bounds,host.DeviceDpi);

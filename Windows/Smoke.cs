@@ -705,13 +705,18 @@ partial class Browser
             var liveHost = extensionPopup ?? throw new Exception("Missing action host");
             if (library.PopupSizes.GetValueOrDefault(extension.Id) is not { Manual:false })
                 throw new Exception("Missing initial size");
+            var liveCore = liveHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+            var initialHeight = liveHost.ClientSize.Height;
+            await liveCore.ExecuteScriptAsync("document.body.style.minHeight='425px'");
+            await WaitFor(()=>liveHost.ClientSize.Height >= Px(425));
+            if (initialHeight >= liveHost.ClientSize.Height) throw new Exception("No late growth");
+            File.AppendAllText("compatibility.log","Late popup content growth OK"+Environment.NewLine);
             SendMessage(liveHost.Handle,0x231,0,0); // WM_ENTERSIZEMOVE
             var chosen = new Size(Px(384),Px(278));
             liveHost.ClientSize = chosen;
             SendMessage(liveHost.Handle,0x232,0,0); // WM_EXITSIZEMOVE
             if (library.PopupSizes[extension.Id] is not { Manual:true, Width:384, Height:278 })
                 throw new Exception("Missing manual size");
-            var liveCore = liveHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
             await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'side.html'});return true;");
             await WaitFor(()=>liveCore.DocumentTitle=="Side panel");
             if (liveHost.ClientSize!=chosen) throw new Exception("Navigation lost panel size");
