@@ -13,8 +13,8 @@ jobs:
     permissions:
       contents: write
     env:
-      SOURCE_REV: 4a25976c1d860a3f147a95aec4c6cb937433b82d
-      RELEASE_TAG: windows-v0.1.0-alpha.46
+      SOURCE_REV: b7b5cebc152843969a7dcaa642d1701c705932dd
+      RELEASE_TAG: windows-v0.1.0-alpha.47
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,7 +41,7 @@ jobs:
             if ((Test-Path "$dest/coreclr.dll") -ne ($variant -eq 'full')) { throw 'Incorrect runtime' }
             Compress-Archive -Path $dest -DestinationPath "Search-Windows-x64$suffix.zip"
           }
-          ./Windows/installer/Build.ps1 -Alpha 46
+          ./Windows/installer/Build.ps1 -Alpha 47
           Get-ChildItem *.zip, Search-Setup-x64.exe | ForEach-Object {
             (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
           } | Tee-Object -FilePath SHA256SUMS.txt
