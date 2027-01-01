@@ -673,6 +673,27 @@ partial class Browser
             extensionPopup?.Close();
         }
         File.AppendAllText("compatibility.log","Action badge: "+actionBadge+Environment.NewLine);
+        // Measure the runtime's global action API separately from the host's
+        // popup lifecycle. These calls modify only the disposable fixture.
+        var actionState = await ExtensionValue(storage,extension.Id,"""
+            const a=chrome.action;
+            const report={popup:false,disabled:false,enabled:false};
+            if (a?.setPopup && a?.getPopup) {
+                try {
+                    await a.setPopup({popup:'side.html'});
+                    report.popup=(await a.getPopup({}))===chrome.runtime.getURL('side.html');
+                } finally { await a.setPopup({popup:'panel.html'}); }
+            }
+            if (a?.isEnabled && a?.disable && a?.enable) {
+                try {
+                    await a.disable();
+                    report.disabled=(await a.isEnabled())===false;
+                } finally { await a.enable(); }
+                report.enabled=(await a.isEnabled())===true;
+            }
+            return report;
+            """);
+        File.AppendAllText("compatibility.log","Dynamic action APIs "+actionState.GetRawText()+Environment.NewLine);
         var backup = await ReadPreferences(storage,extension.Id);
         if (!PortableSettings.BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !PortableSettings.BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
