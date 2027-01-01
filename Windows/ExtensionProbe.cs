@@ -12,6 +12,8 @@ partial class Browser
         const string id="eimadpbcbfnmbkopoojfekhnkhdbieeh";
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(25));
         var package=await StorePackage.Fetch(id,Path.Combine(Program.Root,"Extensions",profile.ProfileName),timeout.Token);
+        var original=current;
+        var before=session.Tabs.ToHashSet();
         var installed=await profile.AddBrowserExtensionAsync(package.DirectoryPath);
         try
         {
@@ -52,7 +54,15 @@ partial class Browser
                 throw new IOException("Reader selective restore mismatch");
             File.AppendAllText("compatibility.log",$"Dark Reader {package.Version} {area} brightness restored and contrast retained OK"+Environment.NewLine);
         }
-        finally { await installed.RemoveAsync(); }
+        finally
+        {
+            await installed.RemoveAsync();
+            // The first-run help page can become current during installation.
+            // Restore the isolated test controller used by later URL checks.
+            if (session.Tabs.Contains(original)) SelectPage(original);
+            foreach (var opened in session.Tabs.Where(tab=>!before.Contains(tab)).ToArray())
+                ClosePage(opened,false);
+        }
     }
 
     // Opt-in compatibility check. Runs only in the disposable smoke profile.
