@@ -15,7 +15,7 @@ partial class Browser
         server.Start();
         string root="http://127.0.0.1:"+((IPEndPoint)server.LocalEndpoint).Port;
         using var stop=new CancellationTokenSource();
-        int loops=0, emptyRequests=0;
+        int loops=0, emptyRequests=0, reloads=0;
         async Task Serve()
         {
             while(!stop.IsCancellationRequested)
@@ -42,6 +42,7 @@ partial class Browser
                         "/missing"=>"404 Not Found",
                         _=>"200 OK"
                     };
+                    if(path=="/again") Interlocked.Increment(ref reloads);
                     if(path=="/empty") Interlocked.Increment(ref emptyRequests);
                     if(path=="/loop") Interlocked.Increment(ref loops);
                     if(path=="/slow") await Task.Delay(350,stop.Token);
@@ -251,6 +252,43 @@ partial class Browser
             if(current!=original || !Command(Keys.Control|Keys.Shift|Keys.T,out var reopen)) throw new Exception("Close active tab");
             reopen();await Loaded("/again");
             Report("close active reopen OK");
+            // Only the disposable SMOKE renderer, never a user browser process.
+            var isolated=web!;
+            var exited=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Failed(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2ProcessFailedEventArgs args)
+            {
+                if(args.ProcessFailedKind==Microsoft.Web.WebView2.Core.CoreWebView2ProcessFailedKind.RenderProcessExited)
+                    exited.TrySetResult(true);
+            }
+            isolated.ProcessFailed+=Failed;
+            try
+            {
+                int previous=Volatile.Read(ref reloads);
+                var crash=isolated.CallDevToolsProtocolMethodAsync("Page.crash","{}");
+                await exited.Task.WaitAsync(TimeSpan.FromSeconds(8));
+                await Wait(()=>Volatile.Read(ref reloads)>previous,"automatic reload");
+                await Loaded("/again");
+                await AssertJs("window.inlineRan===true","renderer restarted and document responsive");
+                if(crash.IsFaulted) _=crash.Exception;
+            }
+            finally {isolated.ProcessFailed-=Failed;}
+            await isolated.CallDevToolsProtocolMethodAsync("Network.enable","{}");
+            async Task Offline(bool offline)
+            {
+                await isolated.CallDevToolsProtocolMethodAsync("Network.emulateNetworkConditions",
+                    System.Text.Json.JsonSerializer.Serialize(new{offline,latency=0,downloadThroughput=-1,uploadThroughput=-1}));
+            }
+            try
+            {
+                await Offline(true);
+                Navigate(root+"/offline");
+                await Wait(()=>active is { Loading:false,Failure:not null },"offline");
+            }
+            finally {await Offline(false);}
+            Navigate(root+"/online");
+            await Loaded("/online");
+            Report("offline error and online recovery OK");
+            await CheckLocalTls();
             ClosePage(current,false);
         }
         finally
