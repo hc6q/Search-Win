@@ -204,9 +204,21 @@ partial class Browser
         if (web is not { } c) return;
         using var d = new SaveFileDialog { Filter = "PDF|*.pdf" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            if (!await PrintPdf(c,d.FileName)) MessageBox.Show(this,"Falha ao gerar PDF.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            if (!IsDisposed) MessageBox.Show(this,"Falha ao gerar PDF. Confira o destino e tente novamente.");
+        }
+    }
+
+    static Task<bool> PrintPdf(CoreWebView2 c,string path)
+    {
         var settings=c.Environment.CreatePrintSettings();
         settings.MarginTop=settings.MarginBottom=settings.MarginLeft=settings.MarginRight=.25;
-        if(!await c.PrintToPdfAsync(d.FileName,settings)) MessageBox.Show("Falha ao gerar PDF.");
+        return c.PrintToPdfAsync(path,settings);
     }
     void Hidden()
     {
@@ -334,7 +346,7 @@ partial class Browser
         Toggle(7, "Offer to save passwords", data.Passwords, () => data.Passwords = !data.Passwords);
         Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
         Item(7, "Windows Hello and security keys…", CheckWindowsHello);
-        if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22621,2361))
+        if (HasPasskeySettings())
             Item(7, "Manage passkeys in Windows…", ()=>OpenSignInSettings(true));
         Item(1, "Resource controls · RAM, CPU and bandwidth", ResourcesPanel);
         Item(8, "Clear browsing data and cache", async () =>

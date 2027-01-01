@@ -80,7 +80,14 @@ partial class Browser
                 const limit=setTimeout(()=>resolve(-1),2500);
                 chrome.tts.getVoices(list=>{clearTimeout(limit);resolve(chrome.runtime.lastError ? -1 : list.length);});
             });
-            return {focused,hello,voices};
+            const speech=voices<=0 ? 'no voices' : await new Promise(resolve=>{
+                const limit=setTimeout(()=>{resolve('timeout');chrome.tts.stop();},3500);
+                const finish=status=>{clearTimeout(limit);resolve(status);};
+                chrome.tts.speak('Search',{onEvent:event=>{
+                    if (['end','error','interrupted','cancelled'].includes(event.type)) finish(event.type);
+                }},()=>{if(chrome.runtime.lastError) finish('unavailable');});
+            });
+            return {focused,hello,voices,speech};
             """);
         if (!result.GetProperty("focused").GetBoolean()) throw new Exception("Extension iframe focus failed");
         File.AppendAllText("compatibility.log","Extension capabilities "+result.GetRawText()+Environment.NewLine);

@@ -21,6 +21,20 @@ partial class Browser
         catch (EntryPointNotFoundException) { return null; }
     }
 
+    static bool HasPasskeySettings()
+    {
+        if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22631)) return true;
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)) return false;
+        // Environment.OSVersion often reports revision zero on Windows 11.
+        try
+        {
+            return Microsoft.Win32.Registry.GetValue(
+                @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion","UBR",0) is int update && update>=2361;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        { return false; }
+    }
+
     void OpenSignInSettings(bool passkeys)
     {
         try
