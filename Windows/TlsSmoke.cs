@@ -23,7 +23,7 @@ partial class Browser
             using var server=new TcpListener(IPAddress.Loopback,0);
             server.Start();
             using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            int attempts=0;
+            int attempts=0, requests=0;
             async Task Serve()
             {
                 while(!stop.IsCancellationRequested)
@@ -36,7 +36,10 @@ partial class Browser
                         await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=certificate},stop.Token);
                         var buffer=new byte[1024];
                         if(await tls.ReadAsync(buffer,stop.Token)>0)
+                        {
+                            Interlocked.Increment(ref requests);
                             await tls.WriteAsync("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n<title>TLS accepted</title>"u8.ToArray(),stop.Token);
+                        }
                     }
                     catch(Exception ex) when(ex is IOException or AuthenticationException){}
                 }
@@ -47,18 +50,26 @@ partial class Browser
             void Complete(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs e)
                 => result.TrySetResult(e.IsSuccess?"accepted":e.WebErrorStatus.ToString());
             var core=web!;
+            string detected="";
+            void Certificate(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2ServerCertificateErrorDetectedEventArgs e)
+            {
+                if(e.RequestUri==url) detected=e.ErrorStatus.ToString();
+            }
+            core.ServerCertificateErrorDetected+=Certificate;
             core.NavigationCompleted+=Complete;
             try
             {
                 Navigate(url);
                 string status=await result.Task.WaitAsync(stop.Token);
-                if(attempts==0 || !status.Contains("Certificate") || core.DocumentTitle=="TLS accepted")
-                    throw new Exception("TLS result "+status);
-                File.AppendAllText("compatibility.log",$"EDGE self-signed expired={expired} status={status} overlay={active?.Failure!=null}"+Environment.NewLine);
+                if(attempts==0 || requests!=0 || status=="accepted" || active?.Failure==null ||
+                    (!status.Contains("Certificate") && !detected.Contains("Certificate")) || core.DocumentTitle=="TLS accepted")
+                    throw new Exception($"TLS result {status} detected={detected} attempts={attempts} requests={requests} overlay={active?.Failure!=null}");
+                File.AppendAllText("compatibility.log",$"EDGE self-signed expired={expired} status={status} detected={detected} overlay={active?.Failure!=null}"+Environment.NewLine);
             }
             finally
             {
                 core.NavigationCompleted-=Complete;
+                core.ServerCertificateErrorDetected-=Certificate;
                 stop.Cancel();
                 try {await serving;} catch(OperationCanceledException){}
             }
