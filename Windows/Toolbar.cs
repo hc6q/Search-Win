@@ -118,6 +118,11 @@ partial class Browser
                         e.Graphics.DrawImage(b.Image, new Rectangle((b.Width - size) / 2, (b.Height - size) / 2, size, size));
                     }
                     else InterfaceText.Draw(e.Graphics, b.Text, Font, b.ClientRectangle, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                    if (inactiveActions.Contains(b))
+                    {
+                        using var veil = new SolidBrush(Color.FromArgb(150,b.BackColor));
+                        e.Graphics.FillRectangle(veil,b.ClientRectangle);
+                    }
                     if (pinBadges.TryGetValue(b,out var badge))
                     {
                         using var font = Typography.UI(9f * DeviceDpi / 96,true,GraphicsUnit.Pixel);
@@ -130,14 +135,14 @@ partial class Browser
                         InterfaceText.Draw(e.Graphics,badge,font,rect,textColor,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
                     }
                 };
-                b.Disposed += (_, _) => { pinBadges.Remove(b); badgeColors.Remove(b); badgeTextColors.Remove(b); b.Image?.Dispose(); };
+                b.Disposed += (_, _) => { inactiveActions.Remove(b); pinBadges.Remove(b); badgeColors.Remove(b); badgeTextColors.Remove(b); b.Image?.Dispose(); };
                 pinKeys.Add(b); toolbar.Controls.Add(b);
             }
             var button = pinKeys[i];
             var (id, title) = pins[i];
             if (!Equals(button.Tag, id) || button.AccessibleDescription != session.Profile)
             {
-                button.AccessibleDescription = session.Profile; pinBadges.Remove(button); badgeColors.Remove(button); badgeTextColors.Remove(button);
+                button.AccessibleDescription = session.Profile; inactiveActions.Remove(button); pinBadges.Remove(button); badgeColors.Remove(button); badgeTextColors.Remove(button);
                 button.Image?.Dispose(); button.Image = ReadExtensionIcon(id);
                 button.Tag = id; button.AccessibleName = title;
                 button.Text = title.Length > 0 ? System.Globalization.StringInfo.GetNextTextElement(title) : "•";

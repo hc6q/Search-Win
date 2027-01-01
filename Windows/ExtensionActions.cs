@@ -63,22 +63,70 @@ partial class Browser
     const string ReadAction = """
         const action = chrome.action ?? chrome.browserAction;
         const read = async key => {
-            try { return (await action?.[key]?.({})) || ''; } catch { return ''; }
+            try { return (await action?.[key]?.({})) ?? null; } catch { return null; }
         };
         const [popup,title,badge,background,foreground] = await Promise.all(
             ['getPopup','getTitle','getBadgeText','getBadgeBackgroundColor','getBadgeTextColor'].map(read));
-        return {popup,title,badge,background,foreground};
+        let enabled = null;
+        try { enabled = (await action?.isEnabled?.()) ?? null; } catch {}
+        return {popup,title,badge,background,foreground,enabled};
         """;
 
-    void ShowAction(Form host, string id, string name, JsonElement info)
+    readonly HashSet<SettingButton> inactiveActions = [];
+
+    static Uri? ActionTarget(string id, string path)
     {
+        if (string.IsNullOrWhiteSpace(path) || !Uri.TryCreate(new Uri($"chrome-extension://{id}/"),path,out var target))
+            return null;
+        return ExtensionPages.Owns(target,id) ? target : null;
+    }
+
+    bool ShowAction(Form host, string id, string name, JsonElement info)
+    {
+        // Missing APIs fall back to the manifest. An explicit empty popup
+        // means this action no longer has a panel.
+        var popup = info.GetProperty("popup").GetString();
+        bool inactive = info.GetProperty("enabled").ValueKind==JsonValueKind.False ||
+            (popup!=null && ActionTarget(id,popup)==null);
         var title = info.GetProperty("title").GetString()?.Trim();
         host.Text = title is { Length: >0 and <=128 } && !title.Any(char.IsControl) && title!=name
             ? name+" · "+title : name;
         if (pinKeys.FirstOrDefault(b=>Equals(b.Tag,id)) is {} pin)
         {
-            tip.SetToolTip(pin,host.Text);
-            SetPinBadge(pin,info.GetProperty("badge").GetString(),info.GetProperty("background"),info.GetProperty("foreground"));
+            if (inactive)
+            {
+                inactiveActions.Add(pin);
+                tip.SetToolTip(pin,name+" · Panel unavailable. Click to check again.");
+                SetPinBadge(pin,null,default,default);
+            }
+            else
+            {
+                inactiveActions.Remove(pin);
+                tip.SetToolTip(pin,host.Text);
+                SetPinBadge(pin,info.GetProperty("badge").GetString(),info.GetProperty("background"),info.GetProperty("foreground"));
+            }
+        }
+        if (inactive) host.Close();
+        return !inactive;
+    }
+
+    static async Task<bool> NavigateAction(Form host, CoreWebView2 core, Uri target)
+    {
+        if (core.Source==target.AbsoluteUri) return true;
+        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Loaded(object? sender,CoreWebView2NavigationCompletedEventArgs e) => ready.TrySetResult(e.IsSuccess);
+        void Closed(object? sender,FormClosedEventArgs e) => ready.TrySetResult(false);
+        core.NavigationCompleted+=Loaded;
+        host.FormClosed+=Closed;
+        try
+        {
+            core.Navigate(target.AbsoluteUri);
+            return await ready.Task.WaitAsync(TimeSpan.FromSeconds(8)) && !host.IsDisposed;
+        }
+        finally
+        {
+            host.FormClosed-=Closed;
+            if (!host.IsDisposed) core.NavigationCompleted-=Loaded;
         }
     }
 
@@ -88,6 +136,7 @@ partial class Browser
     {
         var timer = new System.Windows.Forms.Timer { Interval=650 };
         var previous = initial.GetRawText();
+        string? lastPopup = initial.GetProperty("popup").GetString();
         bool Active() => !host.IsDisposed && extensionPopup==host && SameProfile(profile);
         host.FormClosed += (_,_)=>timer.Dispose();
         timer.Tick += async (_,_) =>
@@ -100,7 +149,19 @@ partial class Browser
                 if (!Active()) return;
                 if (previous!=next.GetRawText())
                 {
-                    ShowAction(host,id,name,next);
+                    if (!ShowAction(host,id,name,next)) return;
+                    // A title or badge update must not reset an in-panel form.
+                    if (next.GetProperty("popup").GetString() is {} path && path != lastPopup &&
+                        ActionTarget(id,path) is {} target)
+                    {
+                        if (!await NavigateAction(host,core,target))
+                        {
+                            if (Active()) host.Close();
+                            return;
+                        }
+                        if (!Active()) return;
+                        lastPopup=path;
+                    }
                     previous=next.GetRawText();
                 }
                 timer.Start();

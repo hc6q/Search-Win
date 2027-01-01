@@ -694,6 +694,39 @@ partial class Browser
             return report;
             """);
         File.AppendAllText("compatibility.log","Dynamic action APIs "+actionState.GetRawText()+Environment.NewLine);
+        if (ActionTarget(extension.Id,"https://example.org/panel.html")!=null ||
+            ActionTarget(extension.Id,"chrome-extension://"+new string('a',32)+"/panel.html")!=null ||
+            ActionTarget(extension.Id,"")!=null || ActionTarget(extension.Id,"side.html")!=pages.Side)
+            throw new Exception("Dynamic panel ownership");
+        if (actionState.GetProperty("popup").GetBoolean() && actionState.GetProperty("disabled").GetBoolean() &&
+            actionState.GetProperty("enabled").GetBoolean())
+        {
+            await OpenExtensions(pinKeys[0],extension.Id);
+            var liveHost = extensionPopup ?? throw new Exception("Missing action host");
+            var liveCore = liveHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'side.html'});return true;");
+            await WaitFor(()=>liveCore.DocumentTitle=="Side panel");
+            if (extensionPopup!=liveHost || liveHost.Opacity!=1) throw new Exception("Action host replaced");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'panel.html'});return true;");
+            await WaitFor(()=>liveCore.DocumentTitle=="Panel");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.disable();return true;");
+            await WaitFor(()=>extensionPopup==null);
+            if (!inactiveActions.Contains(pinKeys[0])) throw new Exception("Missing inactive action indicator");
+            await OpenExtensions(pinKeys[0],extension.Id);
+            if (extensionPopup!=null) throw new Exception("Disabled action reopened");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.enable();return true;");
+            await OpenExtensions(pinKeys[0],extension.Id);
+            if (extensionPopup==null || inactiveActions.Contains(pinKeys[0])) throw new Exception("Action did not recover");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:''});return true;");
+            await WaitFor(()=>extensionPopup==null);
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'panel.html'});return true;");
+            await OpenExtensions(pinKeys[0],extension.Id);
+            if (extensionPopup==null || inactiveActions.Contains(pinKeys[0])) throw new Exception("Panel did not recover");
+            extensionPopup.Close();
+            if (await storage.ExecuteScriptAsync("document.querySelector('#draft')?.value")!="\"Pending edits\"")
+                throw new Exception("Action switch lost options edits");
+            File.AppendAllText("compatibility.log","Live panel changes, disable, enable, removal, recovery and options state OK"+Environment.NewLine);
+        }
         var backup = await ReadPreferences(storage,extension.Id);
         if (!PortableSettings.BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !PortableSettings.BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");

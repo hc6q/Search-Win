@@ -112,6 +112,8 @@ partial class Browser
             popupAddress = null;
         };
         host.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.Close(); };
+        // Keep the declared panel out of sight until the action has been checked.
+        if (!settings && !lite) host.Opacity=0;
         host.Show(this);
         try
         {
@@ -140,27 +142,23 @@ partial class Browser
                     {
                         var info = await ExtensionValue(view.CoreWebView2,id,ReadAction);
                         if (host.IsDisposed || !SameProfile(name)) return;
-                        ShowAction(host,id,extension.Name,info);
-                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info);
-                        var popup = info.GetProperty("popup");
-                        if (!host.IsDisposed && !string.IsNullOrWhiteSpace(popup.GetString()) &&
-                            Uri.TryCreate(new Uri($"chrome-extension://{id}/"),popup.GetString(),out var updated) &&
-                            updated != page && ExtensionPages.Owns(updated,id))
+                        if (!ShowAction(host,id,extension.Name,info)) return;
+                        if (info.GetProperty("popup").GetString() is {} path &&
+                            ActionTarget(id,path) is {} updated && updated != page)
                         {
-                            var core = view.CoreWebView2;
-                            var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                            void Loaded(object? sender,CoreWebView2NavigationCompletedEventArgs e) => ready.TrySetResult(e.IsSuccess);
-                            core.NavigationCompleted += Loaded;
-                            try
+                            if (!await NavigateAction(host,view.CoreWebView2,updated))
                             {
-                                core.Navigate(updated.AbsoluteUri);
-                                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(8)) || host.IsDisposed) return;
+                                if (!host.IsDisposed) host.Close();
+                                return;
                             }
-                            finally { if (!host.IsDisposed) core.NavigationCompleted -= Loaded; }
                         }
+                        if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
+                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info);
                     }
                     catch (Exception) when (!host.IsDisposed) { /* Keep the declared popup on older runtimes. */ }
                 }
+                if (host.IsDisposed) return;
+                if (!lite) host.Opacity=1;
                 if (lite) await LitePanel(view.CoreWebView2, page, source);
                 if (host.IsDisposed) return;
                 var resized = false;
@@ -324,6 +322,7 @@ partial class Browser
         {
             if (browser.SameProfile(name) && browser.pinKeys.FirstOrDefault(pin=>Equals(pin.Tag,id)) is {} button)
             {
+                browser.inactiveActions.Remove(button);
                 browser.SetPinBadge(button,null,default,default);
                 browser.tip.SetToolTip(button,button.AccessibleName);
             }
