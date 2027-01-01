@@ -613,6 +613,7 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
+        await CheckExtensionFrame(storage,extension.Id);
         var caps45=await storage.ExecuteScriptAsync("({tts:typeof chrome.tts?.speak==='function',webAuthn:typeof PublicKeyCredential==='function',secure:isSecureContext})");
         File.AppendAllText("compatibility.log","Extension APIs "+caps45+Environment.NewLine);
         await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit',UI:{Editor:{ShowMinimap:true,privateField:'omit',display:{theme:'omit'}}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
@@ -705,6 +706,7 @@ partial class Browser
         library.Replacements.Clear();
         await InstallReplacements(current,active);
         File.AppendAllText("compatibility.log","Text expansion in isolated WebView2 world OK"+Environment.NewLine);
+        await CheckWebAuthn(web);
         foreach(var corner in corners){
             var cornerHit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");

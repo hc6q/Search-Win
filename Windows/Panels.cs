@@ -333,6 +333,9 @@ partial class Browser
         });
         Toggle(7, "Offer to save passwords", data.Passwords, () => data.Passwords = !data.Passwords);
         Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
+        Item(7, "Windows Hello and security keys…", CheckWindowsHello);
+        if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22621,2361))
+            Item(7, "Manage passkeys in Windows…", ()=>OpenSignInSettings(true));
         Item(1, "Resource controls · RAM, CPU and bandwidth", ResourcesPanel);
         Item(8, "Clear browsing data and cache", async () =>
         {
