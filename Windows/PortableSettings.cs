@@ -35,17 +35,20 @@ internal static class PortableSettings
     // ambiguous outside a theme. Do not include CSS, URL lists or presets.
     internal static readonly string[] ThemeFields = [
         "mode", "engine", "darkSchemeBackgroundColor", "darkSchemeTextColor",
-        "lightSchemeBackgroundColor", "lightSchemeTextColor"
+        "lightSchemeBackgroundColor", "lightSchemeTextColor",
+        "selectionColor", "scrollbarColor", "styleSystemControls"
     ];
 
     static bool Allowed(string parent,string key,JsonElement value)
     {
         if (PortableKeys.Contains(key)) return true;
         if (parent is not ("theme" or "Theme") || !ThemeFields.Contains(key)) return false;
+        if (key=="styleSystemControls") return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
         if (key=="mode") return value.ValueKind==JsonValueKind.Number && value.TryGetInt32(out int mode) && mode is 0 or 1;
         if (value.ValueKind!=JsonValueKind.String) return false;
         string text=value.GetString()!;
         if (key=="engine") return text is "dynamicTheme" or "cssFilter" or "svgFilter" or "staticTheme";
+        if ((key is "selectionColor" or "scrollbarColor") && (text is "" or "auto")) return true;
         return text.Length==7 && text[0]=='#' && text.Skip(1).All(Uri.IsHexDigit);
     }
 

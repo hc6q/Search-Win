@@ -63,7 +63,7 @@ partial class Browser
                     if (parent==='theme' || parent==='Theme') {
                         for (const key of themeNames) {
                             const value=source[key];
-                            if (typeof value==='number' || (typeof value==='string' && value.length<=32))
+                            if (typeof value==='boolean' || typeof value==='number' || (typeof value==='string' && value.length<=32))
                                 result[key]=value;
                         }
                     }

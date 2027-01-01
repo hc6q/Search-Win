@@ -72,6 +72,11 @@ void Check(bool ok, string name)
     Check(omissions==4 && !theme.GetRawText().Contains("private"),"exclude CSS, site list and unrelated mode");
     Check(PortableSettings.BackupKeys(theme).SequenceEqual(["theme.mode","theme.engine","theme.lightSchemeTextColor"]),"theme-specific names");
     Reject("""{"theme":{"engine":"unrecognized","mode":2,"darkSchemeBackgroundColor":"#zzzzzz"}}""");
+    var controls = PortableSettings.Normalize(id,Parse("""{"settings":{"Theme":{"styleSystemControls":false,"selectionColor":"auto","scrollbarColor":"#Ab1384"}}}"""),true,out _);
+    Check(PortableSettings.BackupKeys(controls).SequenceEqual(["settings.Theme.styleSystemControls","settings.Theme.selectionColor","settings.Theme.scrollbarColor"]),"nested control colors");
+    Reject("""{"selectionColor":"auto","styleSystemControls":true,"scrollbarColor":"#000000"}""");
+    Reject("""{"theme":{"styleSystemControls":"true","scrollbarColor":"url(bad)","selectionColor":"#xyzxyz"}}""");
+    Reject("""{"theme":{"lightSchemeTextColor":"auto","darkSchemeTextColor":""}}""");
     var unavailable = PortableSettings.Normalize(id,Parse("""{"extensionId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","preferences":{"theme":"light"},"syncUnavailable":true}"""),false,out _);
     Check(unavailable.GetProperty("syncUnavailable").GetBoolean(),"retain unavailable sync warning");
     Reject(raw.GetRawText(),false);
