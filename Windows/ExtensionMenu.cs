@@ -22,7 +22,6 @@ partial class Browser
                 inactiveActions.Remove(button);
                 tip.SetToolTip(button,button.AccessibleName);
                 SetPinBadge(button,null,default,default);
-                button.Invalidate();
             }
         }
         if (extensionPopup != null && (current != popupTab || current.Private || current.Url != popupAddress))
@@ -189,7 +188,11 @@ partial class Browser
                     try
                     {
                         var url = source?.Source;
-                        var tabId = url == popupAddress && session.Tabs.Count(t=>t.Url==url)==1
+                        var unique = url == popupAddress && !session.Tabs.Any(t=>t!=popupTab && !t.Private && t.Url==url) &&
+                            !Program.Open.Any(window => window!=this &&
+                            !window.IsDisposed && window.session.Profile.Equals(name,StringComparison.OrdinalIgnoreCase) &&
+                            window.session.Tabs.Any(t=>t!=popupTab && !t.Private && t.Url==url));
+                        var tabId = unique
                             ? await ActionTab(view.CoreWebView2,id,url) : null;
                         if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
                         var readAction = ReadAction(tabId);

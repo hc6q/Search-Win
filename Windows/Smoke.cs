@@ -1243,6 +1243,7 @@ partial class Browser
         if (openedOptions.FormBorderStyle != FormBorderStyle.Sizable) throw new Exception("Wrong extension command");
         openedOptions.Close();
         await OpenPageMenu();
+        bool scopedAvailable = false;
         using (var host = new Form())
         {
             host.Show(this);
@@ -1262,8 +1263,26 @@ partial class Browser
             {
                 var scoped = await ExtensionValue(check.CoreWebView2,extension.Id,ReadAction(resolved));
                 if (scoped.GetProperty("popup").GetString()!=pages.Side!.AbsoluteUri) throw new Exception("Wrong scoped popup");
+                scopedAvailable = true;
                 File.AppendAllText("compatibility.log","Scoped panel OK"+Environment.NewLine);
             }
+        }
+        if (scopedAvailable)
+        {
+            async Task VerifyPanel(string title)
+            {
+                await OpenExtensions(this,extension.Id);
+                var panel = extensionPopup ?? throw new Exception("Missing toolbar panel");
+                var shown = panel.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+                await WaitFor(()=>shown.DocumentTitle==title);
+                panel.Close();
+            }
+            await VerifyPanel("Side panel");
+            var duplicate = new Page { Url=current.Url };
+            session.Tabs.Add(duplicate);
+            try { await VerifyPanel("Panel"); }
+            finally { session.Tabs.Remove(duplicate); }
+            File.AppendAllText("compatibility.log","Toolbar scoped action and duplicate fallback OK"+Environment.NewLine);
         }
         await extension.EnableAsync(false);
         using (var disabled = Popup())

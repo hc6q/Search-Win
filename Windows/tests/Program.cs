@@ -9,6 +9,17 @@ void Check(bool ok, string name)
     count++;
 }
 {
+    int? MatchActionTab(string json, string url="https://fixture.test/") =>
+        ActionScope.Match(url,System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(json));
+    Check(MatchActionTab("""[[8,"https://other.test/"],[42,"https://fixture.test/"]]""")==42,"exact tab");
+    Check(MatchActionTab("""[[8,"https://fixture.test/"],[42,"https://fixture.test/"]]""")==null,"duplicate addresses");
+    Check(MatchActionTab("""[[8,"https://fixture.test/#other"]]""")==null,"different fragment");
+    Check(MatchActionTab("""[[8,"https://fixture.test/?q=2"]]""")==null,"different query");
+    Check(MatchActionTab("""[[-1,"https://fixture.test/"]]""")==null,"invalid tab id");
+    Check(MatchActionTab("""[[8,"file:///local"]]""","file:///local")==null,"no local files");
+    Check(MatchActionTab("""[[8,null]]""")==null && MatchActionTab("[]")==null,"hidden tabs");
+}
+{
     var profile = System.Text.Json.JsonSerializer.Deserialize<Library>("{}")!;
     Check(profile.PopupSizes.Count == 0, "legacy profile has no sizes");
     profile.PopupSizes["a"] = new PopupSize(384,278,true);

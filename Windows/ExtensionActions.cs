@@ -72,26 +72,31 @@ partial class Browser
                     .map(t=>[t.id,t.url]);
             } catch { return []; }
             """);
-        int? found = null;
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (row[1].GetString()!=url) continue;
-            if (found!=null) return null;
-            found = row[0].GetInt32();
-        }
-        return found;
+        return ActionScope.Match(url,rows);
     }
 
     static string ReadAction(int? tabId) => $$"""
         const scope = {{(tabId is int tab ? JsonSerializer.Serialize(new {tabId=tab}) : "{}")}};
         const action = chrome.action ?? chrome.browserAction;
         const read = async key => {
-            try { return (await action?.[key]?.(scope)) ?? null; } catch { return null; }
+            if (scope.tabId!=null) {
+                try {
+                    const scoped = await action?.[key]?.(scope);
+                    if (scoped!=null) return scoped;
+                } catch {}
+            }
+            try { return (await action?.[key]?.({})) ?? null; } catch { return null; }
         };
         const [popup,title,badge,background,foreground] = await Promise.all(
             ['getPopup','getTitle','getBadgeText','getBadgeBackgroundColor','getBadgeTextColor'].map(read));
         let enabled = null;
-        try { enabled = (await action?.isEnabled?.(...(scope.tabId==null ? [] : [scope.tabId]))) ?? null; } catch {}
+        if (scope.tabId!=null) {
+            try { enabled = await action?.isEnabled?.(scope.tabId); } catch {}
+        }
+        if (enabled==null) {
+            enabled = null;
+            try { enabled = (await action?.isEnabled?.()) ?? null; } catch {}
+        }
         const doc = document.scrollingElement;
         const overflow = doc && (doc.scrollWidth > doc.clientWidth + 16 || doc.scrollHeight > doc.clientHeight + 16);
         return {popup,title,badge,background,foreground,enabled,overflow};
