@@ -4,6 +4,7 @@
 
 ## Alpha 50 · Painéis dinâmicos e temas de extensões
 
+- O Search lembra o tamanho do painel por perfil e extensão. Ao trocar de página, o painel se ajusta ao conteúdo até você redimensioná-lo manualmente. Para voltar ao ajuste automático, use **Reset panel size** no menu da extensão.
 - Quando uma extensão compatível troca o painel global, o Search acompanha a mudança na janela aberta. Somente páginas do mesmo ID são aceitas.
 - Se a extensão desativar a ação ou remover o painel, a janela fecha e o ícone fixado fica esmaecido. Clique novamente para consultar o estado atual. O botão direito continua permitindo abrir as opções e gerenciar a extensão.
 - Em **Extensions → escolha a extensão → Import preferences…**, os grupos `theme` e `Theme` aceitam modo claro ou escuro, mecanismos de tema reconhecidos e quatro cores de esquema no formato `#RRGGBB`. A importação genérica não inclui CSS, listas de sites ou predefinições completas.
@@ -14,17 +15,19 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho 
 
 ### Verificações da Alpha 50
 
-As 466 verificações locais incluem validação de modos, cores e mecanismos de tema. No Windows, a extensão de teste trocou o painel sem substituir a janela e passou pelos cenários de desativação, reativação, remoção do painel e recuperação. O texto pendente em Opções foi preservado. O teste também restaurou somente os campos de tema selecionados, preservando o CSS já presente no destino. A estrutura de tema foi simulada, sem validar uma versão comercial específica do Dark Reader.
+As 469 verificações locais incluem leitura de perfis antigos, persistência de tamanhos, isolamento de perfis e validação de modos, cores e mecanismos de tema. No Windows, a extensão de teste trocou o painel sem substituir a janela e passou pelos cenários de desativação, reativação, remoção do painel e recuperação. O texto pendente em Opções foi preservado. O teste também restaurou somente os campos de tema selecionados, preservando o CSS já presente no destino. A estrutura de tema foi simulada, sem validar o Dark Reader real.
 
-[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53136410426) · [Instalador e atualização da Alpha 49](https://github.com/hc6q/Search-Win/actions/runs/53136519393)
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53137097734) · [Instalador e atualização da Alpha 49](https://github.com/hc6q/Search-Win/actions/runs/53137416644)
+
+O instalador passou nos testes de arraste, cancelamento, reinstalação, atualização com restauração da aba e preservação da sessão após desinstalar. A [conferência dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53137743634) validou o SHA-256 do instalador e dos dois ZIPs. O atualizador reconheceu a Alpha 50 no feed público e conferiu o instalador baixado.
 
 ### Comparação dos painéis
 
-O [Search original](https://github.com/hc6q/Search-Win/blob/main/Sources/Search/ExtensionPopup.swift) guarda o tamanho por extensão e usa 360 × 240 pontos na primeira abertura. O port usa uma janela redimensionável, normalmente iniciada com 410 × 535 unidades lógicas e ajustada ao conteúdo. Os dois limitam o tamanho a 800 × 600. O mínimo de 260 × 150 no Windows ainda difere do original e a troca dinâmica de página mantém o tamanho atual. A comparação é do código de dimensionamento. Não houve comparação pixel a pixel em monitores físicos.
+O [Search original](https://github.com/hc6q/Search-Win/blob/main/Sources/Search/ExtensionPopup.swift) guarda o tamanho por extensão e usa 360 × 240 pontos na primeira abertura. O Windows agora inicia painéis comuns com as mesmas dimensões lógicas e mantém o tratamento específico do uBlock Origin Lite. O limite de 800 × 600 também coincide. O mínimo automático de 260 × 150 no Windows ainda difere. O teste no WebView2 simulou um redimensionamento para 384 × 278 e confirmou que a medida permaneceu após a navegação e a reabertura. Não houve comparação pixel a pixel em monitores físicos.
 
 ### Próximas etapas
 
-1. Guardar o tamanho do painel por perfil e extensão. Reavaliar o tamanho quando o conteúdo carregar ou mudar, respeitando o redimensionamento manual e a área útil em cada escala.
+1. Ajustar painéis que alteram o conteúdo depois do carregamento sem navegar. Validar o ajuste em escalas diferentes e preservar a escolha manual.
 2. Ampliar a cobertura de ações específicas por aba e de formatos de backup. Conferir vídeo, saída da tela cheia e escala em dois monitores físicos.
 3. Validar com Windows Hello configurado, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
