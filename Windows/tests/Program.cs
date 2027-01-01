@@ -457,4 +457,31 @@ ImportTests.Run(Check);
     activePage.Private=true;
     Check(Find("exact").Length==0 && Find("issues").Length==0 && Find("hidden").Length==1,"Private search");
 }
+{
+    var activePage=new Page();
+    var win=new Session{Tabs=[activePage]};
+    var library=new Library();
+    foreach(var host in new[]{"\u0430pple.test","xn--pple-43d.test","shop.bücher.test"})
+    {
+        string expected=host.StartsWith("shop.")?"shop.xn--bcher-kva.test":"xn--pple-43d.test";
+        var tab=new Page{Title="Trusted brand",Url=$"https://{host}/path?x=1#section"};
+        win.Tabs.Add(tab);
+        AddressResult Result()=>AddressResult.Find("Trusted",win,activePage,library).Single();
+        var hit=Result();
+        Check(hit.ToString()==expected && hit.Detail=="Switch to Tab","IDN visible on tab suggestion");
+        Check(hit.Tab==tab && hit.Link.Url==tab.Url,"IDN destination intact");
+        win.Tabs.Remove(tab);
+        var entry=new Link(tab.Title,tab.Url){Visits=20};
+        library.Bookmarks.Add(entry);
+        Check(Result().Detail==expected,"IDN bookmark detail");
+        library.Bookmarks.Clear();
+        library.History.Add(entry);
+        Check(Result().Detail==expected,"IDN history detail");
+        Check(new FrequentSites().Match(expected[..1],library,false)==null,"No automatic IDN completion");
+        library.History.Clear();
+    }
+    var ascii=new Page{Title="Ordinary tab",Url="https://prefix-xn--label.test/"};
+    win.Tabs.Add(ascii);
+    Check(AddressResult.Find("Ordinary",win,activePage,library).Single().ToString()==ascii.Title,"ASCII title preserved");
+}
 Console.WriteLine($"{count} assertions passed");

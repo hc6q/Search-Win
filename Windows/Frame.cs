@@ -283,7 +283,7 @@ partial class Browser
             var muted=Surface.Gray(paper.GetBrightness()<.5?169:108);
             Symbols.Draw(e.Graphics,hit?.Icon??"search",new Rectangle(Px(14),e.Bounds.Top+Px(10),Px(16),Px(16)),muted);
             const TextFormatFlags flags=TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter;
-            string detail=hit==null?"":hit.Tab!=null?"Switch to Tab":Address.Host(hit.Link.Url);
+            string detail=hit?.Detail??"";
             int width=detail==""?0:Math.Min(e.Bounds.Width/3,InterfaceText.Width(e.Graphics,detail,Font)+Px(5));
             var line=new Rectangle(Px(41),e.Bounds.Top,e.Bounds.Width-Px(67)-width,e.Bounds.Height);
             InterfaceText.Draw(e.Graphics,item?.ToString(),Font,line,ink,flags);

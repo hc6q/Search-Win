@@ -1051,6 +1051,14 @@ partial class Browser
         UndoGroup();
         if(searchTab.Group!="")throw new Exception("Undo address group move");
         loadedTab.Group="";
+        var idnTab=new Page{Title="Sample storefront",Url="https://\u0430pple.test/",Profile=current.Profile,Space=current.Space};
+        session.Tabs.Add(idnTab);
+        FocusAddress();input.Text="sample storefront";
+        if(!matches.Visible || matches.Items[0] is not AddressResult idnHit || idnHit.Tab!=idnTab ||
+            idnHit.ToString()!="xn--pple-43d.test" || idnHit.Detail!="Switch to Tab")
+            throw new Exception("IDN tab label hidden");
+        session.Tabs.Remove(idnTab);
+        File.AppendAllText("compatibility.log","EDGE IDN tab suggestion exposes ASCII host OK"+Environment.NewLine);
         FocusAddress();input.Text="loacl";
         if(!matches.Visible || matches.Items.Count<3 || matches.Items[0] is not AddressResult hit || hit.Tab!=loadedTab)
             throw new Exception("Local tab suggestions");
