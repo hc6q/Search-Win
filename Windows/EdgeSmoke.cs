@@ -318,14 +318,24 @@ partial class Browser
                     isolated.NavigationStarting-=Start;
                     isolated.NavigationCompleted-=Done;
                 }
-                Navigate(root+"/online");await Loaded("/online");
+                Navigate(root+path+"-return");await Loaded(path+"-return");
             }
-            await AssertJs("""
-                (()=>{
-                    for(let i=0;i<250;i++) history.pushState({i},'','#item'+i);
-                    return location.hash==='#item249' && history.state.i===249;
-                })()
-                ""","250 history pushes");
+            // A burst may be rate-limited by the engine. Record the accepted
+            // tail and check address agreement before a separate paced run.
+            await isolated.ExecuteScriptAsync("for(let i=0;i<250;i++)history.pushState({i},'','#burst'+i)");
+            string tail=await isolated.ExecuteScriptAsync("history.state.i");
+            if(!int.TryParse(tail,out int index) || index<0 || index>249) throw new Exception("History burst state");
+            await Wait(()=>current.Url==root+"/data-return#burst"+index,"history burst address");
+            Report("250 pushState burst last index="+index);
+            Navigate(root+"/online");await Loaded("/online");
+            for(int batch=0;batch<2;batch++)
+            {
+                await Task.Delay(10500);
+                int first=batch*125;
+                await isolated.ExecuteScriptAsync($"for(let i={first};i<{first+125};i++)history.pushState({{i}},'','#item'+i)");
+                await Wait(()=>current.Url==root+"/online#item"+(first+124),"history batch");
+            }
+            await AssertJs("location.hash==='#item249' && history.state.i===249","250 paced history pushes");
             await Wait(()=>current.Url==root+"/online#item249","long history address");
             isolated.GoBack();
             await Wait(()=>current.Url==root+"/online#item248","long history back");
