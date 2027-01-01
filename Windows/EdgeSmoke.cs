@@ -433,6 +433,9 @@ partial class Browser
             isolated.GoForward();
             await Wait(()=>current.Url==root+"/online#item249","long history forward");
             Report("long history tail back and forward OK");
+            Navigate(root+"/worker/page");
+            await Loaded("/worker/page");
+            await http.CheckWorker(isolated);
             await CheckLocalTls();
             ClosePage(current,false);
         }
