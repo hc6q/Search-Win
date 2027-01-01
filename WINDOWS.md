@@ -6,6 +6,8 @@ A [Alpha 1 publicada](https://github.com/hc6q/Search-Win/releases/tag/windows-v0
 
 Em **Settings → Appearance → Window buttons on the right**, mova os botões de minimizar, maximizar e fechar para o canto superior direito. Desative a opção para voltar à posição original.
 
+Dê dois cliques na área livre da barra superior para maximizar a janela ou voltar ao tamanho anterior. Para usar a tela inteira e ocultar as barras, pressione **F11**.
+
 Para escolher uma impressora pelo diálogo do Windows, abra uma página e use **File → Print via Windows…**. **Ctrl+P** abre a prévia do navegador. Para salvar o documento sem usar uma impressora, escolha **File → Export as PDF…**.
 
 Com um vídeo em tela cheia, pressione **Esc** para voltar à página. Se você ativou **F11** antes de ampliar o vídeo, o navegador permanece em tela cheia até você pressionar **F11** novamente. Mudar de aba encerra a tela cheia do player.

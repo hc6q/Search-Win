@@ -1,6 +1,29 @@
-# Search para Windows · Alpha 56
+# Search para Windows · Alpha 57
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.56) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.57) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 57 · Duplo clique na barra superior
+
+Dê dois cliques na área livre ao lado das abas para maximizar a janela. Repita para voltar ao tamanho e à posição anteriores. O arraste começa quando o ponteiro ultrapassa a distância definida pelo Windows. Para ocultar as barras e entrar em tela cheia, use **F11**.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 57
+
+- A [execução no Windows](https://github.com/hc6q/Search-Win/actions/runs/53194789973) passou com 501 verificações e testes de interface em `425951b`. O teste enviou mensagens de clique e duplo clique à área livre da faixa de abas com os controles à esquerda e à direita. A janela maximizou e recuperou as dimensões e a posição originais sem entrar no modo F11. Não houve teste físico de toque ou arraste da janela.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53194795718) passou nos testes de atualização da Alpha 56 com restauração da aba, reinstalação, desinstalação com preservação da sessão, cancelamento e instalação por arraste.
+- Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53195130535) conferem no GitHub e após o download. Ambos os ZIPs passaram na verificação de integridade e contêm os quatro pesos originais da Inter. O atualizador reconheceu a Alpha 57 no feed público e validou o instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53195235767) também passou.
+
+### Seleção de vários arquivos
+
+Depois da publicação, o [teste em `8f4297b`](https://github.com/hc6q/Search-Win/actions/runs/53195245735) selecionou dois arquivos pelo diálogo do Windows, incluindo um nome com espaço. Ao reabrir o seletor e cancelar, o WebView2 disparou o evento de cancelamento e manteve os nomes e tamanhos dos dois anexos no formulário local. Nenhum arquivo foi enviado pela rede. A alteração ficou restrita aos testes.
+
+### Próximas etapas
+
+1. Testar o duplo toque físico na barra superior e a saída de impressão com impressora configurada.
+2. Validar a transição de vídeo e painéis entre monitores físicos com escalas diferentes, a tecla Esc física e a reprodução com DRM.
+3. Verificar Windows Hello, chave USB, vozes instaladas e preenchimento com dados sintéticos. A assinatura digital continua pendente.
 
 ## Alpha 56 · Impressão pelo Windows
 
@@ -19,12 +42,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 ### Teclado e vídeo
 
 Após a publicação, o [teste em `8d53a3b`](https://github.com/hc6q/Search-Win/actions/runs/53193970943) usou `SendKeys` no Windows com o player em foco. Esc encerrou a tela cheia do vídeo e preservou o F11 quando o navegador já estava nesse modo. O teste confirmou o retorno às dimensões originais sem chamar diretamente o comando do Search. A entrada foi simulada pelo sistema, sem teclado físico.
-
-### Próximas etapas
-
-1. Ampliar o teste de seleção de arquivos para vários anexos e verificar se cancelar uma nova escolha preserva uma seleção já feita. Testar a saída de impressão com impressora configurada.
-2. Validar a transição de vídeo e painéis entre monitores físicos com escalas diferentes, a tecla Esc física e a reprodução com DRM.
-3. Verificar Windows Hello, chave USB, vozes instaladas e preenchimento com dados sintéticos. A assinatura digital continua pendente.
 
 ## Alpha 55 · Vídeo em tela cheia
 
