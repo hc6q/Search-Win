@@ -1084,6 +1084,7 @@ partial class Browser
         if (current.Url != "https://fixture.test/index.html" || editingTop) throw new Exception("Toolbar navigation");
         data.Toolbar=hadToolbar; LayoutFrame();
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
+        await VerifyVideoFullscreen();
         var oldTheme=data.Theme;
         data.Theme="Escuro"; Theme();
         var siteTab=current;
