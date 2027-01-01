@@ -226,7 +226,7 @@ Se uma versão anterior ficou parada em `accounts.google.com/gsi/transform`, fec
 
 O Search lembra o tamanho do painel por perfil e extensão. Ao trocar de página, o painel se ajusta ao conteúdo até você redimensioná-lo manualmente. Para voltar ao ajuste automático, use **Reset panel size** no menu da extensão.
 
-Ao abrir o painel de uma extensão fixada, o Search consulta o título e o contador global da ação. O contador representa a última leitura do painel. A API de cada extensão e o WebView2 determinam os recursos disponíveis. Não há atualização contínua ou contador individual por aba. Links de opções declaradas em painéis laterais podem abrir uma janela de configuração separada.
+Na Alpha 52, ao abrir uma extensão, o Search procura uma única aba com o endereço completo entre as que a extensão já pode ver. Se a identificação for ambígua ou indisponível, usa a ação geral. O painel aberto acompanha mudanças de título, contador, disponibilidade e página. Ao mudar de aba ou endereço, o Search limpa os indicadores anteriores. A consulta para quando o painel fecha. O uBlock Origin Lite conserva sua integração específica. Links de opções declaradas em painéis laterais podem abrir uma janela de configuração separada.
 
 A seleção das abas e os realces de configurações respeitam as opções de animação e alto contraste do Windows. As transições param quando terminam. Os testes web são executados somente na compilação de laboratório, separada da versão distribuída.
 

@@ -1,6 +1,28 @@
-# Search para Windows · Alpha 51
+# Search para Windows · Alpha 52
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.51) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.52) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 52 · Ações e preferências de extensões
+
+- Ao abrir uma extensão, o Search consulta o painel, título, contador e disponibilidade para a aba atual quando há uma única correspondência exata entre as páginas visíveis à extensão. Em caso de duplicidade ou falta de permissão, usa a ação geral. O uBlock Origin Lite mantém sua integração própria.
+- Os ícones de extensões fixadas deixam de mostrar contadores, títulos e estados de outra aba ao trocar de página.
+- Em **Extensions → escolha a extensão → Import preferences…**, você pode selecionar as cores de destaque e da barra de rolagem e a aparência dos controles do sistema nos grupos de tema compatíveis. Campos fora da seleção permanecem como estavam no destino.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, salve seu trabalho e abra **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Evidências da Alpha 52
+
+- [Testes do Windows em `34c100f`](https://github.com/hc6q/Search-Win/actions/runs/53163971750) passaram com 501 verificações. A extensão de teste definiu outro painel para a aba que recebeu o clique direito. O comando da barra de ferramentas abriu esse painel. Com outra aba de mesmo endereço na sessão, abriu o padrão. Também passaram o login simulado e a restauração nativa do uBlock Origin Lite.
+- A identificação considera o endereço HTTP ou HTTPS completo, inclusive parâmetros e fragmento. O Search compara localmente as URLs já visíveis à extensão. Os indicadores são consultados ao abrir o painel e enquanto ele permanece aberto. A compatibilidade depende das APIs oferecidas pelo WebView2 e das permissões existentes. Identificar de forma independente duas abas idênticas segue pendente.
+- [Instalador](https://github.com/hc6q/Search-Win/actions/runs/53163975808) validado na atualização da Alpha 51 com reabertura e restauração de aba. Também passaram reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- [SHA-256 e integridade dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53164326013) conferidos no GitHub e após o download. O código do atualizador reconheceu a Alpha 52 no feed público e validou o arquivo do instalador. Os dois ZIPs contêm os quatro pesos originais da Inter.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53164474047) passou. Depois da publicação, [o teste adicional em `578635a`](https://github.com/hc6q/Search-Win/actions/runs/53164537471) carregou duas páginas com a mesma URL em dois controles WebView2 do mesmo perfil. O Search recusou a associação ambígua. Quando o segundo controle navegou para outra página, recuperou o ID original. O commit acrescentou apenas o teste.
+
+### Próximas etapas
+
+1. Verificar as mudanças de contador, título e disponibilidade por aba durante a troca de painel. Validar a importação de preferências com extensões reais além do uBlock Origin Lite.
+2. Conferir o posicionamento dos painéis e a saída da tela cheia em monitores físicos com escalas diferentes.
+3. Validar Windows Hello, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo segue pendente.
 
 ## Alpha 51 · Painéis de extensões
 
@@ -23,12 +45,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, s
 Em [c64ffe8](https://github.com/hc6q/Search-Win/commit/c64ffe8), a restauração seletiva reconhece `styleSystemControls`, `selectionColor` e `scrollbarColor` dentro de `theme` ou `Theme`. O primeiro aceita apenas booleanos. As duas cores aceitam `#RRGGBB`, `auto` ou uma string vazia. A seleção de campos preserva a cor da barra de rolagem e o CSS do destino quando esses campos ficam de fora. Os [testes no Windows](https://github.com/hc6q/Search-Win/actions/runs/53156451209) passaram com 494 verificações e uma extensão de teste. Ainda falta validar esses campos no Dark Reader real.
 
 O [teste do menu de contexto](https://github.com/hc6q/Search-Win/actions/runs/53156881829) em `ac89461` confirmou que a extensão recebeu um ID de aba, que a URL coincidiu com a página clicada, que `chrome.tabs.get` encontrou a mesma página e que `chrome.action.getPopup` aceitou o ID e retornou o painel padrão. O registro contém apenas quatro booleanos. A extensão de teste tinha permissão para o endereço local. Isso ainda não demonstra que duas abas com o mesmo endereço e painéis diferentes possam ser distinguidas a partir da barra de ferramentas.
-
-### Próximas etapas
-
-1. Ampliar a compatibilidade por aba onde o WebView2 fornecer uma associação confiável entre a página e a extensão. Validar formatos de backup com extensões reais.
-2. Conferir painéis, vídeo e saída da tela cheia em dois monitores físicos com escalas diferentes.
-3. Validar com Windows Hello configurado, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 50 · Painéis dinâmicos e temas de extensões
 
