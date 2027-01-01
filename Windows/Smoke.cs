@@ -1263,6 +1263,27 @@ partial class Browser
             {
                 var scoped = await ExtensionValue(check.CoreWebView2,extension.Id,ReadAction(resolved));
                 if (scoped.GetProperty("popup").GetString()!=pages.Side!.AbsoluteUri) throw new Exception("Wrong scoped popup");
+                // A second live controller in the same profile is deliberately
+                // absent from session.Tabs. Exercise the runtime-side guard.
+                using (var twin = new Microsoft.Web.WebView2.WinForms.WebView2())
+                {
+                    host.Controls.Add(twin);
+                    var env = await Program.Engine.Value;
+                    var opts = env.CreateCoreWebView2ControllerOptions();
+                    opts.ProfileName = web.Profile.ProfileName;
+                    await twin.EnsureCoreWebView2Async(env,opts);
+                    var otherCore = twin.CoreWebView2;
+                    otherCore.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
+                    otherCore.Navigate(web.Source);
+                    await WaitFor(()=>otherCore.DocumentTitle=="Local test" && otherCore.Source==web.Source);
+                    if (await ActionTab(check.CoreWebView2,extension.Id,web.Source)!=null)
+                        throw new Exception("Ambiguous live WebViews matched a single tab");
+                    otherCore.Navigate("about:blank");
+                    await WaitFor(()=>otherCore.Source=="about:blank");
+                    if (await ActionTab(check.CoreWebView2,extension.Id,web.Source)!=resolved)
+                        throw new Exception("Unique tab did not recover");
+                    File.AppendAllText("compatibility.log","Two live WebViews with equal URLs rejected, unique match recovered OK"+Environment.NewLine);
+                }
                 scopedAvailable = true;
                 File.AppendAllText("compatibility.log","Scoped panel OK"+Environment.NewLine);
             }
