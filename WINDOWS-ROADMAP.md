@@ -1,6 +1,29 @@
-# Search para Windows · Alpha 46
+# Search para Windows · Alpha 47
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.46) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.47) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 47 · Preferências e ações de extensões
+
+- Em **Extensions → escolha a extensão → Import preferences…**, abra um JSON simples ou com áreas `local` e `sync`. Confira a extensão e o perfil, marque os campos e clique em **Restore**. Se o arquivo não tiver ID, os campos começam desmarcados. Para vários backups com ID, use **Settings → Extensions → Restore extension preferences…**.
+- O Search reconhece mais preferências de tema, leitura, tipografia e painel. Grupos que armazenam JSON em texto mantêm esse formato. O diálogo mostra quantos campos ou grupos foram ignorados. A configuração nativa do uBlock Origin Lite continua usando a restauração completa da própria extensão.
+- Em **Keyboard shortcut** no menu da extensão, atribua **Ctrl+Shift+1** até **Ctrl+Shift+9** para abrir o painel, a lateral ou as opções. Os atalhos são por perfil, respeitam comandos existentes e ficam indisponíveis em abas privadas.
+- Com o painel de uma extensão compatível aberto, o título e o contador dos ícones fixados acompanham mudanças, inclusive nas cores do texto e do fundo.
+
+O suporte depende do WebView2 e do formato da extensão. O importador genérico aceita arquivos de até 4 MB e filtra preferências conhecidas. Não migra bancos inteiros, credenciais ou sessões. Para formatos próprios, use as opções da extensão.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar. As abas privadas serão fechadas.
+
+### Verificações da Alpha 47
+
+As 436 verificações locais incluem formatos de backup, identificação da extensão, campos incompatíveis e isolamento de perfis. No Windows, o teste com uma extensão local restaurou campos selecionados, preservou os demais, verificou storage.sync e testou o atalho e as cores do contador. O uBlock Origin Lite 2026.1228.1533 restaurou o backup nativo e reconheceu dois sites de teste. A compatibilidade permanece parcial para APIs exclusivas do Chrome e formatos de armazenamento próprios.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53045560204) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53122852669)
+
+### Próximas etapas
+
+1. Testar extensões com Windows Hello, chaves de segurança, leitura em voz alta e foco em subquadros. O suporte nativo do WebView2 varia por API. A gestão de processos e listas do Safari não se transfere diretamente.
+2. Avaliar seleção de arquivos, preenchimento de formulários dinâmicos e impressão em impressora física. As integrações exclusivas do macOS com Apple Passwords e Touch ID não estão incluídas.
+3. Validar o vídeo flutuante em mais sites, a mudança entre monitores e o comportamento em hardware físico. Ampliar os formatos de preferências de extensões e prosseguir com a comparação visual. A assinatura digital continua pendente.
 
 ## Alpha 46 · Instalação e menus
 
@@ -17,12 +40,6 @@ O instalador manual segue o tema dos aplicativos do Windows. A Alpha 45 ainda n�
 Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar pelo menu **Settings → About → Check for updates**. As abas privadas serão fechadas.
 
 [Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53043703072) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53043731537)
-
-### Próximas etapas
-
-1. Testar extensões com Windows Hello, chaves de segurança, leitura em voz alta e foco em subquadros. O suporte nativo do WebView2 varia por API. A gestão de processos e listas do Safari não se transfere diretamente.
-2. Avaliar seleção de arquivos, preenchimento de formulários dinâmicos e impressão em impressora física. As integrações exclusivas do macOS com Apple Passwords e Touch ID não estão incluídas.
-3. Validar o vídeo flutuante em mais sites, a mudança entre monitores e o comportamento em hardware físico. Ampliar os formatos de preferências de extensões e prosseguir com a comparação visual. A assinatura digital continua pendente.
 
 ## Alpha 45 · Adaptações para Windows e temas da instalação
 
