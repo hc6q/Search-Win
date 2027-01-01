@@ -1,6 +1,27 @@
-# Search para Windows · Alpha 48
+# Search para Windows · Alpha 49
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.48) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.49) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 49 · Restauração da janela
+
+- Ao sair da tela cheia, o Search recupera a posição e o tamanho da janela anterior. Se você começou com a janela maximizada, ela volta maximizada e mantém as dimensões anteriores para quando você clicar em Restaurar.
+- Ao mudar de monitor ou escala, o Search calcula o tamanho pela escala do destino e ajusta a posição à área útil, considerando a barra de tarefas. Se a escala e a área útil permanecem iguais, o cálculo mantém as coordenadas originais. O Windows ainda pode limitar dimensões muito grandes.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, salve seu trabalho e abra **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Verificações da Alpha 49
+
+- As 462 verificações locais incluem 26 casos de geometria, com escalas entre 100% e 200%, origens negativas, barra de tarefas deslocada e redução da área útil.
+- No Windows, o teste de integração substituiu o retângulo de restauração pelo tamanho da tela para reproduzir o efeito de trocar de monitor. A janela recuperou as dimensões testadas nos modos normal e maximizado. A página de Configurações voltou sem barras de rolagem indevidas. O executor tem um monitor. A mudança real entre duas telas com escalas diferentes continua pendente.
+- No Chromium local, o teste de vídeo acionou o modo flutuante ao rolar e voltou à página sem pausar a reprodução com hls.js 1.5.18 e dash.js 4.7.4. Os vídeos eram sintéticos. Este resultado não cobre serviços comerciais, DRM nem todas as versões do WebView2.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53129955751) · [Pacotes e atualização da Alpha 48](https://github.com/hc6q/Search-Win/actions/runs/53130004779) · [Teste HLS e DASH](https://github.com/hc6q/Search-Win/blob/windows/Windows/tests/stream_pip.py)
+
+### Próximas etapas
+
+1. Verificar as ações dinâmicas das extensões quando a página do painel muda ou a extensão desativa o botão. Ampliar o suporte a backups específicos sem copiar dados privados.
+2. Comparar o visual com o Search original e validar vídeo em serviços de streaming, tela cheia e restauração em dois monitores físicos com escalas diferentes.
+3. Verificar em hardware físico Windows Hello, chaves USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 48 · Windows Hello e chaves de acesso
 
@@ -20,12 +41,6 @@ O WebView2 concluiu o cadastro e a autenticação em uma origem HTTPS local com 
 O teste local com Chromium reproduziu a abertura atrasada do vídeo flutuante com uma transmissão de teste gerada em canvas. O vídeo voltou à página ao rolar de volta e o modo manual permaneceu aberto.
 
 [Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53123757516) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53123810208)
-
-### Próximas etapas
-
-1. Validar vídeo flutuante em serviços de streaming, saída de tela cheia e mudança de monitor em diferentes escalas. Comparar o resultado visual com o Search original.
-2. Ampliar a compatibilidade de extensões com ações dinâmicas e formatos de backup específicos. Validar a leitura em voz alta em um Windows com vozes disponíveis.
-3. Verificar em hardware físico o Windows Hello, chaves USB, seleção nativa de arquivos, preenchimento real e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 47 · Preferências e ações de extensões
 
