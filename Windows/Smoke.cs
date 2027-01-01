@@ -1547,6 +1547,7 @@ partial class Browser
         await Task.Delay(200);
         using var screenshot=File.Create("panel-hardware.png");
         await web!.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,screenshot);
+        await CheckOpenFileDialog();
     }
 }
 #endif
