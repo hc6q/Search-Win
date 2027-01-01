@@ -66,6 +66,7 @@ partial class Browser
             };
             c.Settings.AreHostObjectsAllowed = false;
             c.Settings.IsBuiltInErrorPageEnabled = false;
+            GuardResubmission(p,l,c,env);
             string requested = "";
             bool plainGet = false;
             int redirects = 0;

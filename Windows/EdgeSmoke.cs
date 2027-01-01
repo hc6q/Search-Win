@@ -263,11 +263,26 @@ partial class Browser
             await core.ExecuteScriptAsync("document.querySelector('input').value='example';document.forms[0].submit()");
             await Loaded("post");
             if(posted!=1 || !Command(Keys.Control|Keys.R,out var reload)) throw new Exception("Initial POST or reload shortcut");
-            reload();
-            for(int i=0;i<40 && Volatile.Read(ref posted)==1 && Volatile.Read(ref getAfterPost)==0;i++) await Task.Delay(50);
-            await Wait(()=>active is {Loading:false},"POST refresh");
-            Report($"Ctrl+R after form: POST={posted}, GET={getAfterPost}");
-            if(posted>2 || posted+getAfterPost>2) throw new Exception("Repeated form requests");
+            foreach(bool approve in new[]{false,true})
+            {
+                using var timer=new System.Windows.Forms.Timer{Interval=100};
+                bool clicked=false;
+                timer.Tick+=(_,_)=>{
+                    var dialog=OwnedForms.FirstOrDefault(f=>f.Visible && f.Modal &&
+                        f.Controls.OfType<Label>().Any(label=>label.Text.Contains("Resubmit the form") || label.Text.Contains("Reenviar o formulário")));
+                    if(dialog==null) return;
+                    var button=dialog.Controls.OfType<Button>().Single(b=>b.Text==(approve?"Continue":"Cancel"));
+                    timer.Stop();
+                    clicked=true;
+                    button.PerformClick();
+                };
+                timer.Start();
+                reload();
+                await Wait(()=>clicked && active is {Loading:false},"POST confirmation");
+                if(posted!=(approve?2:1) || getAfterPost!=0 || core.DocumentTitle!="post" || active?.Failure!=null)
+                    throw new Exception("POST refresh decision "+approve+" sent "+posted);
+                Report($"Ctrl+R after form: approve={approve} POST={posted}, GET={getAfterPost}");
+            }
             core.GoBack(); await Loaded("/locked");
             Report("POST back form restored="+await core.ExecuteScriptAsync("document.querySelector('input').value==='example'"));
             Navigate(root+"/loop");
