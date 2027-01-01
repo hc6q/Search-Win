@@ -274,7 +274,15 @@ partial class Browser
     }
     void MovePane(int d) => SelectPage(panes[(panes.IndexOf(current) + d + panes.Count) % panes.Count]);
     static void Copy(string text) { if (text.Length > 0) Clipboard.SetText(text); }
+    WindowPlacement beforeFullScreen;
     bool fitting;
+    // WM_GETMINMAXINFO expects a monitor-relative maximize position.
+    static Rectangle MaxArea(Screen screen, bool entire)
+    {
+        var area = entire ? screen.Bounds : screen.WorkingArea;
+        area.Offset(-screen.Bounds.X,-screen.Bounds.Y);
+        return area;
+    }
     void FitFullScreen()
     {
         if (!full || fitting || !IsHandleCreated || WindowState==FormWindowState.Minimized) return;
@@ -283,11 +291,12 @@ partial class Browser
             try
             {
                 if (IsDisposed || !full || WindowState!=FormWindowState.Maximized) return;
-                var screen=Screen.FromControl(this).Bounds;
-                if (MaximizedBounds==screen) return;
+                var screen=Screen.FromControl(this);
+                var target=MaxArea(screen,true);
+                if (MaximizedBounds==target && Bounds==screen.Bounds) return;
                 WindowState=FormWindowState.Normal;
-                MaximizedBounds=screen;
-                Bounds=screen;
+                MaximizedBounds=target;
+                Bounds=screen.Bounds;
                 WindowState=FormWindowState.Maximized;
                 LayoutFrame();
             }
@@ -296,15 +305,25 @@ partial class Browser
     }
     void FullScreen()
     {
-        full = !full;
-        if (full) previous = WindowState;
         var screen = Screen.FromControl(this);
-        var bounds = full ? screen.Bounds : screen.WorkingArea;
-        var target = full ? FormWindowState.Maximized : previous;
-        if (WindowState == FormWindowState.Maximized && MaximizedBounds != bounds)
-            WindowState = FormWindowState.Normal;
-        MaximizedBounds = bounds;
-        WindowState = target;
+        if (!full)
+        {
+            previous = WindowState;
+            var normal = previous==FormWindowState.Normal ? Bounds : RestoreBounds;
+            beforeFullScreen = new(normal,screen.WorkingArea,DeviceDpi);
+        }
+        full = !full;
+        var target = MaxArea(screen,full);
+        if (WindowState==FormWindowState.Maximized && (!full || MaximizedBounds!=target))
+            WindowState=FormWindowState.Normal;
+        MaximizedBounds=target;
+        if (!full)
+        {
+            var normal = beforeFullScreen.Restore(screen.WorkingArea,DeviceDpi,MinimumSize);
+            if (normal.Width>0 && normal.Height>0 && Bounds!=normal) Bounds=normal;
+        }
+        WindowState=full ? FormWindowState.Maximized : previous;
+        RoundWindow();
         LayoutFrame();
         if (own is SettingsHost settings)
         {

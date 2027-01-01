@@ -1,3 +1,4 @@
+using System.Drawing;
 using Search;
 using System.Diagnostics;
 
@@ -6,6 +7,24 @@ void Check(bool ok, string name)
 {
     if (!ok) throw new Exception(name);
     count++;
+}
+{
+    var work = new Rectangle(0,0,1920,1040);
+    var min = new Size(660,420);
+    var centered = new WindowPlacement(new Rectangle(460,220,1000,600),work,96);
+    Check(centered.Restore(work,96,min)==centered.Normal,"unchanged monitor geometry");
+    var left = new Rectangle(-2560,-300,2560,1440);
+    Check(centered.Restore(left,144,min)==new Rectangle(-2030,-30,1500,900),"negative display 150%");
+    var edge = new WindowPlacement(new Rectangle(920,440,1000,600),work,96);
+    Check(edge.Restore(new Rectangle(1920,48,1920,1032),120,min)==new Rectangle(2590,330,1250,750),"125% taskbar and bottom right");
+    var small = new Rectangle(0,40,800,560);
+    Check(centered.Restore(small,144,min)==small,"clamp oversized restore");
+    var spanning = new WindowPlacement(new Rectangle(-360,-50,800,500),work,192);
+    Check(spanning.Restore(work,192,min)==spanning.Normal,"preserve intentional spanning");
+    Check(spanning.Restore(small,96,min)==new Rectangle(0,40,660,420),"detached monitor minimum");
+    foreach (var dpi in new[]{96,120,144,168,192})
+    foreach (var display in new[]{work,left,small,new Rectangle(300,-1200,1600,1160)})
+        Check(display.Contains(edge.Restore(display,dpi,min)),"restored frame within work area");
 }
 {
     const string id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

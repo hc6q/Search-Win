@@ -158,6 +158,33 @@ partial class Browser
                         throw new Exception("Unexpected scrollbars after full screen "+own.Bounds+" "+stage.ClientRectangle);
                 }
                 CaptureFrame("panel-fullscreen-return");
+                // Reproduce the native restore rectangle being overwritten by a
+                // monitor refit, even on the single-display hosted runner.
+                var work = Screen.FromControl(this).WorkingArea;
+                Bounds = new Rectangle(work.Left+34,work.Top+38,Math.Min(848,work.Width-80),Math.Min(596,work.Height-80));
+                var normalFrame = Bounds;
+                foreach (bool maximized in new[]{false,true})
+                {
+                    if (maximized) WindowState=FormWindowState.Maximized;
+                    FullScreen();
+                    await Task.Delay(120);
+                    if (WindowState!=FormWindowState.Maximized || stage.Bounds!=ClientRectangle)
+                        throw new Exception("Fullscreen content did not cover the client");
+                    WindowState=FormWindowState.Normal;
+                    Bounds=Screen.FromControl(this).Bounds;
+                    WindowState=FormWindowState.Maximized;
+                    await Task.Delay(100);
+                    FullScreen();
+                    await Task.Delay(100);
+                    if (maximized && WindowState!=FormWindowState.Maximized)
+                        throw new Exception("Lost maximized state on fullscreen exit");
+                    WindowState=FormWindowState.Normal;
+                    await Task.Delay(100);
+                    if (Bounds!=normalFrame || own.Bounds!=stage.ClientRectangle ||
+                        own.HorizontalScroll.Visible || own.VerticalScroll.Visible)
+                        throw new Exception($"Fullscreen restore expected {normalFrame}, got {Bounds}, maximized={maximized}");
+                }
+                File.AppendAllText("compatibility.log","Fullscreen refit restored normal and maximized window geometry OK"+Environment.NewLine);
                 (session.Side,data.Toolbar,data.WindowButtonsRight)=layout;
                 Bounds=originalBounds;LayoutFrame();
                 var search=ownSearch!;
