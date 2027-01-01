@@ -36,17 +36,28 @@ partial class Browser
         }
     }
 
-    async Task ShowPage(Page p, Page? opener = null, CoreWebView2NewWindowRequestedEventArgs? popup = null)
+    async Task ShowPage(Page p, Page? opener = null, CoreWebView2NewWindowRequestedEventArgs? popup = null, bool canRetry=true)
     {
         if (live.TryGetValue(p, out var old)) { old.View.Focus(); return; }
         var view = new WebView2 { DefaultBackgroundColor = paper, AllowExternalDrop = false };
         var l = live[p] = new Live { View = view, Opener = opener };
         stage.Controls.Add(view);
         Arrange();
+        var engine=Program.Engine;
+        bool handedOff=false;
         try
         {
-            var env = await Program.Engine.Value;
+            var env = await engine.Value;
             if (view.IsDisposed) return;
+            if(opener!=null && live.GetValueOrDefault(opener)?.Core==null)
+            {
+                live.Remove(p);
+                view.Dispose();
+                return;
+            }
+#if SMOKE
+            TestInitialization?.Invoke(p);
+#endif
             var options = env.CreateCoreWebView2ControllerOptions();
             options.ProfileName = opener != null ? live[opener].Core!.Profile.ProfileName : p.Private ? "Private" + Guid.NewGuid().ToString("N") : p.Profile;
             options.IsInPrivateModeEnabled = p.Private;
@@ -396,6 +407,7 @@ partial class Browser
                 c.SetVirtualHostNameToFolderMapping("identity.test",Path.Combine(Program.Root,"fixture"),CoreWebView2HostResourceAccessKind.DenyCors);
 #endif
                 popup.NewWindow = c;
+                handedOff=true;
                 InstallShield(p,c,env);
                 c.WindowCloseRequested += (_,_) => BeginInvoke(() =>
                 {
@@ -405,8 +417,26 @@ partial class Browser
                 });
                 if (current == opener) SelectPage(p);
             }
-            else LoadDocument(c, l, p.Url);
+            else
+            {
+                LoadDocument(c, l, p.Url);
+                handedOff=true;
+            }
             if (current == p) view.Focus();
+        }
+        catch(Exception error) when(InitializationAborted(error))
+        {
+            Program.ResetAbortedEngine(engine);
+            if(IsDisposed || Disposing || view.IsDisposed || live.GetValueOrDefault(p)!=l || handedOff) return;
+            if(popup!=null || !session.Tabs.Contains(p))
+            {
+                // Never replay a pending window.open (it may carry a POST).
+                live.Remove(p);
+                scripts.Remove(p);
+                view.Dispose();
+                return;
+            }
+            await RecoverInitialization(p,l,canRetry && l.Navigation==0);
         }
         catch (Exception e)
         {
@@ -432,6 +462,7 @@ partial class Browser
         if (current.Url != url) current.ScrollY = 0;
         current.Url = url; DismissAddress();
         if (storeButton.Visible) Arrange();
+        if(RetryInitialization(current)) { Changed(); return; }
         if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);
         Changed();

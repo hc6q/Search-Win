@@ -239,7 +239,7 @@ partial class Browser
             case 2: WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
             case 3: if (web?.CanGoBack == true) web.GoBack(); break;
             case 4: if (web?.CanGoForward == true) web.GoForward(); break;
-            case 5: if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
+            case 5: if(RetryInitialization(current)) break; if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
             case 6: MenuList(); break;
             case 7: Spaces(); break;
             case 9: Bookmarks(); break;

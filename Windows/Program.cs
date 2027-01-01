@@ -20,8 +20,14 @@ static class Program
     public static State Data = new();
     public static bool MotionEnabled => !Data.ReduceAnimations && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
     public static readonly List<Browser> Open = [];
-    public static readonly Lazy<Task<CoreWebView2Environment>> Engine = new(() =>
+    public static Lazy<Task<CoreWebView2Environment>> Engine { get; private set; } = CreateEngine();
+    static Lazy<Task<CoreWebView2Environment>> CreateEngine() => new(async () => await
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Root, "Web"), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true }));
+    public static void ResetAbortedEngine(Lazy<Task<CoreWebView2Environment>> source)
+    {
+        if(Engine==source && source.IsValueCreated && (source.Value.IsCanceled || source.Value.IsFaulted))
+            Engine=CreateEngine();
+    }
     public static bool Dirty;
     static Browser? lastActive;
     static List<Session> SnapshotWindows() => Open.OrderBy(b=>b==lastActive).Select(b=>b.Snapshot()).ToList();
@@ -150,6 +156,7 @@ sealed class Live
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public ulong Navigation;
+    public bool StartAborted;
     public bool Audible, CanBack, CanForward, Suspending, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
     public string? ReplacementScript;

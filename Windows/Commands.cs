@@ -199,7 +199,7 @@ partial class Browser
         Bind(A | Keys.Right, "Próximo painel", () => MovePane(1));
         Bind(Keys.Alt | Keys.Left, "Voltar", () => web?.GoBack());
         Bind(Keys.Alt | Keys.Right, "Avançar", () => web?.GoForward());
-        Bind(C | Keys.R, "Recarregar", () => web?.Reload());
+        Bind(C | Keys.R, "Recarregar", () => { if(!RetryInitialization(current)) web?.Reload(); });
         Bind(A | Keys.R, "Recarregar sem cache", () => web?.CallDevToolsProtocolMethodAsync("Page.reload", "{\"ignoreCache\":true}"));
         Bind(S | Keys.C, "Copiar endereço", () => Copy(current.Url));
         Bind(S | Keys.V, "Colar e abrir", () => Go(Clipboard.GetText()));

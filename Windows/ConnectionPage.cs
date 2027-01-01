@@ -16,6 +16,8 @@ sealed class ConnectionPage : BufferedPanel
         string L(string br, string en) => pt ? br : en;
         (title,detail,reason) = error switch
         {
+            Error.OperationCanceled => (L("A abertura da aba foi interrompida","Tab opening interrupted"),
+                L("Tente novamente para abrir esta página.","Try again to open this page."),"E_ABORT"),
             Error.RedirectFailed => (L("Falha no redirecionamento","Redirect failed"),
                 L("O site não concluiu o redirecionamento. Confira o endereço.","The site could not finish redirecting. Check the address."),"ERR_REDIRECT_FAILED"),
             Error.CannotConnect => (L("Não foi possível conectar","Couldn’t connect"),

@@ -115,6 +115,7 @@ partial class Browser
         var original=current;
         try
         {
+            await CheckInitialization(root);
             New(root+"/start");
             await Loaded("/start");
             var page=current;
