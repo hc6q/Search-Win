@@ -10,11 +10,8 @@ jobs:
     if: github.repository == 'hc6q/Search-Win'
     runs-on: windows-latest
     timeout-minutes: 12
-    permissions:
-      contents: write
     env:
-      SOURCE_REV: 0f32d8b7d0c28196f375ec72e84158b8639d5151
-      RELEASE_TAG: windows-v0.1.0-alpha.50
+      SOURCE_REV: 602dd0dcdb407bf7a1d0a9d5bdd30406583cde82
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,14 +42,16 @@ jobs:
           Get-ChildItem *.zip, Search-Setup-x64.exe | ForEach-Object {
             (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
           } | Tee-Object -FilePath SHA256SUMS.txt
-      - name: Attach packages to an existing draft only
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $draft = gh release view $env:RELEASE_TAG --json isDraft,targetCommitish,assets | ConvertFrom-Json
-          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:SOURCE_REV -or $draft.assets.Count) { throw 'Expected empty draft on selected revision' }
-          gh release upload $env:RELEASE_TAG Search-Windows-x64.zip Search-Windows-x64-light.zip Search-Setup-x64.exe SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-release-packages
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            Search-Windows-x64.zip
+            Search-Windows-x64-light.zip
+            Search-Setup-x64.exe
+            SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
