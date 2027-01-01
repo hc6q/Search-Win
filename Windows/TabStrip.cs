@@ -96,7 +96,7 @@ sealed partial class TabStrip : Panel
     public event Action<Page, MouseButtons>? Choose;
     public event Action<Page, Page>? Reorder;
     public event Action<Page>? Divide;
-    public event Action? AddPage, DragFrame, EmptyMenu;
+    public event Action? AddPage, EmptyMenu;
     public Func<Page, Image?>? IconFor;
     int U(int value) => (int)Math.Round(value * DeviceDpi / 96d);
     public bool GradientBackground { get; set; }
@@ -200,6 +200,7 @@ sealed partial class TabStrip : Panel
         if (i < pins) return new(U(10) + i % columns * U(38), i / columns * U(38) - Offset, U(34), U(34));
         return new(U(10), rowsTop + (i - pins) * extent - Offset, ClientSize.Width - U(20), U(28));
     }
+    internal bool IsEmptyAt(Point pt) => IndexAt(pt) < 0;
     int IndexAt(Point pt)
     {
         if (extent == 0 || !ClientRectangle.Contains(pt)) return -1;
@@ -467,7 +468,6 @@ sealed partial class TabStrip : Panel
         if (closeDown) DirtyCell(i);
         if (wheelStart != 0) { StopMotion(); HoverAt(i); }
         if (e.Button == MouseButtons.Left) StartDrag(i, e.Location);
-        if (i < 0 && e.Button == MouseButtons.Left) DragFrame?.Invoke();
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {

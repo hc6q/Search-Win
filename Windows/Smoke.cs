@@ -163,6 +163,29 @@ partial class Browser
                 var work = Screen.FromControl(this).WorkingArea;
                 Bounds = new Rectangle(work.Left+34,work.Top+38,Math.Min(848,work.Width-80),Math.Min(596,work.Height-80));
                 var normalFrame = Bounds;
+                void DoubleClickCaption(Control bar, Point point)
+                {
+                    int pos = (point.Y << 16) | point.X;
+                    SendMessage(bar.Handle, 0x201, 1, pos);
+                    SendMessage(bar.Handle, 0x202, 0, pos);
+                    SendMessage(bar.Handle, 0x203, 1, pos);
+                    SendMessage(bar.Handle, 0x202, 0, pos);
+                }
+                foreach (bool right in new[] { false, true })
+                {
+                    data.WindowButtonsRight = right;
+                    LayoutFrame();
+                    var spot = new Point(tabs.Width - Px(12), tabs.Height / 2);
+                    if (!tabs.IsEmptyAt(spot)) throw new Exception("No empty tab strip space for caption test");
+                    DoubleClickCaption(tabs, spot);
+                    await Task.Delay(100);
+                    if (full || WindowState != FormWindowState.Maximized) throw new Exception("Caption did not maximize");
+                    DoubleClickCaption(tabs, new Point(tabs.Width - Px(12), tabs.Height / 2));
+                    await Task.Delay(100);
+                    if (full || WindowState != FormWindowState.Normal || Bounds != normalFrame)
+                        throw new Exception("Caption did not restore bounds");
+                }
+                File.AppendAllText("compatibility.log","Caption double click restored normal bounds with left and right buttons OK"+Environment.NewLine);
                 foreach (bool maximized in new[]{false,true})
                 {
                     if (maximized) WindowState=FormWindowState.Maximized;
