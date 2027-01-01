@@ -122,7 +122,7 @@ static class Program
             try
             {
                 if (Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST")!=null)
-                    Open[0].RecoverySmoke(args.Single());
+                    await Open[0].RecoverySmoke(args.Single());
                 else { await Open[0].Smoke(); Open[0].Close(); }
             }
             catch (Exception ex) { File.WriteAllText("failure.log",ex.ToString()); Environment.Exit(1); }

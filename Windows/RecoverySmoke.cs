@@ -3,8 +3,14 @@ namespace Search;
 
 partial class Browser
 {
-    internal void RecoverySmoke(string phase)
+    internal async Task RecoverySmoke(string phase)
     {
+        static async Task WaitForWindows()
+        {
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            while(Program.Open.Any(window=>window.current==null)) await Task.Delay(30,timeout.Token);
+        }
+        await WaitForWindows();
         var path=Path.Combine(Program.Root,"session.json");
         const string original="https://example.test/committed";
         const string updated="https://example.test/new";
@@ -20,6 +26,7 @@ partial class Browser
             if(phase=="replace")
             {
                 Program.Window(new Session{Tabs=[new Page(),new Page{Url=other},new Page{Private=true,Url="https://example.test/private-marker"}]});
+                await WaitForWindows();
                 if(!Program.Save()) throw new Exception("Initial save failed");
             }
             pin.Url=updated;
@@ -43,7 +50,7 @@ partial class Browser
         {
             var second=windows.Single(w=>w!=primary);
             if(second.current!=second.session.Tabs[0] || second.session.Tabs.Count!=2 || second.session.Tabs[1].Url!=other)
-                throw new Exception("Secondary window or private tab leaked");
+                throw new Exception($"Secondary window count={second.session.Tabs.Count}, selected={second.session.Tabs.IndexOf(second.current)}, private={second.session.Tabs.Count(t=>t.Private)}");
         }
         if(!Program.Save() || File.Exists(path+".tmp") ||
             !State.Load(path).Windows.Select(w=>w.Selected).Order().SequenceEqual(phase=="check-first"?new[]{1}:new[]{0,1}))
