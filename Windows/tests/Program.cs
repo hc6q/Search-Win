@@ -9,6 +9,15 @@ void Check(bool ok, string name)
     count++;
 }
 {
+    var profile = System.Text.Json.JsonSerializer.Deserialize<Library>("{}")!;
+    Check(profile.PopupSizes.Count == 0, "legacy profile has no sizes");
+    profile.PopupSizes["a"] = new PopupSize(384,278,true);
+    profile.PopupSizes["b"] = new PopupSize(360,240,false);
+    var copy = System.Text.Json.JsonSerializer.Deserialize<Library>(System.Text.Json.JsonSerializer.Serialize(profile))!;
+    Check(copy.PopupSizes["a"] == new PopupSize(384,278,true) && !copy.PopupSizes["b"].Manual, "extension sizes round trip");
+    Check(!new Library().PopupSizes.ContainsKey("a"), "profile isolation");
+}
+{
     var work = new Rectangle(0,0,1920,1040);
     var min = new Size(660,420);
     var centered = new WindowPlacement(new Rectangle(460,220,1000,600),work,96);

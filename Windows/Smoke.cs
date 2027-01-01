@@ -703,9 +703,18 @@ partial class Browser
         {
             await OpenExtensions(pinKeys[0],extension.Id);
             var liveHost = extensionPopup ?? throw new Exception("Missing action host");
+            if (library.PopupSizes.GetValueOrDefault(extension.Id) is not { Manual:false })
+                throw new Exception("Missing initial size");
+            SendMessage(liveHost.Handle,0x231,0,0); // WM_ENTERSIZEMOVE
+            var chosen = new Size(Px(384),Px(278));
+            liveHost.ClientSize = chosen;
+            SendMessage(liveHost.Handle,0x232,0,0); // WM_EXITSIZEMOVE
+            if (library.PopupSizes[extension.Id] is not { Manual:true, Width:384, Height:278 })
+                throw new Exception("Missing manual size");
             var liveCore = liveHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
             await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'side.html'});return true;");
             await WaitFor(()=>liveCore.DocumentTitle=="Side panel");
+            if (liveHost.ClientSize!=chosen) throw new Exception("Navigation lost panel size");
             if (extensionPopup!=liveHost || liveHost.Opacity!=1) throw new Exception("Action host replaced");
             await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'panel.html'});return true;");
             await WaitFor(()=>liveCore.DocumentTitle=="Panel");
@@ -717,6 +726,8 @@ partial class Browser
             await ExtensionValue(storage,extension.Id,"await chrome.action.enable();return true;");
             await OpenExtensions(pinKeys[0],extension.Id);
             if (extensionPopup==null || inactiveActions.Contains(pinKeys[0])) throw new Exception("Action did not recover");
+            if (extensionPopup.ClientSize!=chosen) throw new Exception("Panel size changed on reopen");
+            File.AppendAllText("compatibility.log","Manual panel size preserved across navigation and reopen OK"+Environment.NewLine);
             await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:''});return true;");
             await WaitFor(()=>extensionPopup==null);
             await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'panel.html'});return true;");

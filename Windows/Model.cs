@@ -3,6 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace Search;
 
+public sealed record PopupSize(int Width, int Height, bool Manual);
+
 public record Link(string Title, string Url, string Group = "")
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
@@ -215,6 +217,7 @@ public class Library
         return Address.Web(target) ? target : null;
     }
     public Dictionary<string, string> ExtensionFolders { get; set; } = [];
+    public Dictionary<string, PopupSize> PopupSizes { get; set; } = [];
     public Dictionary<string, string> ExtensionPins { get; set; } = [];
     public Dictionary<string, int> ExtensionShortcuts { get; set; } = [];
     public List<Link> PanelSites { get; set; } = [];
