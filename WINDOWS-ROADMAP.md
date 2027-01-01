@@ -1,6 +1,32 @@
-# Search para Windows · Alpha 49
+# Search para Windows · Alpha 50
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.49) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.50) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 50 · Painéis dinâmicos e temas de extensões
+
+- Quando uma extensão compatível troca o painel global, o Search acompanha a mudança na janela aberta. Somente páginas do mesmo ID são aceitas.
+- Se a extensão desativar a ação ou remover o painel, a janela fecha e o ícone fixado fica esmaecido. Clique novamente para consultar o estado atual. O botão direito continua permitindo abrir as opções e gerenciar a extensão.
+- Em **Extensions → escolha a extensão → Import preferences…**, os grupos `theme` e `Theme` aceitam modo claro ou escuro, mecanismos de tema reconhecidos e quatro cores de esquema no formato `#RRGGBB`. A importação genérica não inclui CSS, listas de sites ou predefinições completas.
+
+A consulta de mudanças permanece ativa apenas com o painel aberto. O suporte depende das APIs globais oferecidas pelo WebView2. Ações específicas por aba, extensões sem página de painel declarada e formatos proprietários continuam com limitações. O uBlock Origin Lite mantém sua integração específica.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar em **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Verificações da Alpha 50
+
+As 466 verificações locais incluem validação de modos, cores e mecanismos de tema. No Windows, a extensão de teste trocou o painel sem substituir a janela e passou pelos cenários de desativação, reativação, remoção do painel e recuperação. O texto pendente em Opções foi preservado. O teste também restaurou somente os campos de tema selecionados, preservando o CSS já presente no destino. A estrutura de tema foi simulada, sem validar uma versão comercial específica do Dark Reader.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53136410426) · [Instalador e atualização da Alpha 49](https://github.com/hc6q/Search-Win/actions/runs/53136519393)
+
+### Comparação dos painéis
+
+O [Search original](https://github.com/hc6q/Search-Win/blob/main/Sources/Search/ExtensionPopup.swift) guarda o tamanho por extensão e usa 360 × 240 pontos na primeira abertura. O port usa uma janela redimensionável, normalmente iniciada com 410 × 535 unidades lógicas e ajustada ao conteúdo. Os dois limitam o tamanho a 800 × 600. O mínimo de 260 × 150 no Windows ainda difere do original e a troca dinâmica de página mantém o tamanho atual. A comparação é do código de dimensionamento. Não houve comparação pixel a pixel em monitores físicos.
+
+### Próximas etapas
+
+1. Guardar o tamanho do painel por perfil e extensão. Reavaliar o tamanho quando o conteúdo carregar ou mudar, respeitando o redimensionamento manual e a área útil em cada escala.
+2. Ampliar a cobertura de ações específicas por aba e de formatos de backup. Conferir vídeo, saída da tela cheia e escala em dois monitores físicos.
+3. Validar com Windows Hello configurado, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 49 · Restauração da janela
 
@@ -20,12 +46,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, s
 ### Investigação após a Alpha 49
 
 No [teste isolado de ações de extensões](https://github.com/hc6q/Search-Win/actions/runs/53130451249), o WebView2 confirmou as mudanças globais de painel por `setPopup` e `getPopup`, além da desativação e reativação por `disable`, `enable` e `isEnabled`. O teste mediu as APIs do motor. A Alpha 49 consulta o endereço do painel na abertura e atualiza título e contador enquanto ele está aberto.
-
-### Próximas etapas
-
-1. Aplicar as mudanças de painel e estado global do botão na interface, mantendo a validação do ID da extensão e o isolamento do perfil. Ampliar o suporte a backups específicos sem copiar dados privados.
-2. Comparar o visual com o Search original e validar vídeo em serviços de streaming, tela cheia e restauração em dois monitores físicos com escalas diferentes.
-3. Verificar em hardware físico Windows Hello, chaves USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 48 · Windows Hello e chaves de acesso
 
