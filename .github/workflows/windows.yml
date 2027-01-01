@@ -25,6 +25,7 @@ jobs:
       - name: WebView2 smoke test
         env:
           SEARCH_TEST_UBOL: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-ubol]') }}
+          SEARCH_TEST_READER: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-reader]') }}
         shell: pwsh
         run: |
           $app = Start-Process '.\bin\Debug\net8.0-windows\win-x64\Search.exe' -PassThru

@@ -4,6 +4,57 @@ namespace Search;
 
 partial class Browser
 {
+    // Only in the disposable profile. Ask the extension itself to save two
+    // themes, then restore just brightness using the production backup path.
+    async Task ProbeReader(CoreWebView2Profile profile)
+    {
+        if (Environment.GetEnvironmentVariable("SEARCH_TEST_READER")!="true") return;
+        const string id="eimadpbcbfnmbkopoojfekhnkhdbieeh";
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var package=await StorePackage.Fetch(id,Path.Combine(Program.Root,"Extensions",profile.ProfileName),timeout.Token);
+        var installed=await profile.AddBrowserExtensionAsync(package.DirectoryPath);
+        try
+        {
+            if (installed.Id!=id || !installed.IsEnabled) throw new InvalidDataException("Unexpected reader identity");
+            var pages=PagesFor(profile,id);
+            var page=pages.Options ?? pages.Popup ?? throw new InvalidDataException("Missing reader UI");
+            using var host=new Form();
+            host.Show(this);
+            var view=await LoadExtensionPage(host,profile.ProfileName,id,page);
+            var core=view.CoreWebView2;
+            await Task.Delay(1500);
+            async Task<string> SetTheme(int brightness,int contrast)
+            {
+                var result=await ExtensionValue(core,id,$$"""
+                    chrome.runtime.sendMessage({type:'ui-bg-set-theme',data:{brightness:{{brightness}},contrast:{{contrast}} } });
+                    for(let i=0;i<40;i++) {
+                        await new Promise(resolve=>setTimeout(resolve,150));
+                        for (const name of ['local','sync']) {
+                            const area=chrome.storage[name];
+                            if (!area) continue;
+                            const theme=(await area.get('theme')).theme;
+                            if (theme?.brightness==={{brightness}} && theme.contrast==={{contrast}}) return name;
+                        }
+                    }
+                    return null;
+                    """);
+                return result.GetString() ?? throw new IOException("Reader did not save the test theme");
+            }
+            var area=await SetTheme(91,108);
+            var backup=await ReadPreferences(core,id);
+            string key=(area=="sync"?"sync.":"")+"theme.brightness";
+            if (!PortableSettings.BackupKeys(backup).Contains(key)) throw new IOException("Reader brightness missing");
+            if (await SetTheme(103,115)!=area) throw new IOException("Reader storage area changed");
+            await WritePreferences(core,id,PortableSettings.Select(backup,[key]));
+            var after=await ReadPreferences(core,id);
+            var theme=after.GetProperty(area=="sync"?"sync":"preferences").GetProperty("theme");
+            if (theme.GetProperty("brightness").GetInt32()!=91 || theme.GetProperty("contrast").GetInt32()!=115)
+                throw new IOException("Reader selective restore mismatch");
+            File.AppendAllText("compatibility.log",$"Dark Reader {package.Version} {area} brightness restored and contrast retained OK"+Environment.NewLine);
+        }
+        finally { await installed.RemoveAsync(); }
+    }
+
     // Opt-in compatibility check. Runs only in the disposable smoke profile.
     async Task ProbeBlocker(CoreWebView2Profile profile, string site, string localUrl)
     {

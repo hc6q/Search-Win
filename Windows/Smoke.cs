@@ -1048,6 +1048,7 @@ partial class Browser
         ToggleTabAudio(current);
         if(web.IsMuted)throw new Exception("WebView unmute");
         await ProbeBlocker(web.Profile,site,url);
+        await ProbeReader(web.Profile);
         var frequentLink = new Link("Local test","https://fixture.test/article") { Visits=5 };
         library.History.Insert(0,frequentLink);
         FocusAddress();
