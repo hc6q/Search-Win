@@ -49,6 +49,8 @@ internal static class CrxFixture
                         try {
                             const popup = await chrome.action.getPopup({tabId:tab.id});
                             result.action = popup===chrome.runtime.getURL('panel.html');
+                            await chrome.action.setPopup({tabId:tab.id,popup:'side.html'});
+                            result.changed = (await chrome.action.getPopup({tabId:tab.id}))===chrome.runtime.getURL('side.html');
                         } catch {}
                     }
                     await chrome.storage.local.set({commandRan:true,tabSupport:result});

@@ -60,15 +60,38 @@ partial class Browser
         finally { openingShortcut=false; }
     }
 
-    const string ReadAction = """
+    // Ask only for metadata already visible to this extension. Match in the
+    // host so the current URL is never sent to a panel without permission.
+    static async Task<int?> ActionTab(CoreWebView2 core, string id, string? url)
+    {
+        if (url == null || !Address.Web(url)) return null;
+        var rows = await ExtensionValue(core,id,"""
+            try {
+                const tabs = await chrome.tabs.query({});
+                return tabs.filter(t=>Number.isInteger(t.id) && t.id>=0 && !t.incognito && t.url)
+                    .map(t=>[t.id,t.url]);
+            } catch { return []; }
+            """);
+        int? found = null;
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (row[1].GetString()!=url) continue;
+            if (found!=null) return null;
+            found = row[0].GetInt32();
+        }
+        return found;
+    }
+
+    static string ReadAction(int? tabId) => $$"""
+        const scope = {{(tabId is int tab ? JsonSerializer.Serialize(new {tabId=tab}) : "{}")}};
         const action = chrome.action ?? chrome.browserAction;
         const read = async key => {
-            try { return (await action?.[key]?.({})) ?? null; } catch { return null; }
+            try { return (await action?.[key]?.(scope)) ?? null; } catch { return null; }
         };
         const [popup,title,badge,background,foreground] = await Promise.all(
             ['getPopup','getTitle','getBadgeText','getBadgeBackgroundColor','getBadgeTextColor'].map(read));
         let enabled = null;
-        try { enabled = (await action?.isEnabled?.()) ?? null; } catch {}
+        try { enabled = (await action?.isEnabled?.(...(scope.tabId==null ? [] : [scope.tabId]))) ?? null; } catch {}
         const doc = document.scrollingElement;
         const overflow = doc && (doc.scrollWidth > doc.clientWidth + 16 || doc.scrollHeight > doc.clientHeight + 16);
         return {popup,title,badge,background,foreground,enabled,overflow};
@@ -134,7 +157,7 @@ partial class Browser
 
     // WebView2 exposes no action-change event. Sample only while a popup is
     // open, with at most one outstanding request, and stop on navigation away.
-    void WatchAction(Form host, CoreWebView2 core, string profile, string id, string name, JsonElement initial, Func<Task> fitOverflow)
+    void WatchAction(Form host, CoreWebView2 core, string profile, string id, string name, JsonElement initial, Func<Task> fitOverflow, string readAction)
     {
         var timer = new System.Windows.Forms.Timer { Interval=650 };
         var previous = initial.GetRawText();
@@ -147,7 +170,7 @@ partial class Browser
             if (!Active()) return;
             try
             {
-                var next = await ExtensionValue(core,id,ReadAction);
+                var next = await ExtensionValue(core,id,readAction);
                 if (!Active()) return;
                 if (previous!=next.GetRawText())
                 {

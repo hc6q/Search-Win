@@ -9,8 +9,22 @@ partial class Browser
     Page? popupTab;
     string? popupAddress;
 
+    Page? actionOwner;
+    string? actionUrl;
     void CheckPopupTab()
     {
+        if (actionOwner != null && (current != actionOwner || current.Url != actionUrl))
+        {
+            actionOwner = null;
+            actionUrl = null;
+            foreach (var button in pinKeys)
+            {
+                inactiveActions.Remove(button);
+                tip.SetToolTip(button,button.AccessibleName);
+                SetPinBadge(button,null,default,default);
+                button.Invalidate();
+            }
+        }
         if (extensionPopup != null && (current != popupTab || current.Private || current.Url != popupAddress))
             extensionPopup.Close();
     }
@@ -174,8 +188,15 @@ partial class Browser
                 {
                     try
                     {
-                        var info = await ExtensionValue(view.CoreWebView2,id,ReadAction);
+                        var url = source?.Source;
+                        var tabId = url == popupAddress && session.Tabs.Count(t=>t.Url==url)==1
+                            ? await ActionTab(view.CoreWebView2,id,url) : null;
+                        if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
+                        var readAction = ReadAction(tabId);
+                        var info = await ExtensionValue(view.CoreWebView2,id,readAction);
                         if (host.IsDisposed || !SameProfile(name)) return;
+                        actionOwner = current;
+                        actionUrl = current.Url;
                         if (!ShowAction(host,id,extension.Name,info)) return;
                         if (info.GetProperty("popup").GetString() is {} path &&
                             ActionTarget(id,path) is {} updated && updated != page)
@@ -187,7 +208,7 @@ partial class Browser
                             }
                         }
                         if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
-                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info,FitOverflow);
+                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info,FitOverflow,readAction);
                     }
                     catch (Exception) when (!host.IsDisposed) { /* Keep the declared popup on older runtimes. */ }
                 }

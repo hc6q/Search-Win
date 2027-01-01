@@ -1256,6 +1256,14 @@ partial class Browser
             var tabSupport = await ExtensionValue(check.CoreWebView2,extension.Id,
                 "return (await chrome.storage.local.get('tabSupport')).tabSupport;");
             File.AppendAllText("compatibility.log","Context menu tab support "+tabSupport.GetRawText()+Environment.NewLine);
+            var resolved = await ActionTab(check.CoreWebView2,extension.Id,web.Source);
+            File.AppendAllText("compatibility.log","Unique action tab found "+(resolved!=null)+Environment.NewLine);
+            if (resolved!=null && tabSupport.TryGetProperty("changed",out var changed) && changed.GetBoolean())
+            {
+                var scoped = await ExtensionValue(check.CoreWebView2,extension.Id,ReadAction(resolved));
+                if (scoped.GetProperty("popup").GetString()!=pages.Side!.AbsoluteUri) throw new Exception("Wrong scoped popup");
+                File.AppendAllText("compatibility.log","Scoped panel OK"+Environment.NewLine);
+            }
         }
         await extension.EnableAsync(false);
         using (var disabled = Popup())
