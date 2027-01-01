@@ -31,6 +31,24 @@ internal static class PortableSettings
         "toolbar", "sidebar", "editor", "reader", "accessibility", "popup", "panel", "general", "interface", "visual", "typography", "layout", "theme"
     }.SelectMany(key => new[] { key, char.ToUpperInvariant(key[0]) + key[1..] }).Append("UI").ToArray();
 
+    // Dark Reader-style theme exports. Names such as "mode" are too
+    // ambiguous outside a theme. Do not include CSS, URL lists or presets.
+    internal static readonly string[] ThemeFields = [
+        "mode", "engine", "darkSchemeBackgroundColor", "darkSchemeTextColor",
+        "lightSchemeBackgroundColor", "lightSchemeTextColor"
+    ];
+
+    static bool Allowed(string parent,string key,JsonElement value)
+    {
+        if (PortableKeys.Contains(key)) return true;
+        if (parent is not ("theme" or "Theme") || !ThemeFields.Contains(key)) return false;
+        if (key=="mode") return value.ValueKind==JsonValueKind.Number && value.TryGetInt32(out int mode) && mode is 0 or 1;
+        if (value.ValueKind!=JsonValueKind.String) return false;
+        string text=value.GetString()!;
+        if (key=="engine") return text is "dynamicTheme" or "cssFilter" or "svgFilter" or "staticTheme";
+        return text.Length==7 && text[0]=='#' && text.Skip(1).All(Uri.IsHexDigit);
+    }
+
     // Some extensions serialize settings groups before writing them to storage.
     // Decode only named groups and serialize only the filtered children back.
     static bool Encoded(string name, JsonElement value) =>
@@ -44,17 +62,17 @@ internal static class PortableSettings
         return JsonSerializer.Deserialize<JsonElement>(text);
     }
 
-    static IEnumerable<string> PreferenceNames(JsonElement values, string group = "")
+    static IEnumerable<string> PreferenceNames(JsonElement values, string group = "", string parent = "")
     {
         foreach (var pair in values.EnumerateObject())
         {
             var value = Encoded(pair.Name,pair.Value) ? Decode(pair.Value) : pair.Value;
             if (group.Count(c => c == '.') < PreferenceDepth && PreferenceGroups.Contains(pair.Name) && value.ValueKind == JsonValueKind.Object)
             {
-                foreach (var key in PreferenceNames(value, group + pair.Name + ".")) yield return key;
+                foreach (var key in PreferenceNames(value, group + pair.Name + ".",pair.Name)) yield return key;
                 continue;
             }
-            if (!PortableKeys.Contains(pair.Name) ||
+            if (!Allowed(parent,pair.Name,value) ||
                 value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False) ||
                 pair.Value.GetRawText().Length > 256)
                 throw new InvalidDataException("Unsupported preference: " + group + pair.Name);
@@ -93,7 +111,7 @@ internal static class PortableSettings
             source.TryGetProperty("sync",out sync);
         }
         int ignored = 0, count = 0;
-        Dictionary<string,object> Collect(JsonElement obj, int depth)
+        Dictionary<string,object> Collect(JsonElement obj, int depth, string parent = "")
         {
             var result = new Dictionary<string,object>();
             if (obj.ValueKind == JsonValueKind.Undefined) return result;
@@ -106,10 +124,10 @@ internal static class PortableSettings
                 var v = encoded ? Decode(entry.Value) : entry.Value;
                 if (depth < PreferenceDepth && PreferenceGroups.Contains(entry.Name) && v.ValueKind == JsonValueKind.Object)
                 {
-                    var nested = Collect(v,depth+1);
+                    var nested = Collect(v,depth+1,entry.Name);
                     if (nested.Count > 0) result.Add(entry.Name,encoded ? JsonSerializer.Serialize(nested) : nested);
                 }
-                else if (PortableKeys.Contains(entry.Name) &&
+                else if (Allowed(parent,entry.Name,v) &&
                     v.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False &&
                     v.GetRawText().Length <= 256 && (v.ValueKind != JsonValueKind.Number || double.IsFinite(v.GetDouble())))
                 {
@@ -125,6 +143,8 @@ internal static class PortableSettings
         var backup = new Dictionary<string,object> { ["extensionId"]=id, ["preferences"]=Collect(local,0) };
         var synced = Collect(sync,0);
         if (synced.Count>0) backup["sync"]=synced;
+        if (search && source.TryGetProperty("syncUnavailable",out var unavailable) && unavailable.ValueKind==JsonValueKind.True)
+            backup["syncUnavailable"]=true;
         skipped = ignored;
         if (count == 0) throw new InvalidDataException("No supported UI preferences. Use the extension’s own backup tools.");
         return JsonSerializer.SerializeToElement(backup);

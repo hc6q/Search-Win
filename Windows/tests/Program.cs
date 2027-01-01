@@ -45,6 +45,12 @@ void Check(bool ok, string name)
         catch(InvalidDataException){Check(true,text);return;}
         throw new Exception("Unexpected import: "+text);
     }
+    var theme = PortableSettings.Normalize(id,Parse("""{"theme":{"mode":1,"engine":"dynamicTheme","lightSchemeTextColor":"#ABC123","darkSchemeTextColor":"url(bad)","stylesheet":"private"},"mode":1,"siteList":["private"]}"""),true,out int omissions);
+    Check(omissions==4 && !theme.GetRawText().Contains("private"),"exclude CSS, site list and unrelated mode");
+    Check(PortableSettings.BackupKeys(theme).SequenceEqual(["theme.mode","theme.engine","theme.lightSchemeTextColor"]),"theme-specific names");
+    Reject("""{"theme":{"engine":"unrecognized","mode":2,"darkSchemeBackgroundColor":"#zzzzzz"}}""");
+    var unavailable = PortableSettings.Normalize(id,Parse("""{"extensionId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","preferences":{"theme":"light"},"syncUnavailable":true}"""),false,out _);
+    Check(unavailable.GetProperty("syncUnavailable").GetBoolean(),"retain unavailable sync warning");
     Reject(raw.GetRawText(),false);
     Reject("""{"extensionId":"other","preferences":{"theme":"dark"}}""");
     Reject("""{"local":{"theme":true,"theme":false}}""");

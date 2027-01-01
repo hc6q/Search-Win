@@ -51,14 +51,22 @@ partial class Browser
             """ : $$"""
             const names = {{JsonSerializer.Serialize(PortableKeys)}};
             const groups = {{JsonSerializer.Serialize(PreferenceGroups)}};
+            const themeNames = {{JsonSerializer.Serialize(ThemeFields)}};
             const read = async area => {
                 const values = await area.get([...names,...groups]);
                 const encoded = (k,v) => groups.includes(k) && typeof v==='string' && v.trimStart().startsWith('{');
                 const select = obj => Object.fromEntries(names.filter(k =>
                     !encoded(k,obj[k]) && ['string','number','boolean'].includes(typeof obj[k]) && JSON.stringify(obj[k]).length <= 256)
                     .map(k => [k,obj[k]]));
-                function collect(source, depth) {
+                function collect(source, depth, parent) {
                     const result = select(source);
+                    if (parent==='theme' || parent==='Theme') {
+                        for (const key of themeNames) {
+                            const value=source[key];
+                            if (typeof value==='number' || (typeof value==='string' && value.length<=32))
+                                result[key]=value;
+                        }
+                    }
                     if (depth < {{PreferenceDepth}}) for (const group of groups) {
                         let obj = source[group];
                         const serialized = encoded(group,obj);
@@ -67,7 +75,7 @@ partial class Browser
                             try { obj = JSON.parse(obj); } catch { continue; }
                         }
                         if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
-                        const selected = collect(obj,depth+1);
+                        const selected = collect(obj,depth+1,group);
                         if (Object.keys(selected).length) result[group] = serialized ? JSON.stringify(selected) : selected;
                     }
                     return result;
@@ -84,6 +92,7 @@ partial class Browser
             return result;
             """;
         var json = await ExtensionValue(core,id,code);
+        if (id!=LiteId) json = Normalize(id,json,false,out _);
         ValidatePreferences(id,json);
         return json;
     }

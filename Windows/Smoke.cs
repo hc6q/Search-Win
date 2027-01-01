@@ -749,6 +749,20 @@ partial class Browser
         if(!(await ExtensionValue(storage,extension.Id,"const v=JSON.parse((await chrome.storage.local.get('general')).general); return v.fontSize===16 && v.other==='keep';")).GetBoolean())
             throw new Exception("Encoded group not merged");
         File.AppendAllText("compatibility.log","Encoded JSON group roundtrip verified"+Environment.NewLine);
+        await ExtensionValue(storage,extension.Id,"""
+            await chrome.storage.local.set({theme:{mode:1,engine:'dynamicTheme',darkSchemeBackgroundColor:'#252525',
+                lightSchemeTextColor:'invalid',stylesheet:'private'},siteList:['private']}); return true;
+            """);
+        var themeBackup = await ReadPreferences(storage,extension.Id);
+        if(themeBackup.GetRawText().Contains("private") || themeBackup.GetRawText().Contains("invalid"))
+            throw new Exception("Theme backup included unsupported data");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:{mode:0,stylesheet:'keep'}});return true;");
+        await WritePreferences(storage,extension.Id,PortableSettings.Select(themeBackup,["theme.mode","theme.darkSchemeBackgroundColor"]));
+        if (!(await ExtensionValue(storage,extension.Id,"""
+            const {theme}=await chrome.storage.local.get("theme");
+            return theme.mode===1 && theme.darkSchemeBackgroundColor==='#252525' && theme.stylesheet==='keep' && !theme.engine;
+            """)).GetBoolean()) throw new Exception("Theme selection failed");
+        File.AppendAllText("compatibility.log","Selective theme fields restored without CSS or site list OK"+Environment.NewLine);
         var syncResult = await ExtensionValue(storage,extension.Id,"if(!chrome.storage.sync) return 'unavailable'; const {ui}=await chrome.storage.sync.get('ui'); return ui.density==='compact' && ui.ignored==='keep'?'verified':'failed';");
         if (syncResult.GetString()=="failed") throw new Exception("Sync merge failed");
         File.AppendAllText("compatibility.log","Storage sync: "+syncResult.GetString()+Environment.NewLine);
