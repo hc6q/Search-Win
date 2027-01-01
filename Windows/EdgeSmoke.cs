@@ -37,6 +37,8 @@ partial class Browser
                     string path=line.Split(' ')[1];
                     string status=path switch {
                         "/redirect"=>"302 Found\r\nLocation: /final",
+                        "/js"=>"302 Found\r\nLocation: javascript:void(0)",
+                        "/data"=>"302 Found\r\nLocation: data:text/plain,blocked",
                         "/loop"=>"302 Found\r\nLocation: /loop",
                         "/empty"=>"204 No Content",
                         "/missing"=>"404 Not Found",
@@ -288,6 +290,48 @@ partial class Browser
             Navigate(root+"/online");
             await Loaded("/online");
             Report("offline error and online recovery OK");
+            foreach(var path in new[]{"/js","/data"})
+            {
+                var stopped=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                ulong? navigation=null;
+                void Start(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationStartingEventArgs args)
+                {
+                    if(args.Uri==root+path) navigation=args.NavigationId;
+                }
+                void Done(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs args)
+                {
+                    if(navigation==args.NavigationId) stopped.TrySetResult(!args.IsSuccess);
+                }
+                isolated.NavigationStarting+=Start;
+                isolated.NavigationCompleted+=Done;
+                try
+                {
+                    Navigate(root+path);
+                    if(!await stopped.Task.WaitAsync(TimeSpan.FromSeconds(8)) ||
+                        !isolated.Source.StartsWith(root+"/",StringComparison.Ordinal) ||
+                        !current.Url.StartsWith(root+"/",StringComparison.Ordinal))
+                        throw new Exception("Unexpected redirect "+path);
+                    Report("blocked redirect "+path+" panel="+(active?.Failure!=null));
+                }
+                finally
+                {
+                    isolated.NavigationStarting-=Start;
+                    isolated.NavigationCompleted-=Done;
+                }
+                Navigate(root+"/online");await Loaded("/online");
+            }
+            await AssertJs("""
+                (()=>{
+                    for(let i=0;i<250;i++) history.pushState({i},'','#item'+i);
+                    return location.hash==='#item249' && history.state.i===249;
+                })()
+                ""","250 history pushes");
+            await Wait(()=>current.Url==root+"/online#item249","long history address");
+            isolated.GoBack();
+            await Wait(()=>current.Url==root+"/online#item248","long history back");
+            isolated.GoForward();
+            await Wait(()=>current.Url==root+"/online#item249","long history forward");
+            Report("long history tail back and forward OK");
             await CheckLocalTls();
             ClosePage(current,false);
         }
