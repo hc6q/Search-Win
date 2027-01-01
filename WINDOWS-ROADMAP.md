@@ -17,9 +17,13 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, s
 
 [Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53129955751) · [Pacotes e atualização da Alpha 48](https://github.com/hc6q/Search-Win/actions/runs/53130004779) · [Teste HLS e DASH](https://github.com/hc6q/Search-Win/blob/windows/Windows/tests/stream_pip.py)
 
+### Investigação após a Alpha 49
+
+No [teste isolado de ações de extensões](https://github.com/hc6q/Search-Win/actions/runs/53130451249), o WebView2 confirmou as mudanças globais de painel por `setPopup` e `getPopup`, além da desativação e reativação por `disable`, `enable` e `isEnabled`. O teste mediu as APIs do motor. A Alpha 49 consulta o endereço do painel na abertura e atualiza título e contador enquanto ele está aberto.
+
 ### Próximas etapas
 
-1. Verificar as ações dinâmicas das extensões quando a página do painel muda ou a extensão desativa o botão. Ampliar o suporte a backups específicos sem copiar dados privados.
+1. Aplicar as mudanças de painel e estado global do botão na interface, mantendo a validação do ID da extensão e o isolamento do perfil. Ampliar o suporte a backups específicos sem copiar dados privados.
 2. Comparar o visual com o Search original e validar vídeo em serviços de streaming, tela cheia e restauração em dois monitores físicos com escalas diferentes.
 3. Verificar em hardware físico Windows Hello, chaves USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
