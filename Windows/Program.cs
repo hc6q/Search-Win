@@ -7,7 +7,11 @@ namespace Search;
 
 static class Program
 {
-#if SMOKE || LAB
+#if SMOKE
+    public static readonly string Root = Guid.TryParseExact(Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST"),"N",out var testId)
+        ? Path.Combine(Path.GetTempPath(),"SearchTest-"+testId.ToString("N"))
+        : Directory.CreateTempSubdirectory("SearchTest").FullName;
+#elif LAB
     public static readonly string Root = Directory.CreateTempSubdirectory("SearchTest").FullName;
 #else
     public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SearchWin");
@@ -115,7 +119,12 @@ static class Program
         tick.Start();
 #if SMOKE
         Open[0].BeginInvoke(async () => {
-            try { await Open[0].Smoke(); Open[0].Close(); }
+            try
+            {
+                if (Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST")!=null)
+                    Open[0].RecoverySmoke(args.Single());
+                else { await Open[0].Smoke(); Open[0].Close(); }
+            }
             catch (Exception ex) { File.WriteAllText("failure.log",ex.ToString()); Environment.Exit(1); }
         });
 #endif

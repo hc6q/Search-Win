@@ -321,6 +321,9 @@ public class State : System.Text.Json.Serialization.IJsonOnDeserializing
         byte[] snapshot = JsonSerializer.SerializeToUtf8Bytes(this);
         return Task.Run(() => Write(path, snapshot));
     }
+#if SMOKE
+    internal static Action? AfterStage;
+#endif
     static void Write(string path, byte[] snapshot)
     {
         // Keep a valid recovery file intact until the replacement has reached disk.
@@ -331,6 +334,9 @@ public class State : System.Text.Json.Serialization.IJsonOnDeserializing
             file.Flush(true);
         }
         File.Move(staged,path+".tmp",true);
+#if SMOKE
+        AfterStage?.Invoke();
+#endif
         File.Move(path + ".tmp", path, true);
     }
 }

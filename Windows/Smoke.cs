@@ -1100,6 +1100,18 @@ partial class Browser
         library.History.Remove(frequentLink);
         bool hadToolbar = data.Toolbar;
         data.Toolbar=true; LayoutFrame();
+        var beforeIdn=current.Url;
+        try
+        {
+            foreach(var (host,ascii) in new[]{("\u0430pple.test","xn--pple-43d.test"),("bücher.test","xn--bcher-kva.test"),("apple.test","apple.test")})
+            {
+                current.Url="https://"+host+"/";
+                ToolbarState();
+                if(keysBar[3].Text!=ascii) throw new Exception("Unexpected toolbar IDN display "+keysBar[3].Text);
+            }
+            File.AppendAllText("compatibility.log","EDGE collapsed toolbar mixed-script IDN shown as punycode OK"+Environment.NewLine);
+        }
+        finally {current.Url=beforeIdn;ToolbarState();}
         FocusToolbar();
         if (upper.SelectedText != current.Url || address.Visible) throw new Exception("Edit full URL in toolbar");
         // The previous document can still have the same title and loading flag.

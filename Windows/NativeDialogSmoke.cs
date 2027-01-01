@@ -119,6 +119,24 @@ partial class Browser
             await core.ExecuteScriptAsync(field+".value='';"+field+".multiple=false;delete window.pickerCancelled");
             File.Delete(extra);
         }
+        var large=Path.Combine(Program.Root,"large-sample.txt");
+        const long bytes=256L*1024*1024+17;
+        try
+        {
+            using(var sample=File.Create(large)) sample.SetLength(bytes);
+            await DriveDialog(core.BrowserProcessId,Pick,large);
+            using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            while(await core.ExecuteScriptAsync(field+".files[0]?.size")!=bytes.ToString())
+                await Task.Delay(80,limit.Token);
+            await core.ExecuteScriptAsync(field+".files[0].slice(-17).arrayBuffer().then(b=>window.edgeTail=b.byteLength)");
+            while(await core.ExecuteScriptAsync("window.edgeTail")!="17") await Task.Delay(80,limit.Token);
+            File.AppendAllText("compatibility.log","EDGE native file 256 MiB + 17 bytes and tail read OK"+Environment.NewLine);
+        }
+        finally
+        {
+            await core.ExecuteScriptAsync(field+".value='';delete window.edgeTail");
+            File.Delete(large);
+        }
         await DriveDialog(core.BrowserProcessId,()=>{PrintViaWindows();return Task.CompletedTask;});
         if (core.Source!=original || core!=web) throw new Exception("Print cancellation changed the tab");
         File.AppendAllText("compatibility.log","Windows print dialog opened and cancelled OK"+Environment.NewLine);
