@@ -1,6 +1,31 @@
-# Search para Windows · Alpha 47
+# Search para Windows · Alpha 48
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.47) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.48) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 48 · Windows Hello e chaves de acesso
+
+- Em **Settings → Passwords → Windows Hello and security keys…**, consulte se o Windows informa um autenticador integrado disponível. Continue para abrir as opções de entrada do Windows e configurar o Windows Hello ou uma chave de segurança.
+- **Manage passkeys in Windows…** abre o gerenciador de chaves de acesso nas versões compatíveis do Windows 11. As chaves e a autenticação biométrica continuam sob controle do sistema.
+- A exportação para PDF agora informa quando não consegue gravar o arquivo escolhido.
+- Corrigido o vídeo que podia ficar flutuando ao rolar rapidamente de volta durante a abertura. O vídeo aberto manualmente continua flutuando.
+
+Esta versão inclui as mudanças da Alpha 47 em preferências de extensões, atalhos por perfil e contadores. O suporte a chaves de acesso em cada site depende do WebView2 e da configuração do Windows. Os testes de cadastro e autenticação usaram dispositivos virtuais.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar. As abas privadas serão fechadas.
+
+### Verificações da Alpha 48
+
+O WebView2 concluiu o cadastro e a autenticação em uma origem HTTPS local com dois autenticadores virtuais CTAP2, um de plataforma e outro USB. O teste também confirmou foco em um campo dentro de um iframe de extensão, seleção automatizada de um arquivo de teste em formulário dinâmico, mudança da preferência de preenchimento e criação de PDF. A máquina de teste não tinha autenticador de plataforma disponível nem vozes instaladas. O teste de arquivo usa um documento sintético e não percorre o seletor nativo.
+
+O teste local com Chromium reproduziu a abertura atrasada do vídeo flutuante com uma transmissão de teste gerada em canvas. O vídeo voltou à página ao rolar de volta e o modo manual permaneceu aberto.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53123757516) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53123810208)
+
+### Próximas etapas
+
+1. Validar vídeo flutuante em serviços de streaming, saída de tela cheia e mudança de monitor em diferentes escalas. Comparar o resultado visual com o Search original.
+2. Ampliar a compatibilidade de extensões com ações dinâmicas e formatos de backup específicos. Validar a leitura em voz alta em um Windows com vozes disponíveis.
+3. Verificar em hardware físico o Windows Hello, chaves USB, seleção nativa de arquivos, preenchimento real e impressão. A assinatura digital do aplicativo permanece pendente.
 
 ## Alpha 47 · Preferências e ações de extensões
 
@@ -18,12 +43,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho 
 As 436 verificações locais incluem formatos de backup, identificação da extensão, campos incompatíveis e isolamento de perfis. No Windows, o teste com uma extensão local restaurou campos selecionados, preservou os demais, verificou storage.sync e testou o atalho e as cores do contador. O uBlock Origin Lite 2026.1228.1533 restaurou o backup nativo e reconheceu dois sites de teste. A compatibilidade permanece parcial para APIs exclusivas do Chrome e formatos de armazenamento próprios.
 
 [Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53045560204) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53122852669)
-
-### Próximas etapas
-
-1. Testar extensões com Windows Hello, chaves de segurança, leitura em voz alta e foco em subquadros. O suporte nativo do WebView2 varia por API. A gestão de processos e listas do Safari não se transfere diretamente.
-2. Avaliar seleção de arquivos, preenchimento de formulários dinâmicos e impressão em impressora física. As integrações exclusivas do macOS com Apple Passwords e Touch ID não estão incluídas.
-3. Validar o vídeo flutuante em mais sites, a mudança entre monitores e o comportamento em hardware físico. Ampliar os formatos de preferências de extensões e prosseguir com a comparação visual. A assinatura digital continua pendente.
 
 ## Alpha 46 · Instalação e menus
 

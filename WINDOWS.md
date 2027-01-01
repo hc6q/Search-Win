@@ -50,7 +50,7 @@ Abra **Settings → General → Import from another browser** em uma aba normal.
 
 Em **Settings → Extensions → Restore extension preferences…** ou **Restore extension…** no importador, selecione um ou vários backups JSON de até 4 MB cada. O Search procura a extensão instalada e ativa e pede confirmação antes de aplicar cada arquivo. Para o uBlock Origin Lite, use o arquivo nativo `my-ubol-settings.json`. A restauração usa o módulo da própria extensão e depende da versão instalada.
 
-Para outras extensões compatíveis, o submenu **Export preferences…** gera um arquivo vinculado ao ID. **Import preferences…** mescla opções simples conhecidas de `chrome.storage.local`, como tema, idioma, tamanho da fonte e notificações. O formato de cada extensão varia. Para configurações próprias, use **Open extension restore tools…**. Bancos privados de outros navegadores ficam na origem.
+Para outras extensões compatíveis, o submenu **Export preferences…** gera um arquivo vinculado ao ID. **Import preferences…** permite escolher campos compatíveis de `chrome.storage.local` e `chrome.storage.sync`. Também aceita JSON simples, áreas `local` e `sync` e grupos conhecidos que armazenam JSON como texto. Para um arquivo sem ID, escolha o destino no menu da extensão e marque os campos desejados. O diálogo informa quantos itens foram ignorados. O formato de cada extensão varia. Para configurações próprias, use **Open extension restore tools…**. Bancos privados de outros navegadores ficam na origem.
 
 ## Renderização na Alpha 12
 
@@ -116,7 +116,13 @@ Clique com o botão direito em uma página, imagem, link ou seleção. O Search 
 
 Em **Settings → Extensions**, o backup do Search inclui preferências simples reconhecidas na raiz e em `settings`, `preferences`, `options`, `appearance` e `ui`. Confira as chaves antes de confirmar. A restauração mescla as opções do mesmo ID e preserva os demais campos. Para dados fora dessa lista, use a exportação própria da extensão.
 
+### Windows Hello e chaves de acesso
+
+Em **Settings → Passwords**, use **Windows Hello and security keys…** para consultar a disponibilidade do autenticador integrado. O botão de continuar abre as opções de entrada do Windows. Para gerenciar chaves salvas em versões compatíveis do Windows 11, use **Manage passkeys in Windows…**. A consulta local não cria credenciais nem detecta chaves USB conectadas.
+
 ### Painéis de extensões
+
+Em **Keyboard shortcut** no menu de cada extensão, escolha Ctrl+Shift+1 a Ctrl+Shift+9. Os números ocupados ficam indisponíveis. Escolha **None** para liberar o número. Desativar ou remover a extensão também libera o atalho. Os atalhos pertencem ao perfil e não se aplicam às abas privadas. Enquanto o painel estiver aberto, o Search consulta mudanças no título e no contador de ações compatíveis.
 
 **Open side panel** abre o painel declarado em `side_panel.default_path` numa janela redimensionável ao lado direito. Se a extensão declara um popup e oferece `chrome.action.getPopup`, o Search verifica se o endereço global mudou. A extensão só pode fornecer uma página do próprio ID.
 
