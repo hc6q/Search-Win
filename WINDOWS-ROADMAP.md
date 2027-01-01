@@ -25,9 +25,15 @@ O instalador passou nos testes de arraste, cancelamento, reinstalação, atualiz
 
 O [Search original](https://github.com/hc6q/Search-Win/blob/main/Sources/Search/ExtensionPopup.swift) guarda o tamanho por extensão e usa 360 × 240 pontos na primeira abertura. O Windows agora inicia painéis comuns com as mesmas dimensões lógicas e mantém o tratamento específico do uBlock Origin Lite. O limite de 800 × 600 também coincide. O mínimo automático de 260 × 150 no Windows ainda difere. O teste no WebView2 simulou um redimensionamento para 384 × 278 e confirmou que a medida permaneceu após a navegação e a reabertura. Não houve comparação pixel a pixel em monitores físicos.
 
+### Após a Alpha 50 · branch windows
+
+O [teste de conteúdo tardio](https://github.com/hc6q/Search-Win/actions/runs/53137981381) passou no Windows em `db97c2d`. A extensão de teste aumentou a altura do conteúdo para 425 px sem navegar. O painel cresceu e depois respeitou o tamanho manual na navegação e na reabertura. As 469 verificações e a restauração nativa do uBlock Origin Lite passaram. Esta mudança ainda não está no instalador publicado.
+
+O ajuste aproveita a consulta do painel aberto e permite um crescimento por documento quando o conteúdo excede a área visível em mais de 16 px. Não encolhe a janela, não substitui a escolha manual e não altera o tratamento específico do uBlock Origin Lite.
+
 ### Próximas etapas
 
-1. Ajustar painéis que alteram o conteúdo depois do carregamento sem navegar. Validar o ajuste em escalas diferentes e preservar a escolha manual.
+1. Validar painéis em escalas diferentes e medir o comportamento de listas extensas que devem manter a rolagem interna.
 2. Ampliar a cobertura de ações específicas por aba e de formatos de backup. Conferir vídeo, saída da tela cheia e escala em dois monitores físicos.
 3. Validar com Windows Hello configurado, chave USB, vozes instaladas, seleção nativa de arquivos, preenchimento e impressão. A assinatura digital do aplicativo permanece pendente.
 
