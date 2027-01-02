@@ -43,6 +43,7 @@ try {
         if ($app.HasExited) { break }
         if ($step % 2 -eq 0) { [ContrastTest]::Apply($original -band (-bnot 1)) }
         else { [ContrastTest]::Apply($original -bor 1) }
+        [IO.File]::WriteAllText("$signal.done","applied")
     }
     if (!$app.WaitForExit(30000)) { throw 'High contrast test timeout' }
     if ($app.ExitCode -ne 0) {

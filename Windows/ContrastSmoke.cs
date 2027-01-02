@@ -58,18 +58,26 @@ partial class Browser
             }
             foreach(bool enabled in new[]{false,true})
             {
-                File.WriteAllText(signal+"."+step++,"ready");
+                var request=signal+"."+step++;
+                File.WriteAllText(request,"ready");
+                for(int n=0;n<120 && !File.Exists(request+".done");n++) await Task.Delay(100);
+                if(!File.Exists(request+".done")) throw new Exception("Contrast request timeout");
                 var bg=enabled ? SystemColors.Window : paper;
                 var fg=enabled ? SystemColors.WindowText : ink;
                 for(int n=0;n<120 && (SystemInformation.HighContrast!=enabled || list.BackColor!=bg);n++)
                     await Task.Delay(100);
+                // Windows can briefly foreground its transition surface.
+                // Reactivate the form, never the expected control.
+                bool inactive=Form.ActiveForm!=this;
+                if(inactive) Activate();
+                for(int n=0;n<40 && !ContainsFocus;n++) await Task.Delay(50);
                 if(SystemInformation.HighContrast!=enabled || list.IsDisposed || list.BackColor!=bg ||
                    list.ForeColor!=fg || own.BackColor!=bg || own.ForeColor!=fg ||
                    !ReferenceEquals(item,list.SelectedItem) || search.Text!=query ||
                    (search.Visible ? !search.Focused || search.SelectionStart!=1 || search.SelectionLength!=3 ||
                         search.BackColor!=(enabled ? bg : selected) || search.ForeColor!=fg : !list.Focused))
-                    throw new Exception($"Contrast transition {address} enabled={enabled} system={SystemInformation.HighContrast} bg={list.BackColor} focus={search.Focused}/{list.Focused} caret={search.SelectionStart}/{search.SelectionLength}");
-                File.AppendAllText("contrast.log",$"EDGE live contrast {address} enabled={enabled} focus, selection and filter OK"+Environment.NewLine);
+                    throw new Exception($"Contrast transition {address} enabled={enabled} system={SystemInformation.HighContrast} bg={list.BackColor} inactive={inactive} active={ActiveControl?.GetType().Name} form={Form.ActiveForm==this} same={ReferenceEquals(item,list.SelectedItem)} focus={search.Focused}/{list.Focused} caret={search.SelectionStart}/{search.SelectionLength}");
+                File.AppendAllText("contrast.log",$"EDGE live contrast {address} enabled={enabled} reactivated={inactive} focus, selection and filter OK"+Environment.NewLine);
             }
         }
     }

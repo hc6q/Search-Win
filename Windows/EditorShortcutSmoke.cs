@@ -82,6 +82,9 @@ partial class Browser
             {
                 await core.ExecuteScriptAsync($"document.getElementById('shortcut-test').children[{i}].focus()");
                 await wait(()=>tab.EditorFocused,"editor "+i);
+                var ready=$"document.hasFocus() && document.activeElement===document.getElementById('shortcut-test').children[{i}]";
+                for(int n=0;n<40 && await core.ExecuteScriptAsync(ready)!="true";n++) await Task.Delay(50);
+                if(await core.ExecuteScriptAsync(ready)!="true") throw new Exception("DOM editor not focused "+i);
                 foreach(var (keys,code) in new[]{("^b","KeyB"),("^y","KeyY"),("^+v","KeyVShift")})
                 {
                     await core.ExecuteScriptAsync("document.getElementById('shortcut-test').dataset.last=''");
