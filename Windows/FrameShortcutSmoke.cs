@@ -111,6 +111,54 @@ partial class Browser
             await loaded("/outside-editor");
             await Routing(false,"standalone forward");
             File.AppendAllText("compatibility.log","EDGE standalone history focus, marker and keys OK "+report+Environment.NewLine);
+            // A transition within one shadow tree may never reach window.
+            await core.ExecuteScriptAsync("""
+                (() => {
+                    const host=document.createElement('section');
+                    document.body.append(host);
+                    const outer=host.attachShadow({mode:'open'});
+                    outer.innerHTML='<input id="start"><button id="action">Next</button><article></article>';
+                    const inner=outer.querySelector('article').attachShadow({mode:'open'});
+                    inner.innerHTML='<textarea id="nested"></textarea><button id="done">Done</button>';
+                    window.shadowFocus=()=>inner.activeElement?.id || outer.activeElement?.id;
+                    window.received=[];
+                    for(const root of [outer,inner]){
+                        root.addEventListener('keydown',e=>{
+                            const letter=e.key.toLowerCase();
+                            if(!e.ctrlKey || !['b','y','v'].includes(letter)) return;
+                            e.preventDefault();
+                            received.push(shadowFocus()+'-'+(e.shiftKey?'shift-':'')+letter);
+                        });
+                    }
+                    outer.querySelector('input').focus();
+                })()
+                """);
+            async Task Shadow(string id,bool editing)
+            {
+                await Check($"shadowFocus()==='{id}'","DOM focus "+id);
+                await Routing(editing,"shadow "+id);
+            }
+            await Shadow("start",true);
+            Key("{TAB}");
+            await Shadow("action",false);
+            Key("{TAB}");
+            await Shadow("nested",true);
+            foreach(var (keys,result) in new[]{("^b","b"),("^y","y"),("^+v","shift-v")})
+            {
+                Key(keys);
+                await Check($"received.at(-1)==='nested-{result}'","shadow key "+result);
+            }
+            Key("{TAB}");
+            await Shadow("done",false);
+            Key("+{TAB}");
+            await Shadow("nested",true);
+            Key("+{TAB}");
+            await Shadow("action",false);
+            Key("+{TAB}");
+            await Shadow("start",true);
+            Key("^b");
+            await Check("received.at(-1)==='start-b'","outer key");
+            File.AppendAllText("compatibility.log","EDGE open nested shadow editors, buttons, Tab and Shift+Tab, editing chords OK"+Environment.NewLine);
         }
         finally
         {
