@@ -106,7 +106,7 @@ Em campos de texto e editores, o Search deixa **Ctrl+B**, **Ctrl+Y** e **Ctrl+Sh
 
 ### Páginas do navegador e menus
 
-Com o alto contraste do Windows ativo, as listas de Downloads, Histórico e Favoritos usam as cores do sistema para as linhas e o texto selecionado. Se mudar o tema com uma dessas páginas aberta, volte a abri-la para aplicar as cores.
+Com o alto contraste do Windows ativo, as listas de Downloads, Histórico e Favoritos usam as cores do sistema para as linhas e o texto selecionado. Ao ligar ou desligar o alto contraste, a lista aberta atualiza as cores e mantém o item selecionado. A busca e a seleção de texto em Favoritos e Histórico também são preservadas.
 
 Digite `search://settings/privacy`, `search://history`, `search://bookmarks` ou `search://downloads` no campo de endereço. Cada página reutiliza a aba correspondente no espaço e perfil atuais. A página é desenhada pelo aplicativo. Os endereços internos não são enviados para o mecanismo de pesquisa. Use Ctrl+W para fechar a aba.
 

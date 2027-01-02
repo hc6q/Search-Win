@@ -1,6 +1,26 @@
-# Search para Windows · Alpha 70
+# Search para Windows · Alpha 71
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.70) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.71) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 71 · Alto contraste com a lista aberta
+
+Ao ativar ou desativar o alto contraste do Windows, **Downloads, Favoritos e Histórico** atualizam as cores sem precisar reabrir a página. O Search mantém o item selecionado e o foco do teclado. Em Favoritos e Histórico, a busca e o trecho de texto marcado também permanecem no lugar.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 71
+
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53338251271) passou com 609 asserções de modelo e seis trocas de alto contraste. Em cada uma das três listas, o teste desativou e reativou o recurso com o Search aberto e verificou as cores e a identidade do item selecionado. Nas buscas, o texto e o trecho marcado foram preservados.
+- O Windows retirou a janela do primeiro plano durante as trocas. A automação reativou a janela sem escolher o controle. A lista ou o campo recuperou o foco. O teste restaurou a configuração inicial da máquina descartável.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53338256862) atualizou a Alpha 70, restaurou a aba e passou nos testes de arraste, cancelamento, reinstalação e preservação da sessão após desinstalar. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53338757839) conferiram após o download. Os dois ZIPs passaram na verificação de integridade. O atualizador reconheceu a versão pública e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53339008889) passou. Após publicar, o [teste de edição dinâmica](https://github.com/hc6q/Search-Win/actions/runs/53339516239) verificou a substituição e remoção de uma textarea e a alternância entre duas abas com editores. A automação aguardou o foco e um quadro visível. Veja os [limites](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+### Próximas etapas
+
+1. P1 · Verificar a composição parcial e a janela de candidatos com um IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
+2. P2 · Investigar a entrega da primeira tecla imediatamente após mudar de aba. Separar o tempo de ativação do WebView2 da entrega pelo teclado e verificar se o editor anterior recebe algum evento indevido.
+3. P2 · Conferir a leitura pelo Narrador e testar a troca entre dois esquemas distintos de alto contraste. Verificar busca com listas longas e rolagem.
+4. Em equipamento físico, verificar uso prolongado de mídia, GPU, bateria, duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 70 · Atalhos em componentes da página
 
@@ -16,13 +36,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53329747036) passou com 609 asserções de modelo. O teste percorreu dois campos e dois botões com Tab e Shift+Tab, conferiu os comandos em cada parada e verificou a entrega dos atalhos ao editor aninhado. Os cenários de edição privada e de quadros de outra origem também passaram.
 - O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53329750539) atualizou a Alpha 69, reabriu a aba e passou nos testes de cancelamento, arraste, reinstalação e preservação da sessão. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53330212428) conferiram após o download. Os dois ZIPs passaram na verificação de integridade. O atualizador reconheceu a versão pública e validou o instalador.
 - A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53330367200) passou. Após a publicação, o [teste com alto contraste ativo no Windows](https://github.com/hc6q/Search-Win/actions/runs/53330430570) verificou foco e cores de seleção em Downloads, Favoritos e Histórico. A máquina descartável voltou ao estado inicial de alto contraste. Veja os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
-
-### Próximas etapas
-
-1. P1 · Verificar composição parcial e janela de candidatos com IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
-2. P2 · Testar a troca de tema de alto contraste enquanto uma lista está aberta e verificar a preservação de foco, seleção e busca. Conferir a leitura com Narrador.
-3. P2 · Verificar os atalhos quando um componente substitui o campo em foco durante a edição e quando o usuário troca entre abas com editores ativos.
-4. Em equipamento físico, verificar uso prolongado de mídia, GPU, bateria, duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 69 · Alto contraste nas listas
 
