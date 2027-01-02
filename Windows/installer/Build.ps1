@@ -28,8 +28,8 @@ function Invoke-SetupTest([string]$File) {
 }
 # Pin the published baseline and verify it before invoking it on the disposable runner.
 $old = "$PWD\baseline.exe"
-Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.61/Search-Setup-x64.exe' -OutFile $old
-if ((Get-FileHash $old).Hash -ne '6feaa4778865770839cad609a1ee431976d9415785b18f1c8d77825a81bc3cb5') { throw 'Unexpected baseline' }
+Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.62/Search-Setup-x64.exe' -OutFile $old
+if ((Get-FileHash $old).Hash -ne '46090965db21e21fdd51d43603741f263c3ee6639b3a5295435b11c043e38751') { throw 'Unexpected baseline' }
 Invoke-SetupTest $old
 # Seed only the clean, disposable profile checked above. A changed title proves
 # the renderer actually loaded the document after the upgrade.
@@ -80,7 +80,7 @@ $updated = Get-Process Search | Where-Object { $_.Path -eq "$dest\Search.exe" }
 Assert-Panes $updated 'after'
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
-Write-Host 'Upgrade from Alpha 61, automatic relaunch and restored tab OK'
+Write-Host 'Upgrade from Alpha 62, automatic relaunch and restored tab OK'
 foreach ($phase in @('Reinstall')) {
     Invoke-SetupTest "$PWD\Search-Setup-x64.exe"
     if (!(Test-Path $link)) { throw 'Start menu shortcut not found' }

@@ -229,7 +229,12 @@ partial class Browser
     }
     void Zoom(double change)
     {
-        if (active is { } l) l.View.ZoomFactor = change == 0 ? 1 : Math.Clamp(l.View.ZoomFactor + change, .25, 5);
+        var page = current;
+        if (active is not { } l) return;
+        l.View.ZoomFactor = change == 0 ? 1 : Math.Clamp(l.View.ZoomFactor + change, .25, 5);
+        // Programmatic changes do not always raise ZoomFactorChanged.
+        page.Zoom = l.View.ZoomFactor;
+        Program.Dirty = true;
     }
     async void Find()
     {

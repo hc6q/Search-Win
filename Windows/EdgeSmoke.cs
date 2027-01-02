@@ -234,12 +234,16 @@ partial class Browser
             var view=active!.View;
             double initial=view.ZoomFactor;
             foreach(double zoom in new[]{.25,2,5}) {
-                view.ZoomFactor=zoom;
+                Zoom(zoom-view.ZoomFactor);
                 await Wait(()=>Math.Abs(view.ZoomFactor-zoom)<.01 && Math.Abs(current.Zoom-zoom)<.01,"zoom model "+zoom);
             }
             commands[Keys.Control | Keys.D0].action();
             await Wait(()=>view.ZoomFactor==1 && current.Zoom==1,"reset zoom");
-            view.ZoomFactor=initial;
+            commands[Keys.Control | Keys.Oemplus].action();
+            await Wait(()=>Math.Abs(current.Zoom-1.1)<.01 && Math.Abs(view.ZoomFactor-1.1)<.01,"zoom in");
+            commands[Keys.Control | Keys.OemMinus].action();
+            await Wait(()=>Math.Abs(current.Zoom-1)<.01 && Math.Abs(view.ZoomFactor-1)<.01,"zoom out");
+            if(Math.Abs(initial-view.ZoomFactor)>.01) Zoom(initial-view.ZoomFactor);
             await Wait(()=>Math.Abs(current.Zoom-initial)<.01,"restore original zoom");
             Report("WebView zoom 25 200 500 and Ctrl+0 command synced with tab OK");
             await AssertJs("""
