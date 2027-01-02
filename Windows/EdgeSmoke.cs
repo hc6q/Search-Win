@@ -558,6 +558,7 @@ partial class Browser
             Navigate(root+"/worker/page");
             await Loaded("/worker/page");
             await http.CheckWorker(isolated);
+            await CheckHttpsCookieHeaders(isolated);
             await CheckLocalTls();
             ClosePage(current,false);
         }
