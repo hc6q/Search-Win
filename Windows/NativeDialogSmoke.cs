@@ -74,8 +74,7 @@ partial class Browser
                         (c.Current.AutomationId=="1001" || c.Current.Name.StartsWith("File name")));
                     var save=controls.FirstOrDefault(c=>c.Current.ControlType==ControlType.Button &&
                         c.Current.Name.Replace("&","")=="Save");
-                    if(name==null || save==null || !name.TryGetCurrentPattern(ValuePattern.Pattern,out var value) ||
-                        !save.TryGetCurrentPattern(InvokePattern.Pattern,out var submit)) continue;
+                    if(name==null || save==null || !name.TryGetCurrentPattern(ValuePattern.Pattern,out var value)) continue;
                     // Select the existing shell item so IFileDialog updates
                     // its own selection as well as the visible edit text.
                     var entries=picker.FindAll(TreeScope.Descendants,
@@ -90,7 +89,7 @@ partial class Browser
                     await Task.Delay(300,timeout.Token);
                     var selected=((ValuePattern)value).Current.Value;
                     if(selected!=filename && selected!=stem) throw new IOException("Unexpected Save As selection "+selected);
-                    ((InvokePattern)submit).Invoke();
+                    PostMessage(target,0x0111,1,save.Current.NativeWindowHandle);
                     stage="waiting for confirmation";
                     // Wait for a new confirmation and select IDNO only.
                     while(true)
@@ -132,7 +131,9 @@ partial class Browser
                 if (target!=0 && TestDialogs(browser).Contains(target)) PostMessage(target,0x10,0,0);
             }
         });
-        await Task.WhenAll(show(),driver).WaitAsync(TimeSpan.FromSeconds(14));
+        var showing=show();
+        await driver.WaitAsync(TimeSpan.FromSeconds(14));
+        await showing.WaitAsync(TimeSpan.FromSeconds(4));
     }
 
     async Task CheckNativeDialogs(CoreWebView2 core,string path)
