@@ -395,6 +395,9 @@ partial class Browser
             await InstallStyles(p, c);
             if (!view.IsDisposed) await InstallReplacements(p,l);
             if (view.IsDisposed) return;
+#if SMOKE
+            TestAfterScripts?.Invoke(p);
+#endif
             if (popup != null && opener != null)
             {
                 if (!live.ContainsKey(opener) || !session.Tabs.Contains(p))
