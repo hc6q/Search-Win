@@ -20,6 +20,20 @@ partial class Browser
             const string entity="abcdefghijklmnop";
             switch(path)
             {
+                case "/history-editor":
+                    await Write("200 OK","""
+                        <title>history-editor</title><input>
+                        <script>
+                        window.addEventListener('pageshow',e=>window.restored=e.persisted);
+                        document.querySelector('input').onkeydown=e=>{
+                            if(e.ctrlKey && e.key.toLowerCase()==='b'){
+                                e.preventDefault();
+                                window.boldReceived=true;
+                            }
+                        };
+                        </script>
+                        """,mime:"text/html");
+                    break;
                 case "/editor-host":
                     var childOrigin=root.Replace("127.0.0.1","localhost");
                     await Write("200 OK",$$"""

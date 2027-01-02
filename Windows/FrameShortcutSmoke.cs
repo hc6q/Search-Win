@@ -79,6 +79,38 @@ partial class Browser
             await loaded("/outside-editor");
             await Routing(false,"forward");
             File.AppendAllText("compatibility.log",$"EDGE iframe shortcuts after back and forward, pageshow.persisted={cached} OK"+Environment.NewLine);
+            // Control case without subframes. Distinguish a fresh load from
+            // a preserved JS heap rather than assuming Back implies BFCache.
+            core.Navigate(root+"/history-editor");
+            await loaded("history-editor");
+            await Check("typeof window.restored==='boolean'","first pageshow");
+            await core.ExecuteScriptAsync("window.liveMarker=69;document.querySelector('input').focus()");
+            await Routing(true,"standalone editor");
+            core.Navigate(root+"/outside-editor");
+            await loaded("/outside-editor");
+            await Routing(false,"leave standalone editor");
+            core.GoBack();
+            await loaded("history-editor");
+            await Check("typeof window.restored==='boolean'","standalone pageshow");
+            await Check("window.restored===(window.liveMarker===69)","heap and pageshow disagree");
+            var report=await core.ExecuteScriptAsync("""
+                (() => {
+                    const nav=performance.getEntriesByType('navigation')[0];
+                    return {cached:window.restored,type:nav?.type,
+                        reasons:nav?.notRestoredReasons?.reasons?.map(item=>item.reason)??null,
+                        focused:document.activeElement.tagName};
+                })()
+                """);
+            bool inField=await core.ExecuteScriptAsync("document.activeElement.tagName==='INPUT'")=="true";
+            await Routing(inField,"standalone focus after Back");
+            await core.ExecuteScriptAsync("document.querySelector('input').focus()");
+            await Routing(true,"standalone refocus");
+            Key("^b");
+            await Check("window.boldReceived===true","standalone after Back");
+            core.GoForward();
+            await loaded("/outside-editor");
+            await Routing(false,"standalone forward");
+            File.AppendAllText("compatibility.log","EDGE standalone history focus, marker and keys OK "+report+Environment.NewLine);
         }
         finally
         {
