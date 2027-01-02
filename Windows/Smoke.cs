@@ -859,6 +859,7 @@ partial class Browser
         File.AppendAllText("compatibility.log","Text expansion in isolated WebView2 world OK"+Environment.NewLine);
         await CheckWebAuthn(web);
         await CheckFormSupport(web);
+        await CheckCookieFrames(web,site);
         foreach(var corner in corners){
             var cornerHit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
