@@ -17,11 +17,17 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53295465106) passou na atualização desde a Alpha 65, restauração da aba, cancelamento, arraste, reinstalação e preservação da sessão após desinstalar. Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53295855088) conferiram também após baixar os arquivos do rascunho. O atualizador reconheceu a versão publicada e validou o instalador.
 - A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53295966415) passou. Em seguida, a [suíte ampliada](https://github.com/hc6q/Search-Win/actions/runs/53297627239) verificou a ausência dos controles de retomada normais no painel privado e o cancelamento de uma sobrescrita na janela nativa. Os arquivos e o histórico permaneceram intactos. Veja os [limites dos testes](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
 
+### Testes posteriores à Alpha 66
+
+- [Retomada seletiva no Windows](https://github.com/hc6q/Search-Win/actions/runs/53302333656) · O submenu retomou o segundo arquivo enquanto o primeiro permaneceu pausado. Os dois arquivos de 65.536 bytes conferiram. O histórico não mudou. O painel normal do perfil de origem e o painel privado de outro perfil ocultaram os controles da transferência privada. A suíte passou com 609 asserções de modelo.
+- [CPU e memória](https://github.com/hc6q/Search-Win/actions/runs/53301785553) · Em três ciclos com dez abas locais, a memória residente caiu com nove suspensas. A CPU não apresentou tendência consistente. Os dez rascunhos foram preservados em cada ciclo. O Windows disponibilizou somente en-US para entrada de texto.
+- As mudanças desta rodada são exclusivas dos testes SMOKE e LAB. A versão publicada permanece a Alpha 66.
+
 ### Próximas etapas
 
-1. P1 · Pausar dois arquivos ao mesmo tempo e retomar apenas o escolhido no submenu. Verificar o sentido inverso do isolamento, de uma transferência privada para o painel normal, e a separação entre perfis.
-2. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos de um IME instalado no Windows.
-3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
+1. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos na barra com IME japonês, chinês ou coreano instalado.
+2. P2 · Verificar navegação por teclado e nomes acessíveis nos controles do painel de downloads. Testar Narrador, contraste e atalhos conflitantes.
+3. P2 · Ampliar as medições de CPU e memória para uso ativo prolongado e mudanças de processos.
 4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 65 · Painel de downloads
