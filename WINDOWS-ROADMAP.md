@@ -16,9 +16,15 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - Os [hashes SHA-256](https://github.com/hc6q/Search-Win/actions/runs/53283862457) conferiram após o download dos três pacotes. Os ZIPs passaram na verificação de integridade e o atualizador reconheceu a versão e validou o instalador. A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53283971667) passou com 609 asserções de modelo e verificações de interface.
 - Após a publicação, o [teste da barra de endereço](https://github.com/hc6q/Search-Win/actions/runs/53284646948) confirmou a entrada de caracteres japoneses, chineses e coreanos, a preservação do rascunho com Esc e a substituição de texto ao lado de um emoji. Ele cobre caracteres já confirmados pelo IME.
 
+### Downloads após a Alpha 65
+
+- [Abertura do painel](https://github.com/hc6q/Search-Win/actions/runs/53288639519) · Trocar de aba ou concluir a última transferência antes da verificação impediu a abertura do painel. O teste de conclusão controlou a ordem dos eventos.
+- [Duas interrupções](https://github.com/hc6q/Search-Win/actions/runs/53288707700) · O servidor local registrou pedidos de retomada após 1 MiB e 2 MiB. Os 3.145.801 bytes conferiram e o histórico teve uma entrada. A segunda interrupção exigiu uma chamada a Resume() pelo teste.
+- [Nome já existente](https://github.com/hc6q/Search-Win/actions/runs/53288783407) · Com salvamento automático em pasta temporária, o WebView2 preservou fixture.txt e criou fixture (1).txt. A suíte passou com 609 asserções de modelo e verificações de interface. A versão publicada permanece a Alpha 65.
+
 ### Próximas etapas
 
-1. P1 · Verificar troca de aba e término do download durante a abertura do painel. Testar retomada após perda da conexão e conflito de destino.
+1. P1 · Verificar o acesso à retomada pelo painel após uma segunda interrupção de rede, inclusive quando não há outra transferência ativa. Testar cancelamento da confirmação de sobrescrita em Salvar como.
 2. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos de um IME instalado no Windows.
 3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
 4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.

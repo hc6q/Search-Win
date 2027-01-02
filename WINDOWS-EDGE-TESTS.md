@@ -2,6 +2,14 @@
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
 
+## Alpha 65 · Abertura pendente, interrupções e arquivos existentes
+
+O [teste de abertura](https://github.com/hc6q/Search-Win/actions/runs/53288639519) observou os eventos do painel nativo durante a troca para outra aba. A transferência continuou ativa e o painel permaneceu fechado. No segundo cenário, uma espera exclusiva da compilação SMOKE reteve a verificação de abertura até a conclusão real da transferência. Com a aba de origem ainda em foco, o painel não apareceu. Isso verifica a ordem dos eventos, sem impor um tempo máximo para o download.
+
+No [teste de interrupções](https://github.com/hc6q/Search-Win/actions/runs/53288707700), o servidor local truncou a primeira resposta após 1.048.576 bytes. A segunda resposta enviou mais 1.048.576 bytes e encerrou a conexão com um reset TCP. Os pedidos Range começaram em 1.048.576 e 2.097.152. O teste precisou chamar Resume() após a interrupção persistente. A terceira resposta completou o arquivo de 3.145.801 bytes, verificado byte a byte. A página original permaneceu aberta e o histórico registrou uma entrada. Falta validar a retomada desse caso pelos controles da interface, sem chamada direta à API.
+
+O [teste de conflito](https://github.com/hc6q/Search-Win/actions/runs/53288783407) usou uma pasta temporária com fixture.txt preexistente e o salvamento automático. O WebView2 escolheu fixture (1).txt sem substituição do caminho pelo teste. O original preservou o conteúdo, a nova cópia recebeu os dados esperados e apenas o novo caminho entrou no histórico. O cenário não cobre a confirmação manual de sobrescrita nem conflitos com arquivos bloqueados.
+
 ## Alpha 65 · Painel de downloads e HTTPS
 
 A [execução de diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53282726454) detectou que o painel desaparecia durante a troca para a aba do arquivo. O Search agora espera 150 ms e verifica foco, aba, controlador e atividade da transferência antes de pedir a abertura. Uma troca para outro destino durante esse intervalo invalida o pedido.
@@ -69,7 +77,7 @@ O [teste do instalador](https://github.com/hc6q/Search-Win/actions/runs/53246133
 
 O primeiro painel recebeu E_ABORT antes da criação do controlador e o segundo, já selecionado, após a instalação dos scripts. Cada um descartou a instância interrompida e abriu na segunda tentativa. O terceiro abriu na primeira. A aba em segundo plano permaneceu sem controlador. O teste conferiu os divisores em 30% e 70%, o pin, a seleção e o áudio silenciado. A falha foi induzida na reabertura da cópia. Continua pendente a reprodução espontânea no primeiro reinício do instalador.
 
-A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53246203039) usou duas respostas de 65.536 bytes com conteúdos diferentes para a mesma URL. O servidor local reteve a segunda metade da primeira resposta até a conclusão da outra transferência. O Search manteve um download ativo e terminou com dois arquivos íntegros, uma entrada por destino e nenhuma transferência pendente. Os destinos foram escolhidos por código. Faltam a interação com o seletor, colisão no mesmo caminho e retomada pelo painel.
+A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53246203039) usou duas respostas de 65.536 bytes com conteúdos diferentes para a mesma URL. O servidor local reteve a segunda metade da primeira resposta até a conclusão da outra transferência. O Search manteve um download ativo e terminou com dois arquivos íntegros, uma entrada por destino e nenhuma transferência pendente. Os destinos foram escolhidos por código. Falta verificar a confirmação de sobrescrita pelo seletor. A colisão automática e o painel foram testados em execuções posteriores.
 
 ## Downloads e atualização na Alpha 62
 
