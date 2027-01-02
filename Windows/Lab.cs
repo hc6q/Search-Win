@@ -96,9 +96,41 @@ partial class Browser
             if (suite=="session")
             {
                 sleep.Stop();
+                Log("Input languages "+string.Join(",",InputLanguage.InstalledInputLanguages
+                    .Cast<InputLanguage>().Select(lang=>lang.Culture.Name)));
+                var engine=await Program.Engine.Value;
+                Dictionary<(int,DateTime),TimeSpan> CpuSnapshot()
+                {
+                    var times=new Dictionary<(int,DateTime),TimeSpan>();
+                    foreach(var id in engine.GetProcessInfos().Select(p=>p.ProcessId).Append(Environment.ProcessId).Distinct())
+                    {
+                        try
+                        {
+                            using var process=System.Diagnostics.Process.GetProcessById(id);
+                            times[(id,process.StartTime)]=process.TotalProcessorTime;
+                        }
+                        catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                        { Log("Unavailable process "+e.GetType().Name); }
+                    }
+                    return times;
+                }
+                async Task Measure(int pass,string phase)
+                {
+                    var start=CpuSnapshot();
+                    var elapsed=System.Diagnostics.Stopwatch.StartNew();
+                    await Task.Delay(30000);
+                    var end=CpuSnapshot();
+                    elapsed.Stop();
+                    var stable=start.Keys.Intersect(end.Keys).ToArray();
+                    if(!stable.Any(k=>k.Item1==Environment.ProcessId) || stable.Length<2)
+                        throw new Exception("Insufficient CPU samples");
+                    var cpu=stable.Sum(k=>(end[k]-start[k]).TotalSeconds);
+                    var percent=100*cpu/elapsed.Elapsed.TotalSeconds/Environment.ProcessorCount;
+                    Log($"Round {pass} {phase} MiB {MemoryMiB()} CPU {percent:F3}% CPU-seconds {cpu:F3} wall {elapsed.Elapsed.TotalSeconds:F2} matched {stable.Length}/{start.Count}/{end.Count}");
+                }
                 var tabs = new List<Page>();
                 var file = Path.Combine(Program.Root, "session.html");
-                File.WriteAllText(file, "<input id='draft'><script>window.buf=new Uint8Array(16*1024*1024).fill(7)</script>");
+                File.WriteAllText(file, "<input id='draft'><script>window.buf=new Uint8Array(16*1024*1024).fill(7);window.ticks=0;setInterval(()=>{buf[1]=++ticks},200)</script>");
                 for (int i=0; i<10; i++)
                 {
                     New(new Uri(file).AbsoluteUri+"?tab="+i);
@@ -119,11 +151,13 @@ partial class Browser
                 for (int pass=1;pass<=3;pass++)
                 {
                     await Task.Delay(5000);
-                    Log($"Round {pass} awake MiB {MemoryMiB()}");
+                    await Measure(pass,"awake");
                     await SleepEligible(MemoryMiB);
                     if (live.Values.Count(l=>l.Suspended)!=9 || active!.Suspended) throw new Exception("sleep");
-                    await Task.Delay(30000);
-                    Log($"Round {pass} sleeping MiB {MemoryMiB()}");
+                    var ticks=await JS("ticks");
+                    await Measure(pass,"sleeping");
+                    if(int.Parse(await JS("ticks"))<=int.Parse(ticks) || live.Values.Count(l=>l.Suspended)!=9)
+                        throw new Exception("Foreground timer or suspension interrupted");
                     var clock=System.Diagnostics.Stopwatch.StartNew();
                     for (int i=0;i<tabs.Count;i++)
                     {
