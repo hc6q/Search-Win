@@ -41,6 +41,7 @@ partial class Browser
             for(int i=0;i<payload.Length;i++) payload[i]=(byte)random.Next(65,91);
             string file=Path.Combine(Program.Root,"edge-transfer.txt");
             var history=owner.library.Downloads;
+            File.AppendAllText("trace.log",$"Transfer baseline busy={owner.Downloading}, active={owner.active?.Downloads}"+Environment.NewLine);
             var ask=owner.data.AskDownload;
             var url=core.Source;
             CoreWebView2DownloadOperation? operation=null;

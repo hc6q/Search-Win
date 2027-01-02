@@ -329,11 +329,19 @@ partial class Browser
                 l.Downloads++;
                 bool running = true;
                 var op = e.DownloadOperation;
+#if SMOKE
+                void TraceDownload(string stageName) => File.AppendAllText("trace.log",
+                    $"Transfer {stageName} tab={p.GetHashCode()} op={op.GetHashCode()} state={op.State} active={l.Downloads}"+Environment.NewLine);
+                TraceDownload("start");
+#endif
                 op.StateChanged += (_, _) =>
                 {
                     bool downloading = op.State == CoreWebView2DownloadState.InProgress;
                     if (running != downloading) l.Downloads += downloading ? 1 : -1;
                     running = downloading;
+#if SMOKE
+                    TraceDownload("state");
+#endif
                 };
                 if (!p.Private)
                 {
