@@ -222,6 +222,20 @@ partial class Browser
                                 el.events.includes('compositionupdate') && !el.events.includes('compositionend');
                         })()
                         ""","IME draft "+draft);
+                    // An empty composition cancels the draft. Confirm both the
+                    // caret and text survive before starting another composition.
+                    await core.CallDevToolsProtocolMethodAsync("Input.imeSetComposition",
+                        """{"text":"","selectionStart":0,"selectionEnd":0}""");
+                    await AssertJs("""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            return el.value==='A😀B' && el.selectionStart===3 && el.selectionEnd===3 &&
+                                el.events.at(-1)==='compositionend' && el.events.filter(e=>e==='compositionend').length===1;
+                        })()
+                        ""","IME cancel and restore caret "+draft);
+                    await core.ExecuteScriptAsync("document.getElementById('ime-probe').events=[]");
+                    await core.CallDevToolsProtocolMethodAsync("Input.imeSetComposition",
+                        System.Text.Json.JsonSerializer.Serialize(new{text=draft,selectionStart=draft.Length,selectionEnd=draft.Length}));
                     await core.CallDevToolsProtocolMethodAsync("Input.insertText",
                         System.Text.Json.JsonSerializer.Serialize(new{text=commit}));
                     await AssertJs($$"""
