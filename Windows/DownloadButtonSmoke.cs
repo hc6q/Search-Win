@@ -11,7 +11,7 @@ partial class Browser
         var processes=new OrCondition(
             new PropertyCondition(AutomationElement.ProcessIdProperty,Environment.ProcessId),
             new PropertyCondition(AutomationElement.ProcessIdProperty,(int)browser));
-        var buttons=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button);
+        var buttons=Condition.TrueCondition;
         var seen=new HashSet<string>();
         for(int attempt=0;attempt<12;attempt++)
         {
@@ -23,8 +23,8 @@ partial class Browser
                     foreach(AutomationElement button in window.FindAll(TreeScope.Descendants,buttons))
                     {
                         var name=button.Current.Name;
-                        if(name.Length==0) continue;
-                        seen.Add(name);
+                        if(name.Length==0 || name.Length>80) continue;
+                        seen.Add(button.Current.ControlType.ProgrammaticName+"="+name);
                         if(!(name.Equals(action,StringComparison.OrdinalIgnoreCase) ||
                             name.StartsWith(action+" ",StringComparison.OrdinalIgnoreCase)) ||
                            !button.Current.IsEnabled || button.Current.IsOffscreen) continue;
@@ -37,7 +37,7 @@ partial class Browser
             }
             catch(ElementNotAvailableException) { } // Flyout rebuilt during enumeration.
         }
-        throw new Exception("Download button missing: "+action+" candidates="+string.Join("|",seen.Take(60)));
+        throw new Exception("Download button missing: "+action+" candidates="+string.Join("|",seen.Take(130)));
     },token);
 }
 #endif

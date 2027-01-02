@@ -41,7 +41,7 @@ partial class Browser
             if(args.DownloadOperation.Uri!=url) return;
             if(operations.Count>=2) { args.Cancel=true; return; }
             args.ResultFilePath=paths[operations.Count];
-            args.Handled=true;
+            args.Handled=false;
             operations.Add(args.DownloadOperation);
         }
         int Entries(int i)=>history.Count(x=>x.Url==paths[i]);
@@ -61,6 +61,7 @@ partial class Browser
                 throw new Exception("Completion lost an unrelated transfer");
             var source=current;
             bool hadDownloads=session.Visible.Any(p=>p.Url=="search://downloads" && p.Private==source.Private);
+            if(core.IsDefaultDownloadDialogOpen) core.CloseDefaultDownloadDialog();
             Downloads();
             var panel=current;
             own!.Controls.OfType<SettingButton>().Single(b=>b.Text=="In progress").PerformClick();
@@ -68,6 +69,12 @@ partial class Browser
             while(!core.IsDefaultDownloadDialogOpen) await Task.Delay(50,token);
             try
             {
+                await Task.Delay(600,token);
+                using(var shot=new Bitmap(Width,Height))
+                {
+                    using(var g=Graphics.FromImage(shot)) g.CopyFromScreen(Location,Point.Empty,Size);
+                    shot.Save("panel-download-buttons.png",System.Drawing.Imaging.ImageFormat.Png);
+                }
                 var transfer=operations[0];
                 await InvokeTransferButton(core.BrowserProcessId,"Pause",token);
                 while(transfer.State!=CoreWebView2DownloadState.Interrupted || !transfer.CanResume || Downloading)

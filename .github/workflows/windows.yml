@@ -44,6 +44,7 @@ jobs:
           }
       - name: WebView2 smoke test
         env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --force-renderer-accessibility
           SEARCH_TEST_UBOL: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-ubol]') }}
           SEARCH_TEST_READER: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-reader]') }}
         shell: pwsh
