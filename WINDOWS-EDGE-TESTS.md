@@ -1,6 +1,12 @@
-# Search para Windows · Casos de borda das Alphas 58 a 65
+# Search para Windows · Casos de borda das Alphas 58 a 66
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Alpha 66 · Retomada e confirmação de sobrescrita
+
+- [Windows, versão publicada](https://github.com/hc6q/Search-Win/actions/runs/53295459880) · O servidor local encerrou a primeira resposta e interrompeu a segunda conexão. Na segunda parada, o teste acionou Resume por PerformClick no painel do Search. O botão estava visível sem In progress e sumiu ao concluir. A comparação byte a byte dos 3.145.801 bytes passou. O histórico registrou o arquivo uma vez. Dois destinos distintos da mesma URL também passaram.
+- [Windows, testes posteriores à publicação](https://github.com/hc6q/Search-Win/actions/runs/53297627239) · O painel privado não mostrou os controles da transferência normal interrompida. Na janela Salvar como, a automação selecionou o arquivo existente pela lista da pasta descartável, acionou Salvar, escolheu No e fechou a janela. O evento já indicava cancelamento pelo navegador. O conteúdo dos dois arquivos, a quantidade de arquivos, o endereço da página e o histórico permaneceram iguais.
+- Limites · A confirmação foi verificada no Windows em inglês. A retomada exige uma operação disponível no WebView2 e a aba de origem aberta. Faltam validar várias pausas simultâneas, isolamento no sentido privado para normal e entre perfis. O teste de isolamento verifica os controles de transferência, sem avaliar a visibilidade do histórico anterior.
 
 ## Alpha 65 · Abertura pendente, interrupções e arquivos existentes
 

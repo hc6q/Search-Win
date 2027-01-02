@@ -1,6 +1,28 @@
-# Search para Windows · Alpha 65
+# Search para Windows · Alpha 66
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.65) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.66) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 66 · Retomada de downloads
+
+Se uma transferência parar e o WebView2 permitir a retomada, abra **Downloads → Resume**. O botão aparece mesmo sem outros downloads ativos. Passe o mouse sobre ele para ver o nome do arquivo. Se houver várias transferências disponíveis, escolha o arquivo no menu **Resume…**.
+
+Mantenha a aba de origem aberta. A retomada depende do servidor e do WebView2 e não persiste depois de reiniciar o navegador. O painel separa as transferências por perfil e modo privado.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 66
+
+- O [primeiro teste](https://github.com/hc6q/Search-Win/actions/runs/53295160777) encontrou “In progress” e “Resume” para um único arquivo interrompido. O Search agora descarta notificações duplicadas da mesma aba ao comparar URL e destino. Downloads da mesma URL em caminhos diferentes continuam independentes.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53295459880) passou com 609 asserções de modelo. Após duas interrupções locais, o teste acionou o botão Resume do Search sem outras transferências ativas. Os pedidos Range começaram em 1 MiB e 2 MiB. Os 3.145.801 bytes conferiram, houve uma entrada de histórico e o botão desapareceu.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53295465106) passou na atualização desde a Alpha 65, restauração da aba, cancelamento, arraste, reinstalação e preservação da sessão após desinstalar. Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53295855088) conferiram também após baixar os arquivos do rascunho. O atualizador reconheceu a versão publicada e validou o instalador.
+- A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53295966415) passou. Em seguida, a [suíte ampliada](https://github.com/hc6q/Search-Win/actions/runs/53297627239) verificou a ausência dos controles de retomada normais no painel privado e o cancelamento de uma sobrescrita na janela nativa. Os arquivos e o histórico permaneceram intactos. Veja os [limites dos testes](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+### Próximas etapas
+
+1. P1 · Pausar dois arquivos ao mesmo tempo e retomar apenas o escolhido no submenu. Verificar o sentido inverso do isolamento, de uma transferência privada para o painel normal, e a separação entre perfis.
+2. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos de um IME instalado no Windows.
+3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 65 · Painel de downloads
 
@@ -21,13 +43,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - [Abertura do painel](https://github.com/hc6q/Search-Win/actions/runs/53288639519) · Trocar de aba ou concluir a última transferência antes da verificação impediu a abertura do painel. O teste de conclusão controlou a ordem dos eventos.
 - [Duas interrupções](https://github.com/hc6q/Search-Win/actions/runs/53288707700) · O servidor local registrou pedidos de retomada após 1 MiB e 2 MiB. Os 3.145.801 bytes conferiram e o histórico teve uma entrada. A segunda interrupção exigiu uma chamada a Resume() pelo teste.
 - [Nome já existente](https://github.com/hc6q/Search-Win/actions/runs/53288783407) · Com salvamento automático em pasta temporária, o WebView2 preservou fixture.txt e criou fixture (1).txt. A suíte passou com 609 asserções de modelo e verificações de interface. A versão publicada permanece a Alpha 65.
-
-### Próximas etapas
-
-1. P1 · Verificar o acesso à retomada pelo painel após uma segunda interrupção de rede, inclusive quando não há outra transferência ativa. Testar cancelamento da confirmação de sobrescrita em Salvar como.
-2. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos de um IME instalado no Windows.
-3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 64 · Menu de texto selecionado
 
