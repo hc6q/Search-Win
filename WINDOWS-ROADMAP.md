@@ -1,6 +1,27 @@
-# Search para Windows · Alpha 67
+# Search para Windows · Alpha 68
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.67) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.68) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 68 · Atalhos nos editores
+
+Ao escrever em uma página, **Ctrl+B**, **Ctrl+Y** e **Ctrl+Shift+V** ficam disponíveis para o editor. Assim, você pode usar negrito, refazer ou colar sem formatação quando o site oferece essas ações. **Ctrl+L** continua levando à barra de endereço.
+
+Fora dos campos de edição, os atalhos padrão continuam abrindo Favoritos, Histórico e Colar e abrir. O Search também deixa os três atalhos com o conteúdo quando o foco está em um quadro incorporado, inclusive de outro domínio. A detecção de foco não lê o conteúdo dos campos.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 68
+
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53315606579) passou com 609 asserções de modelo. Cada um dos três atalhos chegou a um input, uma textarea e um editor contenteditable, sem trocar a aba ou navegar. Ctrl+L levou à barra de endereço. Ao focar um botão da página, o Search voltou a reconhecer seus comandos.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53315610093) atualizou a Alpha 67 e restaurou a aba. Arraste, cancelamento, reinstalação e preservação da sessão após desinstalar passaram no Windows. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53315980836) dos três pacotes conferiram após baixar o rascunho. Os dois ZIPs passaram no teste de integridade e o atualizador reconheceu a versão publicada e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53316101334) passou. Depois da publicação, o [teste em aba privada](https://github.com/hc6q/Search-Win/actions/runs/53316147752) aplicou, desfez e refez negrito pelo teclado e conferiu a barra de endereço. Veja os [limites dos testes](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+### Próximas etapas
+
+1. P1 · Exercitar a composição parcial e a janela de candidatos da barra em uma máquina com IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
+2. P2 · Verificar o retorno dos atalhos após navegar, restaurar o histórico e alternar entre editores em quadros de outra origem e na página principal.
+3. P2 · Testar a leitura com Narrador e os temas de alto contraste do Windows.
+4. Em equipamento físico, verificar uso prolongado de mídia, GPU, bateria, duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 67 · Teclado e contraste
 
@@ -17,13 +38,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53308798328) atualizou a Alpha 66, restaurou a sessão e passou nas verificações de cancelamento, arraste, reinstalação e desinstalação. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53309192336) conferiram após baixar os três pacotes. O atualizador reconheceu a versão pública e validou o instalador.
 - O [laboratório do Windows](https://github.com/hc6q/Search-Win/actions/runs/53308356481) verificou os dez rascunhos após seis ciclos de abertura e fechamento de uma aba animada. O teste usou a revisão anterior ao ajuste visual. Consulte as medições e os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) para os limites.
 - A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53309327036) passou novamente. Depois da publicação, o [Windows UI Automation](https://github.com/hc6q/Search-Win/actions/runs/53309395611) encontrou os quatro botões em foco, inclusive o nome do arquivo restante após a retomada. Falta confirmar a leitura com o Narrador.
-
-### Próximas etapas
-
-1. P1 · Exercitar a composição parcial e a janela de candidatos da barra em uma máquina com IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
-2. P2 · Verificar conflitos entre atalhos do navegador e atalhos da página em campos editáveis. Testar Narrador e alto contraste do Windows.
-3. P2 · Medir uso prolongado com páginas dinâmicas e mídia em equipamento físico, incluindo GPU e bateria.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 66 · Retomada de downloads
 

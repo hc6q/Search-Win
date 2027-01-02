@@ -1,6 +1,12 @@
-# Search para Windows · Casos de borda das Alphas 58 a 67
+# Search para Windows · Casos de borda das Alphas 58 a 68
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Alpha 68 · Atalhos em campos editáveis
+
+- [Teste no Windows](https://github.com/hc6q/Search-Win/actions/runs/53315606579) · SendKeys enviou Ctrl+B, Ctrl+Y e Ctrl+Shift+V a input, textarea e contenteditable. A página local registrou e cancelou os nove eventos de teclado. O teste conferiu a tecla lógica e os modificadores, a URL, a aba e a quantidade de abas. Ctrl+L focou o endereço. Após focar um botão da página, a consulta de comandos reconheceu os três atalhos. A [primeira tentativa](https://github.com/hc6q/Search-Win/actions/runs/53315190572) não registrou Ctrl+B usando o código físico e uma espera fixa.
+- [Teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53316147752) · Em uma aba privada, o editor rico recebeu Ctrl+B, Ctrl+Z e Ctrl+Y sem interceptação pelo código da página. Após cada tecla, a verificação consultou o peso da fonte, o foco, o conteúdo e a aba ativa. A consulta de comandos também confirmou que a barra de endereço deixa as três combinações para o campo quando tem foco.
+- Limites · A primeira página cancelou a ação padrão e não colou dados reais. O resultado de uma colagem depende do editor. O navegador cede as três combinações a quadros incorporados em foco sem inspecionar o documento interno. Faltam testes entre origens, com retorno pelo histórico, teclados físicos, remapeamentos e editores personalizados que não sinalizam seu estado de edição.
 
 ## Alpha 67 · Foco, teclado e contraste
 
