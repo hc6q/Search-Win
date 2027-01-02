@@ -1,6 +1,13 @@
-# Search para Windows · Casos de borda das Alphas 58 a 66
+# Search para Windows · Casos de borda das Alphas 58 a 67
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Alpha 67 · Foco, teclado e contraste
+
+- [Windows](https://github.com/hc6q/Search-Win/actions/runs/53308794690) · O teste definiu o foco inicial por código e enviou teclas com SendKeys. Tab e Shift+Tab percorreram Clear list e In progress. Enter abriu o painel do WebView2 na aba correta. O teste também recriou a lista e confirmou o foco e a identidade da entrada selecionada.
+- Com dois arquivos pausados, Enter abriu o menu e Esc devolveu o foco sem alterar os downloads. Espaço abriu o menu de novo. A seta para baixo e Enter retomaram second.txt. Após a conclusão, o foco estava em Resume first.txt e Enter retomou o arquivo restante. O histórico privado permaneceu intacto.
+- [Windows UI Automation](https://github.com/hc6q/Search-Win/actions/runs/53309395611) · Depois da publicação, uma consulta em outra thread confirmou o foco de teclado, o tipo de botão, o nome, a visibilidade, a disponibilidade e o suporte a Invoke em In progress, Clear list, Resume… e Resume first.txt. A inspeção não valida a fala do Narrador nem o percurso inteiro a partir de uma página web.
+- A razão de contraste calculada pelas luminâncias relativas do texto secundário e dos fundos normal e selecionado foi de 5,49 e 4,77 no tema claro, 5,62 e 4,54 no escuro. O teste usa as cores configuradas no painel de downloads. Não mede a tela física, as bordas suavizadas, temas personalizados nem o alto contraste do Windows.
 
 ## Alpha 66 · Retomada e confirmação de sobrescrita
 
@@ -203,7 +210,7 @@ Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo
 | P1 · 4. Formulários | Caracteres confirmados na barra, required, readonly, disabled, composição e cancelamento de IME simulado, texto misto, preferência de preenchimento, seleção explícita fora do filtro accept, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, preenchimento real e cofres |
 | P1 · 5. Renderização | Zoom do WebView e da aba em 25%, 200% e 500%, comando Ctrl+0, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
 | P1 · 7. Rede | Pausa e retomada pelo painel via UI Automation, downloads simultâneos da mesma URL, retomada automática por Range, loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, clique físico nos controles de retomada, grandes transferências e streaming instável. |
-| P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
+| P2 · 9. Acessibilidade | Foco, teclado, UI Automation e contraste de texto em Downloads, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Faltam Narrador, alto contraste do Windows, skip link por teclado, ordem completa e mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |
 | P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, diálogo de Ctrl+F, busca Unicode e F3, recuperação do zoom de aba após interrupção, restauração e instalação | Faltam tradução, correção ortográfica, zoom após troca de monitor e matriz de conflitos de atalhos |

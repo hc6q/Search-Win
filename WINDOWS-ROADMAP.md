@@ -1,6 +1,29 @@
-# Search para Windows · Alpha 66
+# Search para Windows · Alpha 67
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.66) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.67) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 67 · Teclado e contraste
+
+O painel de downloads mantém o arquivo selecionado e o foco ao atualizar a lista. Se restar um arquivo pausado depois de usar **Resume…**, o foco acompanha o botão **Resume**. Com o botão em foco, use Enter ou Espaço para abrir o menu, as setas para escolher um arquivo e Esc para cancelar.
+
+As listas de downloads, favoritos e histórico ganharam um contorno arredondado para indicar a linha em foco. Os caminhos e outros textos secundários ficaram mais escuros no tema claro.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 67
+
+- A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53308794690) passou com 609 asserções de modelo. O teste confirmou a seleção e o foco após recriar a lista. Tab e Shift+Tab alternaram entre Clear list e In progress. Enter abriu o painel na aba correta. Esc fechou o submenu sem retomar arquivos. A seleção por teclado retomou o segundo arquivo e manteve o foco no botão do primeiro.
+- O contraste calculado do texto secundário sobre fundo normal e selecionado foi de 5,49 e 4,77 no tema claro, e 5,62 e 4,54 no escuro. São medições das cores configuradas para as listas.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53308798328) atualizou a Alpha 66, restaurou a sessão e passou nas verificações de cancelamento, arraste, reinstalação e desinstalação. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53309192336) conferiram após baixar os três pacotes. O atualizador reconheceu a versão pública e validou o instalador.
+- O [laboratório do Windows](https://github.com/hc6q/Search-Win/actions/runs/53308356481) verificou os dez rascunhos após seis ciclos de abertura e fechamento de uma aba animada. O teste usou a revisão anterior ao ajuste visual. Consulte as medições e os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) para os limites.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53309327036) passou novamente. Depois da publicação, o [Windows UI Automation](https://github.com/hc6q/Search-Win/actions/runs/53309395611) encontrou os quatro botões em foco, inclusive o nome do arquivo restante após a retomada. Falta confirmar a leitura com o Narrador.
+
+### Próximas etapas
+
+1. P1 · Exercitar a composição parcial e a janela de candidatos da barra em uma máquina com IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
+2. P2 · Verificar conflitos entre atalhos do navegador e atalhos da página em campos editáveis. Testar Narrador e alto contraste do Windows.
+3. P2 · Medir uso prolongado com páginas dinâmicas e mídia em equipamento físico, incluindo GPU e bateria.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 66 · Retomada de downloads
 
@@ -22,13 +45,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - [Retomada seletiva no Windows](https://github.com/hc6q/Search-Win/actions/runs/53302333656) · O submenu retomou o segundo arquivo enquanto o primeiro permaneceu pausado. Os dois arquivos de 65.536 bytes conferiram. O histórico não mudou. O painel normal do perfil de origem e o painel privado de outro perfil ocultaram os controles da transferência privada. A suíte passou com 609 asserções de modelo.
 - [CPU e memória](https://github.com/hc6q/Search-Win/actions/runs/53301785553) · Em três ciclos com dez abas locais, a memória residente caiu com nove suspensas. A CPU não apresentou tendência consistente. Os dez rascunhos foram preservados em cada ciclo. O Windows disponibilizou somente en-US para entrada de texto.
 - As mudanças desta rodada são exclusivas dos testes SMOKE e LAB. A versão publicada permanece a Alpha 66.
-
-### Próximas etapas
-
-1. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos na barra com IME japonês, chinês ou coreano instalado.
-2. P2 · Verificar navegação por teclado e nomes acessíveis nos controles do painel de downloads. Testar Narrador, contraste e atalhos conflitantes.
-3. P2 · Ampliar as medições de CPU e memória para uso ativo prolongado e mudanças de processos.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 65 · Painel de downloads
 

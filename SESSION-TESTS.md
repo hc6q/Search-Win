@@ -1,5 +1,22 @@
 # Search para Windows · Recursos e suspensão de abas
 
+## Ciclos com uma aba animada
+
+O [laboratório do Windows](https://github.com/hc6q/Search-Win/actions/runs/53308356481) executou a revisão 74b9253 antes do ajuste de interface da Alpha 67. O ambiente usou WebView2 158.0.4370.61 e quatro processadores lógicos. Após três ciclos de suspensão, o teste manteve dez abas locais com rascunhos e abriu uma aba adicional por vez. Cada aba desenhou 120 retângulos em um canvas de 640 × 360 por cerca de 30 segundos. As seis animações avançaram. A verificação final recuperou os dez rascunhos e o primeiro byte de cada vetor.
+
+| Ciclo | Com animação | Após fechar | CPU acumulada em segundos |
+| --- | ---: | ---: | ---: |
+| 1 | 485 MiB | 411 MiB | 0,625 |
+| 2 | 488 MiB | 407 MiB | 1,234 |
+| 3 | 486 MiB | 416 MiB | 1,688 |
+| 4 | 491 MiB | 413 MiB | 2,078 |
+| 5 | 503 MiB | 426 MiB | 2,562 |
+| 6 | 497 MiB | 421 MiB | 2,984 |
+
+A fase ativa durou 188,06 segundos. O pico foi de 16 processos. A amostragem registrou seis entradas e seis saídas. A média estimada de CPU foi de 0,397% da capacidade dos quatro processadores lógicos. Cada intervalo soma apenas diferenças de tempo de CPU de processos identificados pelo mesmo PID e hora de início nas duas leituras. Há amostras a cada dois segundos durante a animação e após o fechamento. O método pode subestimar a CPU durante a criação e o encerramento de processos.
+
+A memória representa a soma dos conjuntos residentes e pode incluir páginas compartilhadas mais de uma vez. A segunda leitura de cada ciclo ocorre cerca de um segundo depois de fechar a aba. A duração e a carga sintética não permitem concluir se há vazamento de memória em uso prolongado. O teste não mede quadros apresentados pelo monitor, GPU ou bateria.
+
 ## Alpha 66 · Três ciclos de suspensão
 
 [Execução no Windows](https://github.com/hc6q/Search-Win/actions/runs/53301785553) com WebView2 158.0.4370.61, quatro processadores lógicos e dez abas locais. Cada página contém um campo de texto, um vetor preenchido de 16 MiB e um temporizador de 200 ms. O teste força a suspensão por pressão de memória com uma meta de 1 MiB. Essa meta serve apenas para o teste.
