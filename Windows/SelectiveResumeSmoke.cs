@@ -84,6 +84,14 @@ partial class Browser
             }
             CheckHidden(source.Profile,false);
             CheckHidden(other,true);
+            var first=transfers[0]!;
+            long pausedAt=first.BytesReceived;
+            bool leftPause=false;
+            void ObserveFirst(object? sender,object args)
+            {
+                if(first.State!=CoreWebView2DownloadState.Interrupted) leftPause=true;
+            }
+            first.StateChanged+=ObserveFirst;
             New("search://downloads",true);
             panel=current;
             ControlsForDownloads().Single(b=>b.Text=="Resume…").PerformClick();
@@ -95,9 +103,12 @@ partial class Browser
             gates[1].SetResult();
             await sends[1];
             await Until(()=>!Downloading && File.Exists(paths[1]) && ControlsForDownloads().Any(b=>b.Text=="Resume"),"second finish");
-            if(transfers[0]!.State!=CoreWebView2DownloadState.Interrupted || !transfers[0]!.CanResume ||
-               File.Exists(paths[0]) || live[source].Resumable.Count!=1)
-                throw new Exception("Unselected download changed");
+            first.StateChanged-=ObserveFirst;
+            // WebView2 can reserve the final path before completion.
+            // Check the operation itself, including transitions during the other download.
+            if(leftPause || first.State!=CoreWebView2DownloadState.Interrupted || !first.CanResume ||
+               first.BytesReceived!=pausedAt || !live[source].Resumable.SetEquals([first]))
+                throw new Exception($"Unselected download state={first.State} changed={leftPause} canResume={first.CanResume} bytes={pausedAt}/{first.BytesReceived} paused={live[source].Resumable.Count}");
             ControlsForDownloads().Single(b=>b.AccessibleName=="Resume first.txt").PerformClick();
             await Until(()=>transfers[0]!.State==CoreWebView2DownloadState.InProgress,"resume first");
             gates[0].SetResult();
