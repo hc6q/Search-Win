@@ -1,6 +1,29 @@
-# Search para Windows · Casos de borda das Alphas 58 a 64
+# Search para Windows · Casos de borda das Alphas 58 a 65
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Alpha 65 · Painel de downloads e HTTPS
+
+A [execução de diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53282726454) detectou que o painel desaparecia durante a troca para a aba do arquivo. O Search agora espera 150 ms e verifica foco, aba, controlador e atividade da transferência antes de pedir a abertura. Uma troca para outro destino durante esse intervalo invalida o pedido.
+
+Na [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53283493733), a ação “In progress” abriu o painel na aba de origem. Após 500 ms, o teste confirmou que continuava aberto. Em seguida, usou Windows UI Automation para invocar Pause e Resume no painel do WebView2. Verificou a interrupção, a possibilidade de retomar, a ausência de conclusão prematura e o retorno ao estado ativo. Os dois arquivos foram comparados byte a byte e cada destino teve uma entrada no histórico. O teste usa os nomes em inglês do ambiente de CI e invoca os controles pela interface de acessibilidade.
+
+### Cookies recebidos pelo servidor HTTPS
+
+Uma página em 127.0.0.1 e outra em localhost fizeram requisições para 127.0.0.1. O servidor HTTPS local registrou somente a presença dos quatro marcadores sintéticos. Os oito resultados abaixo descrevem as requisições recebidas. HttpOnly restringe a leitura pelo JavaScript e permite envio pelo navegador quando a política do cookie autoriza.
+
+| Origem da página | Credenciais | Equilibrado | Estrito |
+|---|---|---|---|
+| Mesma origem | include | Strict, Lax, None, None com HttpOnly | Strict, Lax, None, None com HttpOnly |
+| Outro site | include | None, None com HttpOnly | None, None com HttpOnly |
+| Mesma origem | omit | Nenhum | Nenhum |
+| Outro site | omit | Nenhum | Nenhum |
+
+A compilação de testes aceitou apenas o certificado temporário criado para a porta e os hosts locais do cenário, sem instalar raiz de confiança. Ao final, removeu a exceção e os marcadores e restaurou a preferência do perfil. Os testes seguintes verificaram a recusa de certificados não confiáveis e expirados. A igualdade entre os dois modos neste par de hosts locais não permite concluir como o WebView2 classifica rastreadores públicos.
+
+### Entrada de texto na barra de endereço
+
+O [teste posterior](https://github.com/hc6q/Search-Win/actions/runs/53284646948) enviou WM_IME_CHAR com SendMessageW ao campo nativo de uma aba nova. O teste aguardou a entrega dos caracteres, verificou o cursor após A😀日本中文한, pressionou Esc pelo manipulador da barra e reabriu o campo. A substituição dos cinco caracteres por 語 resultou em A😀語B, com o cursor na posição UTF-16 4 e rascunho atualizado. A aba não navegou. Esta etapa cobre a entrega de texto confirmado, sem simular a janela de candidatos, teclas físicas ou composição parcial na barra.
 
 ## Alpha 64 · Cookies em iframes e cancelamento de composição
 
@@ -158,11 +181,11 @@ Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo
 | P0 · 1. Endereço | Entrada vazia, espaços, HTTPS incompleto, localhost, IPv6, porta, credenciais, tamanhos de 2.049 e 65.537 caracteres no caminho, mil parâmetros, fragmentos, controles, espaços, %, %ZZ, IDN, punycode, domínio de alfabetos mistos, esquemas, barras, ../, ponto final e caixa | A função de resolução manteve o domínio de alfabetos mistos em Unicode. Isso não comprova proteção contra homógrafos. Sem protocolo, porta inválida, tel, mailto e esquema personalizado podem virar pesquisas. A rejeição de javascript digitado não cobre links nem todos os redirecionamentos. O teste de tamanho chama a função diretamente, sem simular colagem na UI. |
 | P0 · 2. Navegação | 302 com voltar e avançar, pushState, replaceState, hash, 204, 404, POST e voltar, loop, conexão recusada e nova tentativa, callbacks de login | Retorno a um POST após perda do cache, bfcache comprovado, retenção completa do histórico, downloads por link, política completa de popups e janelas |
 | P0 · 3. Abas | Fechar e reabrir pelo comando Ctrl+Shift+T, pins, reordenação, mute, alternância, suspensão, maximização, F11 e vídeo. Faixa com 50, 100 e 500 abas adicionais sob demanda | Não foram carregados 500 sites simultâneos. Faltam duplicação sob carga, timers, indicador sonoro e várias janelas em monitores físicos. |
-| P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, envio de cookies entre sites via HTTPS, matriz SameSite completa e fronteiras de arquivos locais. |
+| P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, envio de cookies entre sites públicos via HTTPS, matriz SameSite completa e fronteiras de arquivos locais. |
 | P0/P1 · 8. Sessão e dados | Principal ausente ou truncado com temporário íntegro em 50, 100 e 500 abas, ordem, pins, exclusão de abas privadas, 1.004 abas em disco. Quota local excedida, limpeza das chaves de teste e nova gravação, bookmark HTML, cookies e localStorage entre perfis | Faltam queda durante a escrita parcial e falha simultânea das duas cópias. Sincronização iCloud fora do escopo do port. |
-| P1 · 4. Formulários | Required, readonly, disabled, composição e cancelamento de IME simulado, texto misto, preferência de preenchimento, seleção explícita fora do filtro accept, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, preenchimento real e cofres |
+| P1 · 4. Formulários | Caracteres confirmados na barra, required, readonly, disabled, composição e cancelamento de IME simulado, texto misto, preferência de preenchimento, seleção explícita fora do filtro accept, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, preenchimento real e cofres |
 | P1 · 5. Renderização | Zoom do WebView e da aba em 25%, 200% e 500%, comando Ctrl+0, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
-| P1 · 7. Rede | Downloads simultâneos da mesma URL, retomada automática por Range, loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, clique nos controles nativos de retomada, grandes transferências e streaming instável. |
+| P1 · 7. Rede | Pausa e retomada pelo painel via UI Automation, downloads simultâneos da mesma URL, retomada automática por Range, loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, clique físico nos controles de retomada, grandes transferências e streaming instável. |
 | P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |

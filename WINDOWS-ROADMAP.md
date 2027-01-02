@@ -1,6 +1,27 @@
-# Search para Windows · Alpha 64
+# Search para Windows · Alpha 65
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.64) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.65) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 65 · Painel de downloads
+
+Ao escolher **Downloads → In progress**, o Search aguarda a transferência de foco para a aba do arquivo antes de abrir o painel do WebView2. Isso corrige o fechamento imediato do painel durante a troca de aba. Se você mudar de aba ou o download terminar nesse intervalo, o painel não aparece sobre outra página.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 65
+
+- No [diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53282726454), o painel informou que estava aberto e voltou a fechar mesmo com a janela ativa. Na [execução corrigida](https://github.com/hc6q/Search-Win/actions/runs/53283073904), a automação do Windows encontrou e acionou os botões de pausa e retomada sem reabrir o painel por código.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53283493733) verificou o estado das transferências, os bytes dos arquivos e as entradas de histórico. O cenário usa dois downloads de 64 KiB da mesma URL para caminhos diferentes em um perfil descartável.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53283496910) atualizou a Alpha 64 e verificou a restauração dos painéis. Os testes de HTTPS compararam os cookies recebidos em oito requisições locais. Os resultados se limitam ao ambiente testado. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- Os [hashes SHA-256](https://github.com/hc6q/Search-Win/actions/runs/53283862457) conferiram após o download dos três pacotes. Os ZIPs passaram na verificação de integridade e o atualizador reconheceu a versão e validou o instalador. A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53283971667) passou com 609 asserções de modelo e verificações de interface.
+- Após a publicação, o [teste da barra de endereço](https://github.com/hc6q/Search-Win/actions/runs/53284646948) confirmou a entrada de caracteres japoneses, chineses e coreanos, a preservação do rascunho com Esc e a substituição de texto ao lado de um emoji. Ele cobre caracteres já confirmados pelo IME.
+
+### Próximas etapas
+
+1. P1 · Verificar troca de aba e término do download durante a abertura do painel. Testar retomada após perda da conexão e conflito de destino.
+2. P1 · Exercitar a composição ainda não confirmada e a janela de candidatos de um IME instalado no Windows.
+3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 64 · Menu de texto selecionado
 
@@ -26,13 +47,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 
 - [Cookies em origens HTTPS virtuais](https://github.com/hc6q/Search-Win/actions/runs/53276306659) · No perfil descartável, o iframe de terceiros só leu o cookie SameSite=None com Secure. Strict e Lax ficaram visíveis apenas na mesma origem. HttpOnly ficou oculto nos dois casos. Essa medição cobre document.cookie, sem tráfego TLS externo.
 - [Cancelamento de composição](https://github.com/hc6q/Search-Win/actions/runs/53276348616) · Cancelar a digitação simulada em japonês, chinês e coreano preservou o emoji e restaurou o cursor. A composição seguinte foi confirmada nos três casos. A suíte do Windows passou com 609 asserções de modelo.
-
-### Próximas etapas
-
-1. P1 · Validar os botões nativos de pausa e retomada de downloads e comparar o envio de cookies em requisições HTTPS entre sites com diferentes políticas de privacidade.
-2. P1 · Testar composição por IME na barra de endereço e cancelamento durante a digitação, incluindo o seletor de candidatos do Windows.
-3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 63 · Zoom por aba
 
