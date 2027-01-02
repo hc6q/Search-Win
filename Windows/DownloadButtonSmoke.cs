@@ -1,0 +1,43 @@
+#if SMOKE
+using System.Windows.Automation;
+
+namespace Search;
+partial class Browser
+{
+    // The WebView2 flyout can be a separate top-level window. Limit UIA to
+    // this test host and its disposable WebView2 browser process.
+    static Task InvokeTransferButton(uint browser,string action,CancellationToken token) => Task.Run(async ()=>
+    {
+        var processes=new OrCondition(
+            new PropertyCondition(AutomationElement.ProcessIdProperty,Environment.ProcessId),
+            new PropertyCondition(AutomationElement.ProcessIdProperty,(int)browser));
+        var buttons=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button);
+        var seen=new HashSet<string>();
+        for(int attempt=0;attempt<12;attempt++)
+        {
+            await Task.Delay(200,token);
+            try
+            {
+                foreach(AutomationElement window in AutomationElement.RootElement.FindAll(TreeScope.Children,processes))
+                {
+                    foreach(AutomationElement button in window.FindAll(TreeScope.Descendants,buttons))
+                    {
+                        var name=button.Current.Name;
+                        if(name.Length==0) continue;
+                        seen.Add(name);
+                        if(!(name.Equals(action,StringComparison.OrdinalIgnoreCase) ||
+                            name.StartsWith(action+" ",StringComparison.OrdinalIgnoreCase)) ||
+                           !button.Current.IsEnabled || button.Current.IsOffscreen) continue;
+                        if(!button.TryGetCurrentPattern(InvokePattern.Pattern,out var pattern)) continue;
+                        ((InvokePattern)pattern).Invoke();
+                        File.AppendAllText("compatibility.log",$"EDGE native download UIA {action} invoked"+Environment.NewLine);
+                        return;
+                    }
+                }
+            }
+            catch(ElementNotAvailableException) { } // Flyout rebuilt during enumeration.
+        }
+        throw new Exception("Download button missing: "+action+" candidates="+string.Join("|",seen.Take(60)));
+    },token);
+}
+#endif

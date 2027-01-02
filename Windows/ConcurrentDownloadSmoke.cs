@@ -69,11 +69,11 @@ partial class Browser
             try
             {
                 var transfer=operations[0];
-                transfer.Pause();
+                await InvokeTransferButton(core.BrowserProcessId,"Pause",token);
                 while(transfer.State!=CoreWebView2DownloadState.Interrupted || !transfer.CanResume || Downloading)
                     await Task.Delay(50,token);
                 if(Entries(0)!=0) throw new Exception("Paused download entered history");
-                transfer.Resume();
+                await InvokeTransferButton(core.BrowserProcessId,"Resume",token);
                 while(transfer.State!=CoreWebView2DownloadState.InProgress || !Downloading)
                     await Task.Delay(50,token);
             }
@@ -82,7 +82,7 @@ partial class Browser
                 core.CloseDefaultDownloadDialog();
                 if(!hadDownloads && panel!=source) ClosePage(panel,false);
             }
-            File.AppendAllText("compatibility.log","EDGE In progress opened source dialog, API pause and resume OK"+Environment.NewLine);
+            File.AppendAllText("compatibility.log","EDGE In progress opened source dialog, native pause and resume OK"+Environment.NewLine);
             release.SetResult();
             await first;
             while(Downloading || Entries(0)==0) await Task.Delay(50,token);
