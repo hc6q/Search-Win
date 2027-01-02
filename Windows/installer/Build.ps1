@@ -31,17 +31,53 @@ $old = "$PWD\baseline.exe"
 Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.60/Search-Setup-x64.exe' -OutFile $old
 if ((Get-FileHash $old).Hash -ne 'ef0a67447f0fe458223fce12fef57a80baea335df6f0c6d1f99d6c446142d01b') { throw 'Unexpected baseline' }
 Invoke-SetupTest $old
-$previous = Start-Process "$dest\Search.exe" -ArgumentList 'https://example.org/' -PassThru
-if (!$previous.WaitForInputIdle(15000)) { throw 'Baseline launch failed' }
-Start-Sleep -Seconds 4
-$previous.Refresh()
-if (!$previous.CloseMainWindow() -or !$previous.WaitForExit(15000)) { throw 'Baseline close failed' }
+# Seed only the clean, disposable profile checked above. A changed title proves
+# the renderer actually loaded the document after the upgrade.
 $state = "$profileDir\session.json"
-if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Baseline tab missing' }
+$pages = 0..2 | ForEach-Object { Join-Path $profileDir "pane-$_.html" }
+function Write-Panes([string]$phase) {
+    foreach ($i in 0..2) {
+        Set-Content $pages[$i] "<title>loading</title><script>document.title='$phase-$i'</script>" -Encoding utf8
+    }
+}
+function Assert-Panes([Diagnostics.Process]$app, [string]$phase) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        Start-Sleep -Milliseconds 350
+        $app.Refresh()
+        if ($app.HasExited) { throw "Process exited during $phase" }
+        $window = (Get-Content $state -Raw | ConvertFrom-Json).Windows[0]
+        if (($window.Tabs.Title -join ',') -eq "$phase-0,$phase-1,$phase-2,Background") { break }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (($window.Tabs.Title -join ',') -ne "$phase-0,$phase-1,$phase-2,Background") {
+        throw "Pane titles during $phase were $($window.Tabs.Title -join ',')"
+    }
+    if ($window.Selected -ne 1 -or ($window.SplitTabs -join ',') -ne '0,1,2' -or
+        $window.Dividers.Count -ne 2 -or [Math]::Abs($window.Dividers[0] - 0.3) -gt 0.001 -or
+        [Math]::Abs($window.Dividers[1] - 0.7) -gt 0.001 -or !$window.Tabs[0].Pinned -or
+        !$window.Tabs[2].Muted -or $window.Tabs[3].Url -ne 'https://example.org/') {
+        throw "Split state changed during $phase"
+    }
+    Write-Host "Three rendered panes, active tab, dividers, pin, mute and background tab OK ($phase)"
+}
+Write-Panes 'before'
+$tabs = @(foreach ($i in 0..2) {
+    @{ Url=([Uri]$pages[$i]).AbsoluteUri; Pinned=($i -eq 0); Muted=($i -eq 2) }
+})
+$tabs += @{ Url='https://example.org/'; Title='Background' }
+@{ SessionFormat=1; Profiles=@{Default=@{}}; Windows=@(@{
+    Tabs=$tabs; Selected=1; SplitTabs=@(0,1,2); Dividers=@(0.3,0.7)
+}) } | ConvertTo-Json -Depth 10 | Set-Content $state -Encoding utf8
+$previous = Start-Process "$dest\Search.exe" -PassThru
+if (!$previous.WaitForInputIdle(15000)) { throw 'Baseline launch failed' }
+Assert-Panes $previous 'before'
+if (!$previous.CloseMainWindow() -or !$previous.WaitForExit(15000)) { throw 'Baseline close failed' }
+Write-Panes 'after'
 $setup = Start-Process "$PWD\Search-Setup-x64.exe" -ArgumentList '/SILENT /NORESTART /SP- /SEARCHUPDATE=1' -PassThru
 if (!$setup.WaitForExit(90000) -or $setup.ExitCode) { throw 'Update failed' }
 Start-Sleep -Seconds 5
 $updated = Get-Process Search | Where-Object { $_.Path -eq "$dest\Search.exe" }
+Assert-Panes $updated 'after'
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
 Write-Host 'Upgrade from Alpha 60, automatic relaunch and restored tab OK'
