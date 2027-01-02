@@ -3,6 +3,48 @@ namespace Search;
 
 partial class Browser
 {
+    readonly int[] paneAttempts=new int[3];
+    readonly List<Live> abortedPanes=[];
+
+    void ArmUpgradeTest()
+    {
+        if(session.Tabs.Count!=4) throw new Exception("Expected four upgraded tabs");
+        void Abort(Page page)
+        {
+            abortedPanes.Add(live[page]);
+            throw new System.Runtime.InteropServices.COMException("test cancellation",unchecked((int)0x80004004));
+        }
+        TestInitialization=page=>{
+            int index=session.Tabs.IndexOf(page);
+            if(index is <0 or >=3) throw new Exception("Unexpected background activation");
+            if(++paneAttempts[index]==1 && index==0) Abort(page);
+        };
+        TestAfterScripts=page=>{
+            if(page==session.Tabs[1] && paneAttempts[1]==1) Abort(page);
+        };
+    }
+
+    async Task VerifyUpgradeTest()
+    {
+        using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var pages=session.Tabs.Take(3).ToArray();
+        for(int i=0;i<3;i++)
+        {
+            while(live.GetValueOrDefault(pages[i]) is not {Loading:false, Failure:null, Core: {} core}
+                  || core.DocumentTitle!="retry-"+i)
+                await Task.Delay(50,limit.Token);
+        }
+        if(!paneAttempts.SequenceEqual(new[]{2,2,1}) || abortedPanes.Count!=2 ||
+           abortedPanes.Any(l=>!l.View.IsDisposed) || live.Count!=3 ||
+           !panes.SequenceEqual(pages) || current!=pages[1] || !pages[0].Pinned ||
+           !live[pages[2]].Core!.IsMuted || pages.Any(p=>!live[p].View.Visible) ||
+           cuts.Count!=2 || Math.Abs(cuts[0]-.3)>.001 || Math.Abs(cuts[1]-.7)>.001 ||
+           session.Tabs[3].Title!="Background" || !Program.Save())
+            throw new Exception("Upgraded pane recovery mismatch: "+string.Join(",",paneAttempts));
+        File.WriteAllText(Path.Combine(Program.Root,"verified"),"upgrade");
+        Close();
+    }
+
     internal async Task RecoverySmoke(string phase)
     {
         static async Task WaitForWindows()
@@ -11,6 +53,7 @@ partial class Browser
             while(Program.Open.Any(window=>window.current==null)) await Task.Delay(30,timeout.Token);
         }
         await WaitForWindows();
+        if(phase=="upgrade") { await VerifyUpgradeTest(); return; }
         var path=Path.Combine(Program.Root,"session.json");
         const string original="https://example.test/committed";
         const string updated="https://example.test/new";
@@ -27,6 +70,7 @@ partial class Browser
             {
                 Program.Window(new Session{Tabs=[new Page(),new Page{Url=other},new Page{Private=true,Url="https://example.test/private-marker"}]});
                 await WaitForWindows();
+        if(phase=="upgrade") { await VerifyUpgradeTest(); return; }
                 if(!Program.Save()) throw new Exception("Initial save failed");
             }
             pin.Url=updated;

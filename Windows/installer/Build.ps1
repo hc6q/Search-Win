@@ -81,6 +81,24 @@ Assert-Panes $updated 'after'
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
 Write-Host 'Upgrade from Alpha 62, automatic relaunch and restored tab OK'
+# Use only the disposable fixture. Never package the fault-injection build.
+dotnet build "$PSScriptRoot/../Search.csproj" -c Debug -p:DefineConstants=SMOKE
+if ($LASTEXITCODE) { throw 'Recovery test build failed' }
+$env:SEARCH_RECOVERY_TEST = [guid]::NewGuid().ToString('N')
+try {
+    $root = Join-Path ([IO.Path]::GetTempPath()) "SearchTest-$env:SEARCH_RECOVERY_TEST"
+    New-Item $root -ItemType Directory | Out-Null
+    Copy-Item $state "$root/session.json"
+    Write-Panes 'retry'
+    $test = Start-Process "$PSScriptRoot/../bin/Debug/net8.0-windows/win-x64/Search.exe" -ArgumentList upgrade -PassThru
+    if (!$test.WaitForExit(45000) -or $test.ExitCode -ne 0 -or (Get-Content "$root/verified") -ne 'upgrade') {
+        if (Test-Path failure.log) { Get-Content failure.log }
+        throw 'Upgraded split recovery failed'
+    }
+    Write-Host 'Upgraded snapshot E_ABORT before controller and after scripts, attempts 2/2/1, selection and layout OK'
+} finally {
+    Remove-Item Env:SEARCH_RECOVERY_TEST
+}
 foreach ($phase in @('Reinstall')) {
     Invoke-SetupTest "$PWD\Search-Setup-x64.exe"
     if (!(Test-Path $link)) { throw 'Start menu shortcut not found' }
