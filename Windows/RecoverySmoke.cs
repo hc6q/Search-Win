@@ -19,7 +19,7 @@ partial class Browser
         {
             if(session.Tabs.Count!=1 || current.Url!="" || File.Exists(path))
                 throw new Exception("Recovery fixture requires an empty profile");
-            var pin=new Page{Url=original,Pinned=true,Profile=current.Profile,Space=current.Space};
+            var pin=new Page{Url=original,Zoom=1.75,Pinned=true,Profile=current.Profile,Space=current.Space};
             session.Tabs.Insert(0,pin);
             session.Tabs.Add(new Page{Url="https://example.test/private-marker",Private=true});
             session.Tabs.Add(new Page{Url="https://example.test/draft-marker",Draft=true});
@@ -30,6 +30,7 @@ partial class Browser
                 if(!Program.Save()) throw new Exception("Initial save failed");
             }
             pin.Url=updated;
+            pin.Zoom=2.25;
             State.AfterStage=()=>{
                 File.WriteAllText(Path.Combine(Program.Root,"checkpoint"),phase);
                 System.Diagnostics.Process.GetCurrentProcess().Kill();
@@ -44,6 +45,7 @@ partial class Browser
         var primary=windows.Single(w=>w.session.Tabs[0].Pinned);
         if(phase is not ("check-first" or "check-replace") ||
             primary.session.Tabs.Count!=2 || primary.session.Tabs[0].Url!=expected ||
+            primary.session.Tabs[0].Zoom!=(phase=="check-first"?2.25:1.75) || primary.current.Zoom!=1 ||
             primary.current!=primary.session.Tabs[1] || primary.current.Url!="")
             throw new Exception("Incorrect window state after restart "+phase);
         if(phase=="check-replace")
