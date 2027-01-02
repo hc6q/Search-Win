@@ -1,6 +1,26 @@
-# Search para Windows · Casos de borda das Alphas 58 a 61
+# Search para Windows · Casos de borda das Alphas 58 a 63
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Downloads e atualização na Alpha 62
+
+A [execução de diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53240753159) registrou dois eventos de início e uma conclusão para o mesmo arquivo. O contador ainda marcava um download ativo. O Search agora acompanha as operações por aba e, ao concluir, descarta registros duplicados da mesma URL e do mesmo caminho final.
+
+Na [execução corrigida](https://github.com/hc6q/Search-Win/actions/runs/53241108781), o servidor local encerrou a conexão após 1.048.576 bytes. O WebView2 retomou automaticamente com Range e recebeu o trecho restante por HTTP 206. Os 3.145.801 bytes coincidiram com a carga gerada. O Search manteve a página anterior, registrou o arquivo uma vez e liberou o estado de download ativo. O teste escolhe o destino por código. Ele admite chamar Resume se necessário e registra o modo observado. Não houve clique no painel nem teste com dois arquivos simultâneos.
+
+A [atualização real da Alpha 61](https://github.com/hc6q/Search-Win/actions/runs/53241112371) verificou títulos alterados nos três documentos locais depois do reinício, seleção, divisores, pin, áudio silenciado e aba em segundo plano. Os [cancelamentos de popup](https://github.com/hc6q/Search-Win/actions/runs/53239968636) ocorreram em uma execução separada. A hipótese de E_ABORT durante a atualização ainda requer reprodução.
+
+## Zoom por aba na Alpha 63
+
+O [teste anterior](https://github.com/hc6q/Search-Win/actions/runs/53241620878) aguardou em vão a sincronização de 25% com o modelo da aba após mudar a escala diretamente no WebView2. Os comandos do Search agora leem a escala efetiva após aplicá-la e marcam a sessão para gravação.
+
+A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53241977356) verificou os limites de 25% e 500%, 200%, a redefinição para 100% e os comandos de ampliar e reduzir. O teste invoca as ações associadas às teclas. A entrega de atalhos físicos entre a página e a janela continua pendente.
+
+Na recuperação após encerramento abrupto, o teste gravou valores distintos para uma aba fixada na primeira gravação e na substituição de uma sessão existente. A recuperação trouxe 225% no primeiro caso e manteve os 175% da última gravação válida no segundo. A outra aba ficou em 100%. Essa etapa verifica os valores na sessão, sem abrir a aba fixada em outro monitor.
+
+## Busca em página após a Alpha 63
+
+A [primeira verificação](https://github.com/hc6q/Search-Win/actions/runs/53242499539) exigiu índice −1 para a ausência de seleção. Na [execução com registro do índice](https://github.com/hc6q/Search-Win/actions/runs/53242809144), o WebView2 informou contagem 0 e índice 0. A verificação exige contagem zero e nenhum índice positivo, pois as ocorrências começam em 1. O teste também buscou “órbita42” duas vezes na mesma página, avançou e completou a volta com a ação de F3. A entrada no diálogo de Ctrl+F e conflitos de teclado com sites exigem testes separados.
 
 ## Abertura de abas interrompida na Alpha 61
 
@@ -69,7 +89,7 @@ O seletor nativo abriu um arquivo de 268.435.473 bytes. A página confirmou o ta
 O [teste de rede em 9da02f8](https://github.com/hc6q/Search-Win/actions/runs/53199303146) rodou em loopback usando duas origens, uma com endereço IPv4 e outra com o nome localhost.
 
 - Após a primeira leitura, o servidor recebeu o ETag em `If-None-Match`. A resposta 304 permitiu à página recuperar o conteúdo original do cache.
-- Uma resposta que terminou após 8 dos 16 bytes prometidos gerou erro de leitura. Outra requisição explícita com `Range: bytes=8-` recebeu 206 e os oito bytes restantes corretos. A retomada automática de um download no painel continua pendente.
+- Uma resposta que terminou após 8 dos 16 bytes prometidos gerou erro de leitura. Outra requisição explícita com `Range: bytes=8-` recebeu 206 e os oito bytes restantes corretos. A Alpha 62 ampliou esse teste para uma transferência real. O uso dos controles do painel segue pendente.
 - A página leu a resposta com CORS autorizado. Sem autorização, a requisição chegou ao servidor e o navegador impediu que o código da página lesse a resposta.
 - O cookie HttpOnly com SameSite Strict ficou oculto de document.cookie no caminho correspondente e foi enviado ao servidor na mesma origem. Isso não verifica cookies de terceiros.
 
@@ -95,12 +115,12 @@ Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo
 | P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, terceiros, matriz SameSite e fronteiras de arquivos locais. |
 | P0/P1 · 8. Sessão e dados | Principal ausente ou truncado com temporário íntegro em 50, 100 e 500 abas, ordem, pins, exclusão de abas privadas, 1.004 abas em disco. Quota local excedida, limpeza das chaves de teste e nova gravação, bookmark HTML, cookies e localStorage entre perfis | Faltam queda durante a escrita parcial e falha simultânea das duas cópias. Sincronização iCloud fora do escopo do port. |
 | P1 · 4. Formulários | Required, readonly, disabled, texto misto, preferência de preenchimento, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, filtro accept negativo, preenchimento real e cofres |
-| P1 · 5. Renderização | Zoom direto do WebView em 25%, 200% e 500%, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
-| P1 · 7. Rede | Loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, retomada automática, grandes transferências e streaming instável. |
+| P1 · 5. Renderização | Zoom do WebView e da aba em 25%, 200% e 500%, comando Ctrl+0, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
+| P1 · 7. Rede | Retomada automática por Range, loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, retomada pelo painel, grandes transferências e streaming instável. |
 | P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |
-| P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, restauração e instalação | Faltam tradução, correção ortográfica, busca em página, persistência de zoom e matriz de conflitos de atalhos |
+| P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, busca Unicode e F3, recuperação do zoom de aba após interrupção, restauração e instalação | Faltam tradução, correção ortográfica, diálogo de Ctrl+F, zoom após troca de monitor e matriz de conflitos de atalhos |
 
 ## Medições e rastreabilidade
 

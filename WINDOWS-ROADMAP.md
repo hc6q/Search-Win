@@ -1,6 +1,44 @@
-# Search para Windows · Alpha 61
+# Search para Windows · Alpha 63
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.61) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.63) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 63 · Zoom por aba
+
+Ao ampliar, reduzir ou voltar a 100% com Ctrl+0, o Search agora registra o zoom na aba assim que aplica o comando. Isso evita perder a escala ao restaurar uma sessão quando o WebView2 não envia a notificação de mudança.
+
+A escala acompanha cada aba salva. Abas privadas continuam fora da restauração.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 63
+
+- A [verificação anterior](https://github.com/hc6q/Search-Win/actions/runs/53241620878) falhou ao comparar o zoom do WebView2 e da aba em 25%. A [suíte corrigida](https://github.com/hc6q/Search-Win/actions/runs/53241977356) passou com 595 asserções de modelo e testes de interface. Os comandos sincronizaram 25%, 200%, 500%, o retorno a 100% e os passos de 10 pontos percentuais.
+- Ao interromper a primeira gravação da sessão, o teste recuperou o zoom de 225% de uma aba fixada. Durante a substituição de uma gravação existente, recuperou os 175% anteriores. A aba ativa permaneceu em 100%. O teste de recuperação examina o estado salvo separadamente dos comandos.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53241981327) atualizou a Alpha 62 e reabriu três painéis com a seleção e os divisores preservados. Reinstalação, arraste, cancelamento e preservação da sessão também passaram. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53242309284) cobrem o instalador e os dois ZIPs.
+- Após o download, os três hashes SHA-256 conferiram e os dois ZIPs passaram na verificação de integridade. O código do atualizador identificou a Alpha 63 no feed público e validou o instalador. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53242464694) passou. Depois da publicação, o [teste de busca](https://github.com/hc6q/Search-Win/actions/runs/53242809144) encontrou duas ocorrências acentuadas, avançou e voltou à inicial com F3. O termo ausente retornou contagem e índice iguais a zero. Essa ampliação de cobertura não alterou o executável.
+
+### Próximas etapas
+
+1. P0 · Combinar cancelamento de controladores e restauração após atualização no mesmo teste. Verificar a recuperação independente dos painéis.
+2. P1 · Validar transferências simultâneas da mesma URL para destinos diferentes, retomada pelo painel, cookies de terceiros em HTTPS, composição por IME e arquivos fora do filtro do seletor.
+3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste, diálogo de Ctrl+F e atalhos conflitantes.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
+
+## Alpha 62 · Downloads retomados
+
+Corrigimos um caso em que o Search continuava indicando um download em andamento depois de receber o arquivo inteiro. Isso podia provocar um aviso ao fechar a janela e impedir uma atualização. Quando o WebView2 anuncia novamente a mesma transferência durante a retomada, o Search agora registra a conclusão uma única vez.
+
+A retomada depende do servidor e do WebView2. Arquivos interrompidos antes desta versão não são recuperados retroativamente.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 62
+
+- O [diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53240753159) mostrou dois inícios e uma única conclusão. A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53241108781) passou com 595 asserções de modelo e verificações no WebView2. O servidor local interrompeu o envio após 1 MiB. A segunda requisição retomou desse ponto, sem intervenção. Os 3.145.801 bytes conferiram, com uma entrada no histórico e nenhuma transferência pendente.
+- Os [testes de popup](https://github.com/hc6q/Search-Win/actions/runs/53239968636) confirmaram que o cancelamento durante a abertura não repetiu o pedido nem invalidou a aba de origem. O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53241112371) atualizou a Alpha 61 com três painéis renderizados, uma aba em segundo plano, divisores, seleção, pin e áudio silenciado preservados. Passaram também reinstalação, arraste, cancelamento e preservação da sessão na desinstalação. O perfil era sintético. A origem do E_ABORT no computador do usuário continua indeterminada.
+- Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53241430812) conferiram após download. Os dois ZIPs passaram na verificação de integridade e contêm os quatro pesos da Inter. O atualizador identificou a pré-release e validou o instalador. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53241581229) passou. Um [teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53241620878) detectou divergência entre o zoom aplicado e o valor guardado na aba.
 
 ## Alpha 61 · Recuperação de abas interrompidas
 
@@ -17,13 +55,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - A [rodada de rede](https://github.com/hc6q/Search-Win/actions/runs/53203088243) confirmou troca de service worker, remoção do registro e cookies entre origens locais. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
 - O [teste de troca rápida](https://github.com/hc6q/Search-Win/actions/runs/53233711921) preservou a aba em primeiro plano e o novo endereço digitado durante a recuperação. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53233723200) conferem após download. O atualizador reconheceu a publicação e validou o instalador.
 - A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53234037358) passou. O [teste posterior](https://github.com/hc6q/Search-Win/actions/runs/53234106864) interrompeu duas abas após a configuração dos controladores, verificou o descarte das instâncias antigas, a recuperação dos scripts e a preservação da aba selecionada.
-
-### Próximas etapas
-
-1. P0 · Investigar cancelamentos durante restauração simultânea de várias abas depois de uma atualização e validar o fechamento de popups durante a inicialização.
-2. P1 · Validar retomada automática pelo painel de downloads, cookies de terceiros em HTTPS, composição por IME e arquivos fora do filtro do seletor.
-3. P2 · Medir uso sustentado de memória e CPU, testar Narrador, contraste, zoom persistente, busca e atalhos conflitantes.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 60 · Domínios nas sugestões de abas
 
