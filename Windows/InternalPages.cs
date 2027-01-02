@@ -227,7 +227,19 @@ partial class Browser
             else if (live.Any(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0)) Add("In progress", () =>
             {
                 var page = live.FirstOrDefault(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0).Key;
-                if (page != null) { SelectPage(page); web?.OpenDefaultDownloadDialog(); }
+                if (page == null) return;
+                SelectPage(page);
+                if (active is not { Core: {} core } owner) return;
+                // Opening synchronously races the focus change from the library
+                // to WebView2, which immediately dismisses the native flyout.
+                BeginInvoke(new Action(async () =>
+                {
+                    await Task.Delay(150);
+                    if (IsDisposed || Disposing || !ContainsFocus || current!=page ||
+                        active!=owner || owner.View.IsDisposed || !owner.View.ContainsFocus ||
+                        owner.Downloads==0 || owner.Core!=core) return;
+                    core.OpenDefaultDownloadDialog();
+                }));
             });
         }
         list.DrawItem += (_, e) =>

@@ -18,7 +18,17 @@ partial class Browser
             await Task.Delay(200,token);
             try
             {
-                foreach(AutomationElement window in AutomationElement.RootElement.FindAll(TreeScope.Children,processes))
+                var hover=AutomationElement.FromPoint(new System.Windows.Point(Cursor.Position.X,Cursor.Position.Y));
+                var walker=TreeWalker.RawViewWalker;
+                var roots=new List<AutomationElement>();
+                for(int i=0;i<7 && hover!=null;i++)
+                {
+                    seen.Add("hover "+hover.Current.ProcessId+" "+hover.Current.Name);
+                    if(hover.Current.ProcessId==(int)browser || hover.Current.ProcessId==Environment.ProcessId) roots.Add(hover);
+                    hover=walker.GetParent(hover);
+                }
+                roots.AddRange(AutomationElement.RootElement.FindAll(TreeScope.Children,processes).Cast<AutomationElement>());
+                foreach(var window in roots)
                 {
                     foreach(AutomationElement button in window.FindAll(TreeScope.Descendants,buttons))
                     {

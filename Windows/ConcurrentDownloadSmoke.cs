@@ -70,15 +70,10 @@ partial class Browser
             try
             {
                 await Task.Delay(500,token);
-                File.AppendAllText("trace.log",$"Download open after focus transition={core.IsDefaultDownloadDialogOpen} foreground={Form.ActiveForm==this}\n");
-                if(!core.IsDefaultDownloadDialogOpen)
-                {
-                    Activate();
-                    active!.View.Focus();
-                    await Task.Delay(200,token);
-                    core.OpenDefaultDownloadDialog();
-                    await Task.Delay(650,token);
-                }
+                if(!core.IsDefaultDownloadDialogOpen) throw new Exception("Download panel dismissed during tab activation");
+                var view=active!.View;
+                Cursor.Position=view.PointToScreen(new Point(view.Width-Px(90),Px(145)));
+                await Task.Delay(300,token);
                 using(var shot=new Bitmap(Width,Height))
                 {
                     using(var g=Graphics.FromImage(shot)) g.CopyFromScreen(Location,Point.Empty,Size);
