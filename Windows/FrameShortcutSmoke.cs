@@ -183,6 +183,7 @@ partial class Browser
                         const box=document.createElement('input');
                         box.id='tab-editor';
                         box.onkeydown=e=>{
+                            box.dataset.last=e.key+':'+e.ctrlKey;
                             if(e.ctrlKey && e.key.toLowerCase()==='b'){
                                 e.preventDefault();
                                 box.dataset.seen='yes';
@@ -190,10 +191,14 @@ partial class Browser
                         };
                         document.body.append(box);
                         box.focus();
+                        requestAnimationFrame(()=>box.dataset.painted='yes');
                     })()
                     """);
                 await wait(()=>other.EditorFocused,"second field");
-                if(Form.ActiveForm!=this || !other.View.ContainsFocus || current!=original)
+                const string ready="document.hasFocus() && !document.hidden && document.activeElement.id==='tab-editor' && document.activeElement.dataset.painted==='yes'";
+                for(int n=0;n<60 && await otherCore.ExecuteScriptAsync(ready)!="true";n++) await Task.Delay(40);
+                if(Form.ActiveForm!=this || !other.View.ContainsFocus || current!=original ||
+                    await otherCore.ExecuteScriptAsync(ready)!="true" || Command(Keys.Control|Keys.B,out _))
                     throw new Exception("Second tab focus unavailable");
                 SendKeys.SendWait("^b");
                 for(int n=0;n<40;n++)
@@ -202,7 +207,10 @@ partial class Browser
                     await Task.Delay(40);
                 }
                 if(await otherCore.ExecuteScriptAsync("document.activeElement.dataset.seen==='yes'")!="true")
-                    throw new Exception("Second editor missed Ctrl+B");
+                {
+                    var status=await otherCore.ExecuteScriptAsync("[document.hasFocus(),document.activeElement.id,document.getElementById('tab-editor')?.dataset.last]");
+                    throw new Exception($"Second editor missed Ctrl+B {status} active={current==original} web={other.View.ContainsFocus}");
+                }
                 SelectPage(page);
                 await Shadow("replacement",true);
                 Key("^b");
