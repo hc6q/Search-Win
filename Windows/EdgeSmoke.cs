@@ -189,6 +189,51 @@ partial class Browser
                     input.disabled=false;input.readOnly=false;return result;
                 })()
                 ""","required readonly disabled CJK RTL emoji");
+            // Exercise the renderer's composition pipeline in a disposable input.
+            // The Windows candidate picker and the native address bar are separate.
+            active!.View.Focus();
+            await core.ExecuteScriptAsync("""
+                (()=>{
+                    const el=document.createElement('input');
+                    el.id='ime-probe';
+                    el.events=[];
+                    for(const name of ['compositionstart','compositionupdate','compositionend'])
+                        el.addEventListener(name,e=>el.events.push(e.type));
+                    document.body.append(el);
+                    el.focus();
+                })()
+                """);
+            try
+            {
+                foreach(var (draft,commit) in new[]{("にほん","日本"),("zhong","中"),("하","한")})
+                {
+                    await core.ExecuteScriptAsync("""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            el.events=[]; el.value='A😀B'; el.setSelectionRange(3,3);
+                        })()
+                        """);
+                    await core.CallDevToolsProtocolMethodAsync("Input.imeSetComposition",
+                        System.Text.Json.JsonSerializer.Serialize(new{text=draft,selectionStart=draft.Length,selectionEnd=draft.Length}));
+                    await AssertJs($$"""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            return el.value==='A😀{{draft}}B' && el.events[0]==='compositionstart' &&
+                                el.events.includes('compositionupdate') && !el.events.includes('compositionend');
+                        })()
+                        ""","IME draft "+draft);
+                    await core.CallDevToolsProtocolMethodAsync("Input.insertText",
+                        System.Text.Json.JsonSerializer.Serialize(new{text=commit}));
+                    await AssertJs($$"""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            return el.value==='A😀{{commit}}B' && el.events.at(-1)==='compositionend' &&
+                                el.events.filter(e=>e==='compositionend').length===1;
+                        })()
+                        ""","IME commit "+commit);
+                }
+            }
+            finally { await core.ExecuteScriptAsync("document.getElementById('ime-probe')?.remove()"); }
             await AssertJs("""
                 (()=>{
                     const container=document.createElement('div');container.dir='rtl';
