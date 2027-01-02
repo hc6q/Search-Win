@@ -326,33 +326,36 @@ partial class Browser
                     e.ResultFilePath = pick.FileName;
                     if (remember && Path.GetDirectoryName(pick.FileName) is string destination) { folders[p.Space] = destination; Program.Dirty = true; }
                 }
-                l.Downloads++;
-                bool running = true;
                 var op = e.DownloadOperation;
-#if SMOKE
-                void TraceDownload(string stageName) => File.AppendAllText("trace.log",
-                    $"Transfer {stageName} tab={p.GetHashCode()} op={op.GetHashCode()} state={op.State} active={l.Downloads}"+Environment.NewLine);
-                TraceDownload("start");
-#endif
-                op.StateChanged += (_, _) =>
+                if (!l.Transfers.Add(op)) return;
+                op.StateChanged += ChangedDownload;
+                void ChangedDownload(object? sender,object args)
                 {
-                    bool downloading = op.State == CoreWebView2DownloadState.InProgress;
-                    if (running != downloading) l.Downloads += downloading ? 1 : -1;
-                    running = downloading;
-#if SMOKE
-                    TraceDownload("state");
-#endif
-                };
-                if (!p.Private)
-                {
-                    op.StateChanged += (_, _) =>
+                    var state=op.State;
+                    if (state==CoreWebView2DownloadState.InProgress)
                     {
-                        if (op.State == CoreWebView2DownloadState.Completed)
-                        {
-                            data.Profiles[p.Profile].Downloads.Insert(0, new(Path.GetFileName(op.ResultFilePath), op.ResultFilePath));
-                            Program.Dirty = true;
-                        }
-                    };
+                        l.Transfers.Add(op);
+                        return;
+                    }
+                    if (state==CoreWebView2DownloadState.Interrupted)
+                    {
+                        l.Transfers.Remove(op);
+                        return;
+                    }
+                    op.StateChanged-=ChangedDownload;
+                    if (!l.Transfers.Remove(op)) return;
+                    // WebView2 can issue a second DownloadStarting on resume
+                    // and only a single completion. Compare final paths here:
+                    // concurrent downloads of the same URL can be renamed.
+                    string target=op.ResultFilePath;
+                    if (target.Length!=0)
+                        l.Transfers.RemoveWhere(other=>other.Uri==op.Uri &&
+                            string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase));
+                    if (!p.Private)
+                    {
+                        data.Profiles[p.Profile].Downloads.Insert(0,new(Path.GetFileName(target),target));
+                        Program.Dirty=true;
+                    }
                 }
             };
             c.ContainsFullScreenElementChanged += (_, _) =>

@@ -164,7 +164,8 @@ sealed class Live
     public readonly SemaphoreSlim ScriptLock = new(1,1);
     public readonly SemaphoreSlim LimitLock = new(1,1);
     public int CpuRate = 1, NetworkKbps;
-    public int Downloads;
+    public readonly HashSet<CoreWebView2DownloadOperation> Transfers = [];
+    public int Downloads => Transfers.Count;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
 }
 
