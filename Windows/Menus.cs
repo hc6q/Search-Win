@@ -474,7 +474,28 @@ partial class Browser
                 }
             }
         }
-        try { Populate(menu, request.MenuItems); }
+        var tab = current;
+        Action? afterClose = null;
+        int? inspectId=null;
+        bool inspectEnabled=false;
+        bool selection=false;
+        try
+        {
+            var target=request.ContextMenuTarget;
+            selection=target.HasSelection && !target.IsEditable && !string.IsNullOrWhiteSpace(target.SelectionText);
+            if(selection)
+            {
+                SelectionActions(menu,request,tab,action=>afterClose=action);
+                var inspect=request.MenuItems.FirstOrDefault(c=>c.Name is "inspectElement" or "inspect");
+                inspectId=inspect?.CommandId;
+                inspectEnabled=inspect!=null && Flag(()=>inspect.IsEnabled,true);
+                var extra=request.MenuItems.Where(c=>c.Name is "extension" or "custom" ||
+                    target.HasLinkUri && c.Name.Contains("Link",StringComparison.OrdinalIgnoreCase) &&
+                    c.Name!="copyLinkToHighlight").ToList();
+                if(extra.Count>0) { Rule(menu); Populate(menu,extra); }
+            }
+            else Populate(menu,request.MenuItems);
+        }
         catch (Exception ex)
         {
             menu.Dispose();
@@ -487,9 +508,7 @@ partial class Browser
         if (menu.Items.Count == 0) { menu.Dispose(); return; }
         Point location = view.PointToScreen(request.Location);
         var hold = request.GetDeferral(); request.Handled = true;
-        var tab = current;
         string address = tab.Url;
-        Action? afterClose = null;
         PageMenuShield? shield = null;
         bool done = false;
         bool SameTab() => !IsDisposed && !view.IsDisposed && view.Visible && current == tab &&
@@ -512,7 +531,22 @@ partial class Browser
             using var shot=new Bitmap(menu.Width,menu.Height);
             menu.DrawToBitmap(shot,menu.ClientRectangle);
             shot.Save("menu-page.png",System.Drawing.Imaging.ImageFormat.Png);
-            if (testOutsideClick) return;
+            if (testOutsideClick)
+            {
+                if(selection)
+                {
+                    shot.Save("menu-selection.png",System.Drawing.Imaging.ImageFormat.Png);
+                    var rows=menu.Items.OfType<ToolStripMenuItem>().ToArray();
+                    File.AppendAllText("trace.log","Selection: "+string.Join(",",rows.Select(r=>r.Text+"="+r.Enabled))+"\n");
+                    if(rows.Length>=7 && rows[0].Text=="Pesquisar" && rows[0].Enabled &&
+                       rows[1].Text=="Pesquisar com" && rows[1].DropDownItems.Count>=Address.Engines.Length &&
+                       rows[2].Text=="Copiar" && rows[2].Enabled && rows[3].Text=="Ir ao endereço da web" &&
+                       rows[4].Text=="Copiar link para destacar" && rows[5].Text=="Imprimir…" && rows[5].Enabled &&
+                       rows[^1].Text=="Inspecionar elemento" && rows[^1].Enabled)
+                        selectionMenuAllowsUrl=rows[3].Enabled;
+                }
+                return;
+            }
             BeginInvoke(new Action(async () =>
             {
                 var extension = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Search fixture");
@@ -556,6 +590,12 @@ partial class Browser
                     menu.Dispose();
                     Finish();
                     return;
+                }
+                if(selection)
+                {
+                    Rule(menu);
+                    Entry(menu,"Inspecionar elemento",()=>request.SelectedCommandId=inspectId!.Value,
+                          "Ctrl+Shift+C",inspectEnabled);
                 }
                 shield = new PageMenuShield(view, menu);
                 view.SizeChanged += Cancel;

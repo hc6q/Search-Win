@@ -20,6 +20,58 @@ partial class Browser
             const string entity="abcdefghijklmnop";
             switch(path)
             {
+                case "/history-editor":
+                    await Write("200 OK","""
+                        <title>history-editor</title><input>
+                        <script>
+                        window.addEventListener('pageshow',e=>window.restored=e.persisted);
+                        document.querySelector('input').onkeydown=e=>{
+                            if(e.ctrlKey && e.key.toLowerCase()==='b'){
+                                e.preventDefault();
+                                window.boldReceived=true;
+                            }
+                        };
+                        </script>
+                        """,mime:"text/html");
+                    break;
+                case "/editor-host":
+                    var childOrigin=root.Replace("127.0.0.1","localhost");
+                    await Write("200 OK",$$"""
+                        <title>editor-host</title>
+                        <button id="before">Before</button>
+                        <iframe src="{{childOrigin}}/editor-child"></iframe>
+                        <button id="after">After</button>
+                        <input id="main">
+                        <script>
+                        window.received=[];
+                        window.addEventListener('message',e=>{
+                            if(e.origin==='{{childOrigin}}' && e.source===document.querySelector('iframe').contentWindow)
+                                received.push(e.data);
+                        });
+                        window.addEventListener('pageshow',e=>window.restored=e.persisted);
+                        document.querySelector('#main').onkeydown=e=>{
+                            if(e.ctrlKey && e.key.toLowerCase()==='b'){
+                                e.preventDefault();
+                                received.push('main-b');
+                            }
+                        };
+                        </script>
+                        """,mime:"text/html");
+                    break;
+                case "/editor-child":
+                    await Write("200 OK",$$"""
+                        <textarea></textarea>
+                        <script>
+                        const editor=document.querySelector('textarea');
+                        editor.onfocus=()=>parent.postMessage('focus','{{root}}');
+                        editor.onkeydown=e=>{
+                            if(!e.ctrlKey || !['b','y','v'].includes(e.key.toLowerCase())) return;
+                            e.preventDefault();
+                            parent.postMessage('child-'+(e.shiftKey?'shift-':'')+e.key.toLowerCase(),'{{root}}');
+                        };
+                        </script>
+                        """,mime:"text/html");
+                    break;
                 case "/worker/next":
                     workerVersion=2;
                     await Write("200 OK","ready","Cache-Control: no-store\r\n");
@@ -35,6 +87,9 @@ partial class Browser
                         });
                         ""","Cache-Control: no-store\r\n",mime:"application/javascript");
                     break;
+                case "/collision":
+                    await Write("200 OK","new contents","Content-Disposition: attachment; filename=fixture.txt\r\n");
+                    return true;
                 case "/edge-transfer":
                     await Transfer(stream,fields,token);
                     return true;

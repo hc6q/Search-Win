@@ -8,6 +8,31 @@ using Decision=Microsoft.Web.WebView2.Core.CoreWebView2PermissionState;
 namespace Search;
 partial class Browser
 {
+    void DriveFindDialog(string term,bool cancel)
+    {
+        bool clicked=false;
+        using var driver=new System.Windows.Forms.Timer{Interval=80};
+        driver.Tick+=(_,_)=>{
+            var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>
+                f.Modal && f.Owner==this && f.Text.StartsWith("Buscar na página",StringComparison.Ordinal));
+            if(dialog==null) return;
+            driver.Stop();
+            if(dialog.ActiveControl is not TextBox field ||
+               (cancel?dialog.CancelButton:dialog.AcceptButton) is not {} button)
+            {
+                dialog.Close();
+                return;
+            }
+            field.Text=term;
+            clicked=true;
+            button.PerformClick();
+        };
+        driver.Start();
+        var message=Message.Create(Handle,0x100,(IntPtr)Keys.F,IntPtr.Zero);
+        if(!ProcessCmdKey(ref message,Keys.Control|Keys.F) || !clicked)
+            throw new Exception("Ctrl+F dialog did not focus the query or expose its buttons");
+    }
+
     // Local HTTP only. No real credentials, devices or external services.
     async Task CheckEdges()
     {
@@ -121,9 +146,17 @@ partial class Browser
             var page=current;
             var core=web!;
             await AssertJs("window.inlineRan===true","script control");
+            await CheckEditorShortcuts(core,Wait);
+            await CheckFrameShortcuts(root,Loaded,Wait);
             await http.Verify(core);
             await http.CheckDownload(this,core);
+            New(root+"/start");
+            await Loaded("/start");
+            await CheckHttpsCookieHeaders(web!);
+            ClosePage(current,false);
+            SelectPage(page);
             await CheckConcurrentDownloads(core);
+            await http.CheckExistingDestination(this,core);
             await core.ExecuteScriptAsync("""
                 const fixture=document.createElement("div");
                 fixture.id="find-fixture";
@@ -133,20 +166,19 @@ partial class Browser
             var find=core.Find;
             try
             {
-                var options=core.Environment.CreateFindOptions();
-                options.FindTerm="órbita42";
-                await find.StartAsync(options);
+                DriveFindDialog("órbita42",true);
+                await Task.Delay(250);
+                if(find.MatchCount>0 || current!=page || web!=core) throw new Exception("Cancelled find changed page");
+                DriveFindDialog("  órbita42  ",false);
                 await Wait(()=>find.MatchCount==2 && find.ActiveMatchIndex>0,"find two matches");
                 int first=find.ActiveMatchIndex;
                 commands[Keys.F3].action();
                 await Wait(()=>find.ActiveMatchIndex>0 && find.ActiveMatchIndex!=first,"F3 next");
                 commands[Keys.F3].action();
                 await Wait(()=>find.ActiveMatchIndex==first,"F3 wrap");
-                find.Stop();
-                options.FindTerm="missing-órbita42";
-                await find.StartAsync(options);
+                DriveFindDialog("missing-órbita42",false);
                 await Wait(()=>find.MatchCount==0 && find.ActiveMatchIndex<=0,"no matches");
-                Report($"Find Unicode, F3 next and wrap, absent term count={find.MatchCount} index={find.ActiveMatchIndex} OK");
+                Report($"Ctrl+F cancel, Unicode and trim, F3 next and wrap, absent term count={find.MatchCount} index={find.ActiveMatchIndex} OK");
             }
             finally
             {
@@ -165,6 +197,65 @@ partial class Browser
                     input.disabled=false;input.readOnly=false;return result;
                 })()
                 ""","required readonly disabled CJK RTL emoji");
+            // Exercise the renderer's composition pipeline in a disposable input.
+            // The Windows candidate picker and the native address bar are separate.
+            active!.View.Focus();
+            await core.ExecuteScriptAsync("""
+                (()=>{
+                    const el=document.createElement('input');
+                    el.id='ime-probe';
+                    el.events=[];
+                    for(const name of ['compositionstart','compositionupdate','compositionend'])
+                        el.addEventListener(name,e=>el.events.push(e.type));
+                    document.body.append(el);
+                    el.focus();
+                })()
+                """);
+            try
+            {
+                foreach(var (draft,commit) in new[]{("にほん","日本"),("zhong","中"),("하","한")})
+                {
+                    await core.ExecuteScriptAsync("""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            el.events=[]; el.value='A😀B'; el.setSelectionRange(3,3);
+                        })()
+                        """);
+                    await core.CallDevToolsProtocolMethodAsync("Input.imeSetComposition",
+                        System.Text.Json.JsonSerializer.Serialize(new{text=draft,selectionStart=draft.Length,selectionEnd=draft.Length}));
+                    await AssertJs($$"""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            return el.value==='A😀{{draft}}B' && el.events[0]==='compositionstart' &&
+                                el.events.includes('compositionupdate') && !el.events.includes('compositionend');
+                        })()
+                        ""","IME draft "+draft);
+                    // An empty composition cancels the draft. Confirm both the
+                    // caret and text survive before starting another composition.
+                    await core.CallDevToolsProtocolMethodAsync("Input.imeSetComposition",
+                        """{"text":"","selectionStart":0,"selectionEnd":0}""");
+                    await AssertJs("""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            return el.value==='A😀B' && el.selectionStart===3 && el.selectionEnd===3 &&
+                                el.events.at(-1)==='compositionend' && el.events.filter(e=>e==='compositionend').length===1;
+                        })()
+                        ""","IME cancel and restore caret "+draft);
+                    await core.ExecuteScriptAsync("document.getElementById('ime-probe').events=[]");
+                    await core.CallDevToolsProtocolMethodAsync("Input.imeSetComposition",
+                        System.Text.Json.JsonSerializer.Serialize(new{text=draft,selectionStart=draft.Length,selectionEnd=draft.Length}));
+                    await core.CallDevToolsProtocolMethodAsync("Input.insertText",
+                        System.Text.Json.JsonSerializer.Serialize(new{text=commit}));
+                    await AssertJs($$"""
+                        (()=>{
+                            const el=document.getElementById('ime-probe');
+                            return el.value==='A😀{{commit}}B' && el.events.at(-1)==='compositionend' &&
+                                el.events.filter(e=>e==='compositionend').length===1;
+                        })()
+                        ""","IME commit "+commit);
+                }
+            }
+            finally { await core.ExecuteScriptAsync("document.getElementById('ime-probe')?.remove()"); }
             await AssertJs("""
                 (()=>{
                     const container=document.createElement('div');container.dir='rtl';
@@ -290,6 +381,8 @@ partial class Browser
             await AssertJs("document.cookie.includes('edge57=regular') && localStorage.edge57==='regular'","storage control");
             New(root+"/private",true);
             await Loaded("/private");
+            await CheckPrivateFormatting(web!,Wait);
+            await CheckSelectiveResume(web!);
             await AssertJs("!document.cookie.includes('edge57=') && !localStorage.edge57","private isolation");
             ClosePage(current);
             SelectPage(page);

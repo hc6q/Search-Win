@@ -1,6 +1,150 @@
-# Search para Windows · Alpha 63
+# Search para Windows · Alpha 71
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.63) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.71) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 71 · Alto contraste com a lista aberta
+
+Ao ativar ou desativar o alto contraste do Windows, **Downloads, Favoritos e Histórico** atualizam as cores sem precisar reabrir a página. O Search mantém o item selecionado e o foco do teclado. Em Favoritos e Histórico, a busca e o trecho de texto marcado também permanecem no lugar.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 71
+
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53338251271) passou com 609 asserções de modelo e seis trocas de alto contraste. Em cada uma das três listas, o teste desativou e reativou o recurso com o Search aberto e verificou as cores e a identidade do item selecionado. Nas buscas, o texto e o trecho marcado foram preservados.
+- O Windows retirou a janela do primeiro plano durante as trocas. A automação reativou a janela sem escolher o controle. A lista ou o campo recuperou o foco. O teste restaurou a configuração inicial da máquina descartável.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53338256862) atualizou a Alpha 70, restaurou a aba e passou nos testes de arraste, cancelamento, reinstalação e preservação da sessão após desinstalar. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53338757839) conferiram após o download. Os dois ZIPs passaram na verificação de integridade. O atualizador reconheceu a versão pública e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53339008889) passou. Após publicar, o [teste de edição dinâmica](https://github.com/hc6q/Search-Win/actions/runs/53339516239) verificou a substituição e remoção de uma textarea e a alternância entre duas abas com editores. A automação aguardou o foco e um quadro visível. Veja os [limites](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+### Próximas etapas
+
+1. P1 · Verificar a composição parcial e a janela de candidatos com um IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
+2. P2 · Investigar a entrega da primeira tecla imediatamente após mudar de aba. Separar o tempo de ativação do WebView2 da entrega pelo teclado e verificar se o editor anterior recebe algum evento indevido.
+3. P2 · Conferir a leitura pelo Narrador e testar a troca entre dois esquemas distintos de alto contraste. Verificar busca com listas longas e rolagem.
+4. Em equipamento físico, verificar uso prolongado de mídia, GPU, bateria, duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
+
+## Alpha 70 · Atalhos em componentes da página
+
+Ao usar **Tab** ou **Shift+Tab** para sair de um editor e chegar a um botão do mesmo componente, o Search volta a reconhecer os atalhos do navegador. Ao retornar ao campo, **Ctrl+B**, **Ctrl+Y** e **Ctrl+Shift+V** ficam disponíveis para o editor.
+
+A correção inclui componentes com Shadow DOM aberto e aninhado. O Search acompanha o foco sem ler o conteúdo digitado. Componentes com estrutura interna fechada podem não informar qual controle recebeu o foco.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 70
+
+- Antes da correção, o [teste de regressão](https://github.com/hc6q/Search-Win/actions/runs/53329427436) confirmou que o botão recebeu foco na página, mas o Search continuou tratando os atalhos como entrada do editor.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53329747036) passou com 609 asserções de modelo. O teste percorreu dois campos e dois botões com Tab e Shift+Tab, conferiu os comandos em cada parada e verificou a entrega dos atalhos ao editor aninhado. Os cenários de edição privada e de quadros de outra origem também passaram.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53329750539) atualizou a Alpha 69, reabriu a aba e passou nos testes de cancelamento, arraste, reinstalação e preservação da sessão. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53330212428) conferiram após o download. Os dois ZIPs passaram na verificação de integridade. O atualizador reconheceu a versão pública e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53330367200) passou. Após a publicação, o [teste com alto contraste ativo no Windows](https://github.com/hc6q/Search-Win/actions/runs/53330430570) verificou foco e cores de seleção em Downloads, Favoritos e Histórico. A máquina descartável voltou ao estado inicial de alto contraste. Veja os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+## Alpha 69 · Alto contraste nas listas
+
+Com o alto contraste do Windows ativo, **Downloads, Favoritos e Histórico** passam a usar as cores do sistema para o fundo, o texto e a seleção. O título e o endereço da linha selecionada usam a cor de texto do destaque. As buscas de Favoritos e Histórico também têm nomes acessíveis.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 69
+
+- No [teste entre origens](https://github.com/hc6q/Search-Win/actions/runs/53322131534), Tab levou o foco da página ao editor incorporado e de volta aos controles principais. O editor recebeu Ctrl+B, Ctrl+Y e Ctrl+Shift+V. A troca de atalhos funcionou novamente após Voltar e Avançar. A página com quadro informou pageshow.persisted=false.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53322684573) passou com 609 asserções de modelo. O teste acionou o código de alto contraste com as cores do sistema, verificou as três listas e os nomes dos campos de busca e conferiu os pixels de uma linha selecionada em Downloads. A máquina permaneceu com o tema original. Falta validar a troca de temas no Windows e a leitura pelo Narrador.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53322689965) atualizou a Alpha 68, reabriu a aba e passou nas verificações de cancelamento, arraste, reinstalação e preservação da sessão após desinstalar. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53323098016) dos três pacotes conferiram após o download. Os ZIPs passaram no teste de integridade. O atualizador reconheceu a versão pública e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53323270463) passou. Depois da publicação, o [teste sem quadro](https://github.com/hc6q/Search-Win/actions/runs/53323318142) confirmou que o foco voltou ao corpo da página e que Ctrl+B chegou ao campo após focá-lo novamente. A navegação recriou o documento. A restauração pelo cache de navegação continua pendente. Veja os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+## Alpha 68 · Atalhos nos editores
+
+Ao escrever em uma página, **Ctrl+B**, **Ctrl+Y** e **Ctrl+Shift+V** ficam disponíveis para o editor. Assim, você pode usar negrito, refazer ou colar sem formatação quando o site oferece essas ações. **Ctrl+L** continua levando à barra de endereço.
+
+Fora dos campos de edição, os atalhos padrão continuam abrindo Favoritos, Histórico e Colar e abrir. O Search também deixa os três atalhos com o conteúdo quando o foco está em um quadro incorporado, inclusive de outro domínio. A detecção de foco não lê o conteúdo dos campos.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 68
+
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53315606579) passou com 609 asserções de modelo. Cada um dos três atalhos chegou a um input, uma textarea e um editor contenteditable, sem trocar a aba ou navegar. Ctrl+L levou à barra de endereço. Ao focar um botão da página, o Search voltou a reconhecer seus comandos.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53315610093) atualizou a Alpha 67 e restaurou a aba. Arraste, cancelamento, reinstalação e preservação da sessão após desinstalar passaram no Windows. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53315980836) dos três pacotes conferiram após baixar o rascunho. Os dois ZIPs passaram no teste de integridade e o atualizador reconheceu a versão publicada e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53316101334) passou. Depois da publicação, o [teste em aba privada](https://github.com/hc6q/Search-Win/actions/runs/53316147752) aplicou, desfez e refez negrito pelo teclado e conferiu a barra de endereço. Veja os [limites dos testes](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+## Alpha 67 · Teclado e contraste
+
+O painel de downloads mantém o arquivo selecionado e o foco ao atualizar a lista. Se restar um arquivo pausado depois de usar **Resume…**, o foco acompanha o botão **Resume**. Com o botão em foco, use Enter ou Espaço para abrir o menu, as setas para escolher um arquivo e Esc para cancelar.
+
+As listas de downloads, favoritos e histórico ganharam um contorno arredondado para indicar a linha em foco. Os caminhos e outros textos secundários ficaram mais escuros no tema claro.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 67
+
+- A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53308794690) passou com 609 asserções de modelo. O teste confirmou a seleção e o foco após recriar a lista. Tab e Shift+Tab alternaram entre Clear list e In progress. Enter abriu o painel na aba correta. Esc fechou o submenu sem retomar arquivos. A seleção por teclado retomou o segundo arquivo e manteve o foco no botão do primeiro.
+- O contraste calculado do texto secundário sobre fundo normal e selecionado foi de 5,49 e 4,77 no tema claro, e 5,62 e 4,54 no escuro. São medições das cores configuradas para as listas.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53308798328) atualizou a Alpha 66, restaurou a sessão e passou nas verificações de cancelamento, arraste, reinstalação e desinstalação. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53309192336) conferiram após baixar os três pacotes. O atualizador reconheceu a versão pública e validou o instalador.
+- O [laboratório do Windows](https://github.com/hc6q/Search-Win/actions/runs/53308356481) verificou os dez rascunhos após seis ciclos de abertura e fechamento de uma aba animada. O teste usou a revisão anterior ao ajuste visual. Consulte as medições e os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) para os limites.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53309327036) passou novamente. Depois da publicação, o [Windows UI Automation](https://github.com/hc6q/Search-Win/actions/runs/53309395611) encontrou os quatro botões em foco, inclusive o nome do arquivo restante após a retomada. Falta confirmar a leitura com o Narrador.
+
+## Alpha 66 · Retomada de downloads
+
+Se uma transferência parar e o WebView2 permitir a retomada, abra **Downloads → Resume**. O botão aparece mesmo sem outros downloads ativos. Passe o mouse sobre ele para ver o nome do arquivo. Se houver várias transferências disponíveis, escolha o arquivo no menu **Resume…**.
+
+Mantenha a aba de origem aberta. A retomada depende do servidor e do WebView2 e não persiste depois de reiniciar o navegador. O painel separa as transferências por perfil e modo privado.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 66
+
+- O [primeiro teste](https://github.com/hc6q/Search-Win/actions/runs/53295160777) encontrou “In progress” e “Resume” para um único arquivo interrompido. O Search agora descarta notificações duplicadas da mesma aba ao comparar URL e destino. Downloads da mesma URL em caminhos diferentes continuam independentes.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53295459880) passou com 609 asserções de modelo. Após duas interrupções locais, o teste acionou o botão Resume do Search sem outras transferências ativas. Os pedidos Range começaram em 1 MiB e 2 MiB. Os 3.145.801 bytes conferiram, houve uma entrada de histórico e o botão desapareceu.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53295465106) passou na atualização desde a Alpha 65, restauração da aba, cancelamento, arraste, reinstalação e preservação da sessão após desinstalar. Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53295855088) conferiram também após baixar os arquivos do rascunho. O atualizador reconheceu a versão publicada e validou o instalador.
+- A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53295966415) passou. Em seguida, a [suíte ampliada](https://github.com/hc6q/Search-Win/actions/runs/53297627239) verificou a ausência dos controles de retomada normais no painel privado e o cancelamento de uma sobrescrita na janela nativa. Os arquivos e o histórico permaneceram intactos. Veja os [limites dos testes](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+### Testes posteriores à Alpha 66
+
+- [Retomada seletiva no Windows](https://github.com/hc6q/Search-Win/actions/runs/53302333656) · O submenu retomou o segundo arquivo enquanto o primeiro permaneceu pausado. Os dois arquivos de 65.536 bytes conferiram. O histórico não mudou. O painel normal do perfil de origem e o painel privado de outro perfil ocultaram os controles da transferência privada. A suíte passou com 609 asserções de modelo.
+- [CPU e memória](https://github.com/hc6q/Search-Win/actions/runs/53301785553) · Em três ciclos com dez abas locais, a memória residente caiu com nove suspensas. A CPU não apresentou tendência consistente. Os dez rascunhos foram preservados em cada ciclo. O Windows disponibilizou somente en-US para entrada de texto.
+- As mudanças desta rodada são exclusivas dos testes SMOKE e LAB. A versão publicada permanece a Alpha 66.
+
+## Alpha 65 · Painel de downloads
+
+Ao escolher **Downloads → In progress**, o Search aguarda a transferência de foco para a aba do arquivo antes de abrir o painel do WebView2. Isso corrige o fechamento imediato do painel durante a troca de aba. Se você mudar de aba ou o download terminar nesse intervalo, o painel não aparece sobre outra página.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 65
+
+- No [diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53282726454), o painel informou que estava aberto e voltou a fechar mesmo com a janela ativa. Na [execução corrigida](https://github.com/hc6q/Search-Win/actions/runs/53283073904), a automação do Windows encontrou e acionou os botões de pausa e retomada sem reabrir o painel por código.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53283493733) verificou o estado das transferências, os bytes dos arquivos e as entradas de histórico. O cenário usa dois downloads de 64 KiB da mesma URL para caminhos diferentes em um perfil descartável.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53283496910) atualizou a Alpha 64 e verificou a restauração dos painéis. Os testes de HTTPS compararam os cookies recebidos em oito requisições locais. Os resultados se limitam ao ambiente testado. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- Os [hashes SHA-256](https://github.com/hc6q/Search-Win/actions/runs/53283862457) conferiram após o download dos três pacotes. Os ZIPs passaram na verificação de integridade e o atualizador reconheceu a versão e validou o instalador. A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53283971667) passou com 609 asserções de modelo e verificações de interface.
+- Após a publicação, o [teste da barra de endereço](https://github.com/hc6q/Search-Win/actions/runs/53284646948) confirmou a entrada de caracteres japoneses, chineses e coreanos, a preservação do rascunho com Esc e a substituição de texto ao lado de um emoji. Ele cobre caracteres já confirmados pelo IME.
+
+### Downloads após a Alpha 65
+
+- [Abertura do painel](https://github.com/hc6q/Search-Win/actions/runs/53288639519) · Trocar de aba ou concluir a última transferência antes da verificação impediu a abertura do painel. O teste de conclusão controlou a ordem dos eventos.
+- [Duas interrupções](https://github.com/hc6q/Search-Win/actions/runs/53288707700) · O servidor local registrou pedidos de retomada após 1 MiB e 2 MiB. Os 3.145.801 bytes conferiram e o histórico teve uma entrada. A segunda interrupção exigiu uma chamada a Resume() pelo teste.
+- [Nome já existente](https://github.com/hc6q/Search-Win/actions/runs/53288783407) · Com salvamento automático em pasta temporária, o WebView2 preservou fixture.txt e criou fixture (1).txt. A suíte passou com 609 asserções de modelo e verificações de interface. A versão publicada permanece a Alpha 65.
+
+## Alpha 64 · Menu de texto selecionado
+
+Selecione texto em uma página e clique com o botão direito. **Pesquisar** usa o buscador padrão. **Pesquisar com** permite escolher outro buscador sem alterar a preferência. O resultado abre em uma nova aba e preserva o modo privado.
+
+O menu inclui **Copiar**, **Ir ao endereço da web**, **Copiar link para destacar**, **Imprimir…** e **Inspecionar elemento**. A ação de abrir endereço só fica disponível para endereços web reconhecidos. O destaque depende do conteúdo e do WebView2. As opções de extensões variam conforme a instalação e o perfil. Campos editáveis e o modo de alto contraste mantêm seus menus anteriores.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 64
+
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53255105294) passou com 609 asserções de modelo e testes no WebView2. O menu abriu sobre uma frase e uma URL. A ação de abrir endereço ficou desabilitada na frase e habilitada na URL. O teste verificou também as opções de busca, cópia, destaque, impressão e inspeção. O [artefato de interface](https://github.com/hc6q/Search-Win/actions/runs/53255105294/artifacts/18447794787) inclui a captura menu-selection.png.
+- Os testes de modelo cobrem IPv6, endereços com credenciais, esquemas bloqueados, caracteres reservados nas consultas e links de destaque. A suíte não enviou consultas para buscadores públicos nem imprimiu documentos. A disponibilidade de destaque e a resolução do trecho na página de destino dependem do site e do runtime.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53255108293) atualizou a Alpha 63 e recuperou a sessão. Passaram também reinstalação, arraste, cancelamento e recuperação dos painéis após E_ABORT simulado.
+- Os [hashes SHA-256](https://github.com/hc6q/Search-Win/actions/runs/53255449383) conferiram após o download do instalador e dos dois ZIPs. O atualizador reconheceu a publicação e validou o instalador. A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53270085457) também passou.
+
+### Validação após a publicação
+
+- [Reabertura com Ctrl+Shift+T](https://github.com/hc6q/Search-Win/actions/runs/53270156491) · Após dois cancelamentos simulados e o fechamento do painel central, a aba reabriu sem recarregar as vizinhas. A sessão salva contém uma única ocorrência da aba restaurada, selecionada.
+- [Composição de texto](https://github.com/hc6q/Search-Win/actions/runs/53270213402) · O WebView2 recebeu e confirmou texto em japonês, chinês e coreano junto a um emoji. A simulação cobre o campo da página. A janela de candidatos do Windows e a barra de endereço exigem testes próprios.
+
+### Cookies e cancelamento de composição
+
+- [Cookies em origens HTTPS virtuais](https://github.com/hc6q/Search-Win/actions/runs/53276306659) · No perfil descartável, o iframe de terceiros só leu o cookie SameSite=None com Secure. Strict e Lax ficaram visíveis apenas na mesma origem. HttpOnly ficou oculto nos dois casos. Essa medição cobre document.cookie, sem tráfego TLS externo.
+- [Cancelamento de composição](https://github.com/hc6q/Search-Win/actions/runs/53276348616) · Cancelar a digitação simulada em japonês, chinês e coreano preservou o emoji e restaurou o cursor. A composição seguinte foi confirmada nos três casos. A suíte do Windows passou com 609 asserções de modelo.
 
 ## Alpha 63 · Zoom por aba
 
@@ -27,12 +171,12 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - [Painel de downloads](https://github.com/hc6q/Search-Win/actions/runs/53252016134) · O botão “In progress” abriu o diálogo da aba de origem. Pausa e retomada pela API do WebView2 mantiveram o histórico e os dois arquivos íntegros. A suíte de modelo passou com 595 asserções.
 - Essas mudanças cobrem testes e documentação. A versão distribuída permanece a Alpha 63.
 
-### Próximas etapas
+### Fechamento de painel e busca na página
 
-1. P0 · Verificar o fechamento do painel com falha enquanto aguarda ação manual, incluindo foco e redimensionamento dos painéis restantes.
-2. P1 · Validar os botões nativos de pausa e retomada, cookies de terceiros em HTTPS e composição por IME.
-3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste, diálogo de Ctrl+F e atalhos conflitantes.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
+- [Atualização e fechamento](https://github.com/hc6q/Search-Win/actions/runs/53252820654) · Uma cópia da sessão atualizada da Alpha 62 para a 63 recebeu dois E_ABORT simulados no painel central. Com o aviso visível, o teste acionou o comando de Ctrl+W. O foco passou para o painel esquerdo. Os dois documentos mantiveram o estado JavaScript e ocuparam metade da área cada, descontado o divisor. A leitura do arquivo salvo confirmou a divisão em 50/50, a seleção, o pin, o áudio silenciado e a aba em segundo plano.
+- [Busca no Windows](https://github.com/hc6q/Search-Win/actions/runs/53252893195) · O comando de Ctrl+F abriu o diálogo com foco no campo. Cancelar preservou a aba. Confirmar “órbita42” com espaços nas extremidades encontrou duas ocorrências. F3 avançou e voltou à inicial. O termo ausente retornou zero resultados. A suíte de modelo passou com 595 asserções.
+
+Os testes usam dados sintéticos e acionam comandos por código. A causa do E_ABORT espontâneo e os conflitos de teclado físico com páginas continuam em aberto. As mudanças se limitam aos testes e à documentação.
 
 ## Alpha 62 · Downloads retomados
 

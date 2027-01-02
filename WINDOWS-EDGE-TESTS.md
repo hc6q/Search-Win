@@ -1,6 +1,107 @@
-# Search para Windows · Casos de borda das Alphas 58 a 63
+# Search para Windows · Casos de borda das Alphas 58 a 71
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Alpha 71 · Alteração de contraste e edição dinâmica
+
+- [Troca ao vivo](https://github.com/hc6q/Search-Win/actions/runs/53338251271) · Na máquina descartável do GitHub, o teste desligou e religou o alto contraste em Downloads, Favoritos e Histórico. A cada etapa, aguardou o Windows aplicar a configuração e reativou a janela, sem direcionar o foco a um controle específico. Conferiu a identidade do item selecionado, o foco, o texto da busca e o intervalo selecionado nas duas buscas. O teste exigiu duas capturas consecutivas com as cores de destaque após reativar o contraste. A configuração original foi restaurada e conferida.
+- [Primeiras execuções](https://github.com/hc6q/Search-Win/actions/runs/53336848030) · Uma tentativa não registrou Ctrl+B e outra verificou o foco com a janela inativa. Uma [captura posterior](https://github.com/hc6q/Search-Win/actions/runs/53337772881) não encontrou pixels de destaque em Favoritos. A automação passou a esperar o foco no documento, o fim da aplicação da configuração e a estabilização das capturas. O teste não comprova foco contínuo quando o Windows assume o primeiro plano.
+- [Edição dinâmica](https://github.com/hc6q/Search-Win/actions/runs/53339516239) · Um componente com Shadow DOM aberto substituiu o campo em foco por uma textarea. O novo editor recebeu Ctrl+Y. A segunda aba recebeu Ctrl+B, e a primeira voltou a receber Ctrl+B após a troca. Ao remover o campo, os comandos voltaram ao navegador sem alterar o estado de edição da outra aba. Na [tentativa inicial](https://github.com/hc6q/Search-Win/actions/runs/53339056006), o segundo editor não registrou Ctrl+B. A execução aprovada verificou a visibilidade, o foco e um callback de requestAnimationFrame antes de enviar a tecla. A entrega imediata durante a mudança de aba permanece em investigação.
+
+## Alpha 70 · Foco em Shadow DOM e alto contraste
+
+- [Reprodução](https://github.com/hc6q/Search-Win/actions/runs/53329427436) · Tab moveu o foco de um input para um botão do mesmo componente. A página confirmou o botão, mas o navegador manteve o estado de edição até o teste expirar.
+- [Correção no Windows](https://github.com/hc6q/Search-Win/actions/runs/53329747036) · O Search observa as raízes abertas encontradas ao seguir o foco, pois a janela pode não receber os eventos internos. Tab e Shift+Tab percorreram um input e um botão externos e uma textarea e um botão aninhados. O teste consultou o destino dos três comandos a cada parada. A textarea recebeu Ctrl+B, Ctrl+Y e Ctrl+Shift+V, e o input recebeu Ctrl+B no retorno. A página cancelou a ação padrão. O teste não colou dados nem inspecionou raízes fechadas.
+- [Alto contraste no Windows](https://github.com/hc6q/Search-Win/actions/runs/53330430570) · O teste adicional iniciou o Search em uma máquina descartável do GitHub com alto contraste ativo. Confirmou movimento reduzido, cores de janela e texto, foco nas buscas e nas listas, e pixels de fundo e texto de destaque em linhas selecionadas de Downloads, Favoritos e Histórico. A rotina restaurou e conferiu o estado anterior do alto contraste. O teste usa o esquema disponível na máquina. A troca durante o uso, outros esquemas e o Narrador ainda precisam de validação.
+
+## Alpha 69 · Quadros incorporados, histórico e alto contraste
+
+- [Atalhos entre origens](https://github.com/hc6q/Search-Win/actions/runs/53322131534) · A página principal usou 127.0.0.1 e o quadro usou localhost na mesma porta. A página verificou a separação de origem e aceitou respostas apenas do quadro e da origem esperados. Tab entrou na textarea incorporada. O quadro confirmou Ctrl+B, Ctrl+Y e Ctrl+Shift+V sem fazer uma colagem real. Ao sair pelo teclado, um botão devolveu os atalhos ao navegador e um campo principal recebeu Ctrl+B. Após Voltar, o teste entrou novamente no quadro e confirmou Ctrl+Y. Avançar devolveu os atalhos ao navegador.
+- [Controle sem quadro](https://github.com/hc6q/Search-Win/actions/runs/53323318142) · A navegação registrou back_forward, pageshow.persisted=false e ausência do marcador JavaScript anterior. O foco estava em BODY. O campo recebeu Ctrl+B após recuperar o foco por código. O motor não retornou motivos para a ausência de restauração. Nenhum dos dois testes demonstrou uso de BFCache ou restauração automática do cursor.
+- [Cores do sistema](https://github.com/hc6q/Search-Win/actions/runs/53322684573) · Com a opção de alto contraste passada diretamente à rotina de renderização, o teste comparou os fundos e textos dos três painéis com as cores do Windows, validou os nomes acessíveis das buscas e encontrou 19.566 pixels de destaque e 375 de texto de destaque na linha selecionada de Downloads. Os totais variam por execução. O teste não alterou as configurações do Windows, nem avaliou a fala do Narrador ou uma transição real entre temas.
+
+## Alpha 68 · Atalhos em campos editáveis
+
+- [Teste no Windows](https://github.com/hc6q/Search-Win/actions/runs/53315606579) · SendKeys enviou Ctrl+B, Ctrl+Y e Ctrl+Shift+V a input, textarea e contenteditable. A página local registrou e cancelou os nove eventos de teclado. O teste conferiu a tecla lógica e os modificadores, a URL, a aba e a quantidade de abas. Ctrl+L focou o endereço. Após focar um botão da página, a consulta de comandos reconheceu os três atalhos. A [primeira tentativa](https://github.com/hc6q/Search-Win/actions/runs/53315190572) não registrou Ctrl+B usando o código físico e uma espera fixa.
+- [Teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53316147752) · Em uma aba privada, o editor rico recebeu Ctrl+B, Ctrl+Z e Ctrl+Y sem interceptação pelo código da página. Após cada tecla, a verificação consultou o peso da fonte, o foco, o conteúdo e a aba ativa. A consulta de comandos também confirmou que a barra de endereço deixa as três combinações para o campo quando tem foco.
+- Limites · A primeira página cancelou a ação padrão e não colou dados reais. O resultado de uma colagem depende do editor. O navegador cede as três combinações a quadros incorporados em foco sem inspecionar o documento interno. Faltam testes entre origens, com retorno pelo histórico, teclados físicos, remapeamentos e editores personalizados que não sinalizam seu estado de edição.
+
+## Alpha 67 · Foco, teclado e contraste
+
+- [Windows](https://github.com/hc6q/Search-Win/actions/runs/53308794690) · O teste definiu o foco inicial por código e enviou teclas com SendKeys. Tab e Shift+Tab percorreram Clear list e In progress. Enter abriu o painel do WebView2 na aba correta. O teste também recriou a lista e confirmou o foco e a identidade da entrada selecionada.
+- Com dois arquivos pausados, Enter abriu o menu e Esc devolveu o foco sem alterar os downloads. Espaço abriu o menu de novo. A seta para baixo e Enter retomaram second.txt. Após a conclusão, o foco estava em Resume first.txt e Enter retomou o arquivo restante. O histórico privado permaneceu intacto.
+- [Windows UI Automation](https://github.com/hc6q/Search-Win/actions/runs/53309395611) · Depois da publicação, uma consulta em outra thread confirmou o foco de teclado, o tipo de botão, o nome, a visibilidade, a disponibilidade e o suporte a Invoke em In progress, Clear list, Resume… e Resume first.txt. A inspeção não valida a fala do Narrador nem o percurso inteiro a partir de uma página web.
+- A razão de contraste calculada pelas luminâncias relativas do texto secundário e dos fundos normal e selecionado foi de 5,49 e 4,77 no tema claro, 5,62 e 4,54 no escuro. O teste usa as cores configuradas no painel de downloads. Não mede a tela física, as bordas suavizadas, temas personalizados nem o alto contraste do Windows.
+
+## Alpha 66 · Retomada e confirmação de sobrescrita
+
+- [Windows, versão publicada](https://github.com/hc6q/Search-Win/actions/runs/53295459880) · O servidor local encerrou a primeira resposta e interrompeu a segunda conexão. Na segunda parada, o teste acionou Resume por PerformClick no painel do Search. O botão estava visível sem In progress e sumiu ao concluir. A comparação byte a byte dos 3.145.801 bytes passou. O histórico registrou o arquivo uma vez. Dois destinos distintos da mesma URL também passaram.
+- [Windows, testes posteriores à publicação](https://github.com/hc6q/Search-Win/actions/runs/53297627239) · O painel privado não mostrou os controles da transferência normal interrompida. Na janela Salvar como, a automação selecionou o arquivo existente pela lista da pasta descartável, acionou Salvar, escolheu No e fechou a janela. O evento já indicava cancelamento pelo navegador. O conteúdo dos dois arquivos, a quantidade de arquivos, o endereço da página e o histórico permaneceram iguais.
+- Limites · A confirmação foi verificada no Windows em inglês. A retomada exige uma operação disponível no WebView2 e a aba de origem aberta. O teste de isolamento verifica os controles de transferência, sem avaliar a visibilidade do histórico anterior.
+
+- [Submenu e isolamento](https://github.com/hc6q/Search-Win/actions/runs/53302333656) · Duas respostas locais ficam abertas na metade do corpo. O teste pausa as duas operações na mesma aba privada e usa PerformClick no submenu para retomar second.txt. A primeira operação permaneceu interrompida, sem transição de estado ou avanço de bytes. A verificação usa URI e destino, pois a [comparação de referências](https://github.com/hc6q/Search-Win/actions/runs/53302031130) falhou mesmo com os 32.768 bytes inalterados. O botão individual retomou first.txt. Os dois conteúdos conferiram byte a byte e o histórico permaneceu intacto. Os controles ficaram ocultos no painel normal e no painel privado de outro perfil. A verificação cobre a interface na mesma janela com nomes distintos e conexões mantidas abertas.
+- [Ambiente de entrada](https://github.com/hc6q/Search-Win/actions/runs/53301785553) · InputLanguage.InstalledInputLanguages retornou apenas en-US. A composição real de CJK continua pendente.
+
+## Alpha 65 · Abertura pendente, interrupções e arquivos existentes
+
+O [teste de abertura](https://github.com/hc6q/Search-Win/actions/runs/53288639519) observou os eventos do painel nativo durante a troca para outra aba. A transferência continuou ativa e o painel permaneceu fechado. No segundo cenário, uma espera exclusiva da compilação SMOKE reteve a verificação de abertura até a conclusão real da transferência. Com a aba de origem ainda em foco, o painel não apareceu. Isso verifica a ordem dos eventos, sem impor um tempo máximo para o download.
+
+No [teste de interrupções](https://github.com/hc6q/Search-Win/actions/runs/53288707700), o servidor local truncou a primeira resposta após 1.048.576 bytes. A segunda resposta enviou mais 1.048.576 bytes e encerrou a conexão com um reset TCP. Os pedidos Range começaram em 1.048.576 e 2.097.152. O teste precisou chamar Resume() após a interrupção persistente. A terceira resposta completou o arquivo de 3.145.801 bytes, verificado byte a byte. A página original permaneceu aberta e o histórico registrou uma entrada. Falta validar a retomada desse caso pelos controles da interface, sem chamada direta à API.
+
+O [teste de conflito](https://github.com/hc6q/Search-Win/actions/runs/53288783407) usou uma pasta temporária com fixture.txt preexistente e o salvamento automático. O WebView2 escolheu fixture (1).txt sem substituição do caminho pelo teste. O original preservou o conteúdo, a nova cópia recebeu os dados esperados e apenas o novo caminho entrou no histórico. O cenário não cobre a confirmação manual de sobrescrita nem conflitos com arquivos bloqueados.
+
+## Alpha 65 · Painel de downloads e HTTPS
+
+A [execução de diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53282726454) detectou que o painel desaparecia durante a troca para a aba do arquivo. O Search agora espera 150 ms e verifica foco, aba, controlador e atividade da transferência antes de pedir a abertura. Uma troca para outro destino durante esse intervalo invalida o pedido.
+
+Na [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53283493733), a ação “In progress” abriu o painel na aba de origem. Após 500 ms, o teste confirmou que continuava aberto. Em seguida, usou Windows UI Automation para invocar Pause e Resume no painel do WebView2. Verificou a interrupção, a possibilidade de retomar, a ausência de conclusão prematura e o retorno ao estado ativo. Os dois arquivos foram comparados byte a byte e cada destino teve uma entrada no histórico. O teste usa os nomes em inglês do ambiente de CI e invoca os controles pela interface de acessibilidade.
+
+### Cookies recebidos pelo servidor HTTPS
+
+Uma página em 127.0.0.1 e outra em localhost fizeram requisições para 127.0.0.1. O servidor HTTPS local registrou somente a presença dos quatro marcadores sintéticos. Os oito resultados abaixo descrevem as requisições recebidas. HttpOnly restringe a leitura pelo JavaScript e permite envio pelo navegador quando a política do cookie autoriza.
+
+| Origem da página | Credenciais | Equilibrado | Estrito |
+|---|---|---|---|
+| Mesma origem | include | Strict, Lax, None, None com HttpOnly | Strict, Lax, None, None com HttpOnly |
+| Outro site | include | None, None com HttpOnly | None, None com HttpOnly |
+| Mesma origem | omit | Nenhum | Nenhum |
+| Outro site | omit | Nenhum | Nenhum |
+
+A compilação de testes aceitou apenas o certificado temporário criado para a porta e os hosts locais do cenário, sem instalar raiz de confiança. Ao final, removeu a exceção e os marcadores e restaurou a preferência do perfil. Os testes seguintes verificaram a recusa de certificados não confiáveis e expirados. A igualdade entre os dois modos neste par de hosts locais não permite concluir como o WebView2 classifica rastreadores públicos.
+
+### Entrada de texto na barra de endereço
+
+O [teste posterior](https://github.com/hc6q/Search-Win/actions/runs/53284646948) enviou WM_IME_CHAR com SendMessageW ao campo nativo de uma aba nova. O teste aguardou a entrega dos caracteres, verificou o cursor após A😀日本中文한, pressionou Esc pelo manipulador da barra e reabriu o campo. A substituição dos cinco caracteres por 語 resultou em A😀語B, com o cursor na posição UTF-16 4 e rascunho atualizado. A aba não navegou. Esta etapa cobre a entrega de texto confirmado, sem simular a janela de candidatos, teclas físicas ou composição parcial na barra.
+
+## Alpha 64 · Cookies em iframes e cancelamento de composição
+
+O [teste no Windows](https://github.com/hc6q/Search-Win/actions/runs/53276306659) usou uma página em fixture.test e dois iframes com origens HTTPS virtuais do WebView2. Cada origem recebeu quatro cookies sintéticos com Secure. O teste conferiu a presença dos quatro no perfil antes de medir a visibilidade por JavaScript e os removeu ao final.
+
+| Cookie | Mesma origem | Outro site (cookie-frame.test) |
+|---|---|---|
+| SameSite=Strict | Visível | Oculto |
+| SameSite=Lax | Visível | Oculto |
+| SameSite=None | Visível | Visível |
+| SameSite=None com HttpOnly | Oculto | Oculto |
+
+O teste também admite que uma política mais restritiva oculte todos os cookies no iframe de terceiros. A tabela mostra o resultado observado nesta execução. A medição de document.cookie não determina quais cookies o navegador envia nos cabeçalhos HTTP nem verifica certificados TLS ou cookies particionados.
+
+No [teste de cancelamento](https://github.com/hc6q/Search-Win/actions/runs/53276348616), o WebView2 recebeu texto provisório após o emoji em A😀B. Cada cancelamento restaurou o valor original e o cursor no índice UTF-16 3, com um único evento compositionend. Uma nova composição confirmou 日本, 中 e 한 em execuções separadas. O teste usou o protocolo de depuração em um campo da página. Faltam o IME físico e os controles nativos da barra de endereço.
+
+## Alpha 64 · Seleção, restauração e entrada de texto
+
+O [teste do menu de seleção](https://github.com/hc6q/Search-Win/actions/runs/53255105294) selecionou uma frase e depois uma URL em uma página local. O teste abriu o menu real do WebView2 e conferiu as ações, os buscadores e a mudança de estado de “Ir ao endereço da web”. Os testes de modelo validaram também a codificação de consultas e fragmentos. A impressão de uma seleção, a entrega de pesquisas a serviços externos e a resolução de destaques em páginas dinâmicas não foram verificadas de ponta a ponta.
+
+No [teste de recuperação](https://github.com/hc6q/Search-Win/actions/runs/53270156491), a cópia de sessão da atualização da Alpha 63 para a 64 recebeu E_ABORT duas vezes no painel central. Depois de fechar esse painel, o teste acionou o comando de Ctrl+Shift+T. A contagem por página foi 1/3/1. As páginas laterais conservaram as instâncias e os valores JavaScript. O teste verificou a seleção e a ausência de duplicatas no arquivo salvo. Ele não exige restaurar automaticamente o arranjo de três painéis.
+
+Na [simulação de IME](https://github.com/hc6q/Search-Win/actions/runs/53270213402), o teste enviou as composições にほん, zhong e 하 ao WebView2 e confirmou 日本, 中 e 한. O campo preservou o emoji e o texto adjacente. O teste verificou início, atualização e um único encerramento por composição. O método usa o protocolo de depuração em uma página descartável e não cobre a interface física do IME nem o campo nativo do navegador.
+
+## Fechamento de painel e busca na página
+
+- [Atualização e fechamento](https://github.com/hc6q/Search-Win/actions/runs/53252820654) · Uma cópia da sessão atualizada da Alpha 62 para a 63 recebeu dois E_ABORT simulados no painel central. Com o aviso visível, o teste acionou o comando de Ctrl+W. O foco passou para o painel esquerdo. Os dois documentos mantiveram o estado JavaScript e ocuparam metade da área cada, descontado o divisor. A leitura do arquivo salvo confirmou a divisão em 50/50, a seleção, o pin, o áudio silenciado e a aba em segundo plano.
+- [Busca no Windows](https://github.com/hc6q/Search-Win/actions/runs/53252893195) · O comando de Ctrl+F abriu o diálogo com foco no campo. Cancelar preservou a aba. Confirmar “órbita42” com espaços nas extremidades encontrou duas ocorrências. F3 avançou e voltou à inicial. O termo ausente retornou zero resultados. A suíte de modelo passou com 595 asserções.
+
+Os testes usam dados sintéticos e acionam comandos por código. A causa do E_ABORT espontâneo e os conflitos de teclado físico com páginas continuam em aberto. As mudanças se limitam aos testes e à documentação.
 
 ## Recuperação manual, filtro de arquivo e painel de downloads
 
@@ -16,7 +117,7 @@ O [teste do instalador](https://github.com/hc6q/Search-Win/actions/runs/53246133
 
 O primeiro painel recebeu E_ABORT antes da criação do controlador e o segundo, já selecionado, após a instalação dos scripts. Cada um descartou a instância interrompida e abriu na segunda tentativa. O terceiro abriu na primeira. A aba em segundo plano permaneceu sem controlador. O teste conferiu os divisores em 30% e 70%, o pin, a seleção e o áudio silenciado. A falha foi induzida na reabertura da cópia. Continua pendente a reprodução espontânea no primeiro reinício do instalador.
 
-A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53246203039) usou duas respostas de 65.536 bytes com conteúdos diferentes para a mesma URL. O servidor local reteve a segunda metade da primeira resposta até a conclusão da outra transferência. O Search manteve um download ativo e terminou com dois arquivos íntegros, uma entrada por destino e nenhuma transferência pendente. Os destinos foram escolhidos por código. Faltam a interação com o seletor, colisão no mesmo caminho e retomada pelo painel.
+A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53246203039) usou duas respostas de 65.536 bytes com conteúdos diferentes para a mesma URL. O servidor local reteve a segunda metade da primeira resposta até a conclusão da outra transferência. O Search manteve um download ativo e terminou com dois arquivos íntegros, uma entrada por destino e nenhuma transferência pendente. Os destinos foram escolhidos por código. Falta verificar a confirmação de sobrescrita pelo seletor. A colisão automática e o painel foram testados em execuções posteriores.
 
 ## Downloads e atualização na Alpha 62
 
@@ -36,7 +137,7 @@ Na recuperação após encerramento abrupto, o teste gravou valores distintos pa
 
 ## Busca em página após a Alpha 63
 
-A [primeira verificação](https://github.com/hc6q/Search-Win/actions/runs/53242499539) exigiu índice −1 para a ausência de seleção. Na [execução com registro do índice](https://github.com/hc6q/Search-Win/actions/runs/53242809144), o WebView2 informou contagem 0 e índice 0. A verificação exige contagem zero e nenhum índice positivo, pois as ocorrências começam em 1. O teste também buscou “órbita42” duas vezes na mesma página, avançou e completou a volta com a ação de F3. A entrada no diálogo de Ctrl+F e conflitos de teclado com sites exigem testes separados.
+A [primeira verificação](https://github.com/hc6q/Search-Win/actions/runs/53242499539) exigiu índice −1 para a ausência de seleção. Na [execução com registro do índice](https://github.com/hc6q/Search-Win/actions/runs/53242809144), o WebView2 informou contagem 0 e índice 0. A verificação exige contagem zero e nenhum índice positivo, pois as ocorrências começam em 1. O teste também buscou “órbita42” duas vezes na mesma página, avançou e completou a volta com a ação de F3. O teste posterior ampliou a cobertura para o diálogo de Ctrl+F. Conflitos de teclado com sites continuam pendentes.
 
 ## Abertura de abas interrompida na Alpha 61
 
@@ -128,15 +229,15 @@ Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo
 | P0 · 1. Endereço | Entrada vazia, espaços, HTTPS incompleto, localhost, IPv6, porta, credenciais, tamanhos de 2.049 e 65.537 caracteres no caminho, mil parâmetros, fragmentos, controles, espaços, %, %ZZ, IDN, punycode, domínio de alfabetos mistos, esquemas, barras, ../, ponto final e caixa | A função de resolução manteve o domínio de alfabetos mistos em Unicode. Isso não comprova proteção contra homógrafos. Sem protocolo, porta inválida, tel, mailto e esquema personalizado podem virar pesquisas. A rejeição de javascript digitado não cobre links nem todos os redirecionamentos. O teste de tamanho chama a função diretamente, sem simular colagem na UI. |
 | P0 · 2. Navegação | 302 com voltar e avançar, pushState, replaceState, hash, 204, 404, POST e voltar, loop, conexão recusada e nova tentativa, callbacks de login | Retorno a um POST após perda do cache, bfcache comprovado, retenção completa do histórico, downloads por link, política completa de popups e janelas |
 | P0 · 3. Abas | Fechar e reabrir pelo comando Ctrl+Shift+T, pins, reordenação, mute, alternância, suspensão, maximização, F11 e vídeo. Faixa com 50, 100 e 500 abas adicionais sob demanda | Não foram carregados 500 sites simultâneos. Faltam duplicação sob carga, timers, indicador sonoro e várias janelas em monitores físicos. |
-| P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, terceiros, matriz SameSite e fronteiras de arquivos locais. |
+| P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, envio de cookies entre sites públicos via HTTPS, matriz SameSite completa e fronteiras de arquivos locais. |
 | P0/P1 · 8. Sessão e dados | Principal ausente ou truncado com temporário íntegro em 50, 100 e 500 abas, ordem, pins, exclusão de abas privadas, 1.004 abas em disco. Quota local excedida, limpeza das chaves de teste e nova gravação, bookmark HTML, cookies e localStorage entre perfis | Faltam queda durante a escrita parcial e falha simultânea das duas cópias. Sincronização iCloud fora do escopo do port. |
-| P1 · 4. Formulários | Required, readonly, disabled, texto misto, preferência de preenchimento, seleção explícita fora do filtro accept, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, preenchimento real e cofres |
+| P1 · 4. Formulários | Caracteres confirmados na barra, required, readonly, disabled, composição e cancelamento de IME simulado, texto misto, preferência de preenchimento, seleção explícita fora do filtro accept, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, preenchimento real e cofres |
 | P1 · 5. Renderização | Zoom do WebView e da aba em 25%, 200% e 500%, comando Ctrl+0, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
-| P1 · 7. Rede | Downloads simultâneos da mesma URL, retomada automática por Range, loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, clique nos controles nativos de retomada, grandes transferências e streaming instável. |
-| P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
+| P1 · 7. Rede | Pausa e retomada pelo painel via UI Automation, downloads simultâneos da mesma URL, retomada automática por Range, loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, clique físico nos controles de retomada, grandes transferências e streaming instável. |
+| P2 · 9. Acessibilidade | Foco, teclado, UI Automation e contraste de texto em Downloads, alto contraste ativo nas três listas, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Faltam Narrador, troca entre esquemas distintos de alto contraste, skip link por teclado, ordem completa e mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |
-| P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, busca Unicode e F3, recuperação do zoom de aba após interrupção, restauração e instalação | Faltam tradução, correção ortográfica, diálogo de Ctrl+F, zoom após troca de monitor e matriz de conflitos de atalhos |
+| P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, diálogo de Ctrl+F, busca Unicode e F3, recuperação do zoom de aba após interrupção, restauração e instalação | Faltam tradução, correção ortográfica, zoom após troca de monitor e matriz de conflitos de atalhos |
 
 ## Medições e rastreabilidade
 

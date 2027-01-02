@@ -102,7 +102,11 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 | Ctrl+O, Ctrl+P, F11, F12 | Arquivo local, imprimir, tela cheia, DevTools |
 | Ctrl+Alt+Espaço | Abrir aba a partir de outro programa, se ativado |
 
+Em campos de texto e editores, o Search deixa **Ctrl+B**, **Ctrl+Y** e **Ctrl+Shift+V** para o controle em foco. O editor determina se oferece negrito, refazer ou colagem sem formatação. Isso também se aplica quando o foco está em um quadro incorporado. Em componentes com Shadow DOM aberto, o Search acompanha o foco entre campos e botões internos. Em componentes fechados, pode não ser possível identificar o controle em foco. Para usar Favoritos, Histórico ou Colar e abrir com os atalhos padrão, primeiro tire o foco do campo ou do quadro. **Ctrl+L** continua abrindo a barra de endereço.
+
 ### Páginas do navegador e menus
+
+Com o alto contraste do Windows ativo, as listas de Downloads, Histórico e Favoritos usam as cores do sistema para as linhas e o texto selecionado. Ao ligar ou desligar o alto contraste, a lista aberta atualiza as cores e mantém o item selecionado. A busca e a seleção de texto em Favoritos e Histórico também são preservadas.
 
 Digite `search://settings/privacy`, `search://history`, `search://bookmarks` ou `search://downloads` no campo de endereço. Cada página reutiliza a aba correspondente no espaço e perfil atuais. A página é desenhada pelo aplicativo. Os endereços internos não são enviados para o mecanismo de pesquisa. Use Ctrl+W para fechar a aba.
 

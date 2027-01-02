@@ -9,6 +9,16 @@ void Check(bool ok, string name)
     count++;
 }
 {
+    Check(Address.SelectedAddress(" example.org/x ")=="https://example.org/x","selected bare URL");
+    Check(Address.SelectedAddress("http://[::1]:8080/a")=="http://[::1]:8080/a","selected IPv6");
+    foreach(var unsafeText in new[]{"javascript:alert(1)","file:///C:/Windows","data:text/plain,abc","regular text","https://a:b@example.org","//example.org","https://example.org/a b","https://example.org/\nb"})
+        Check(Address.SelectedAddress(unsafeText)=="","invalid selection URL "+unsafeText);
+    Check(Address.Engines.All(e=>Address.SelectionSearch(" ç & # ",e)==e.Replace("%s","%C3%A7%20%26%20%23")),"selection search providers");
+    Check(Address.SelectionSearch("x","javascript:%s")=="" && Address.SelectionSearch("  ",Address.Engines[0])=="","invalid selection query");
+    Check(Address.HighlightLink("https://example.org/?x=1#section:~:text=old","São-Paulo, A&B")=="https://example.org/?x=1#section:~:text=S%C3%A3o%2DPaulo%2C%20A%26B","highlight fragment");
+    Check(Address.HighlightLink("file:///C:/x","abc")=="" && Address.HighlightLink("https://example.org","a\nb")=="","unsupported highlight");
+}
+{
     int? MatchActionTab(string json, string url="https://fixture.test/") =>
         ActionScope.Match(url,System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(json));
     Check(MatchActionTab("""[[8,"https://other.test/"],[42,"https://fixture.test/"]]""")==42,"exact tab");

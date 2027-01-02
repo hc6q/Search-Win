@@ -29,6 +29,9 @@ partial class Browser
             Activate(); New(); return;
         }
         base.WndProc(ref m);
+        // WM_SYSCOLORCHANGE, WM_SETTINGCHANGE and WM_THEMECHANGED can arrive in a burst.
+        if (m.Msg is 0x15 or 0x1A or 0x031A && own is LibraryHost libraryHost)
+            libraryHost.QueueColors();
         if (m.Msg == 0x007E) FitFullScreen(); // WM_DISPLAYCHANGE
     }
     void Folder()

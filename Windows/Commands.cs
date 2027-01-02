@@ -252,6 +252,10 @@ partial class Browser
             action=()=> { if (fullscreenDocument==owner) LeaveDocumentFullscreen(); };
             return true;
         }
+        if((key==(Keys.Control|Keys.B) || key==(Keys.Control|Keys.Y) ||
+            key==(Keys.Control|Keys.Shift|Keys.V)) &&
+            (ActiveControl is TextBoxBase || active is {EditorFocused:true} editor && editor.View.ContainsFocus))
+            return false;
         if(key==(Keys.Control|Keys.Z) && undoGroup!=null && !input.Focused && !central.Focused && own==null && active?.View.ContainsFocus!=true)
         { action=UndoGroup;return true; }
         if (commands.TryGetValue(key, out var entry)) { action = entry.action; return true; }

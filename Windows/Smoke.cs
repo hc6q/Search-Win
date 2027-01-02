@@ -8,7 +8,10 @@ partial class Browser
     static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr WindowFromPoint(Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll",ExactSpelling=true)]
+    static extern IntPtr SendMessageW(IntPtr handle,uint message,IntPtr w,IntPtr l);
     bool testOutsideClick;
+    bool? selectionMenuAllowsUrl;
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool IsChild(IntPtr parent,IntPtr child);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -858,6 +861,7 @@ partial class Browser
         File.AppendAllText("compatibility.log","Text expansion in isolated WebView2 world OK"+Environment.NewLine);
         await CheckWebAuthn(web);
         await CheckFormSupport(web);
+        await CheckCookieFrames(web,site);
         foreach(var corner in corners){
             var cornerHit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
@@ -1021,6 +1025,34 @@ partial class Browser
         keysBar[3].PerformClick();
         await Task.Delay(100);
         if (!upper.Focused || !address.Visible || upperSurface.Bounds != keysBar[3].Bounds) throw new Exception("Toolbar focus");
+        // Inject committed WM_IME_CHAR messages into the Win32 edit control.
+        // This does not exercise an installed IME's candidate window.
+        bool savedSuggestions=data.Suggestions;
+        data.Suggestions=false;
+        try
+        {
+            var beforeIme=current;
+            var beforeUrl=current.Url;
+            upper.Text="A😀B";
+            upper.Select(3,0);
+            foreach(char c in "日本中文한") SendMessageW(upper.Handle,0x0286,c,1);
+            // DefWindowProc posts WM_CHAR after WM_IME_CHAR.
+            await WaitFor(()=>upper.TextLength==9);
+            if(upper.Text!="A😀日本中文한B" || upper.SelectionStart!=8 || upper.SelectionLength!=0 ||
+                current!=beforeIme || current.Url!=beforeUrl)
+                throw new Exception($"Committed IME input mismatch: text={upper.Text} caret={upper.SelectionStart} selection={upper.SelectionLength} sameTab={current==beforeIme} sameUrl={current.Url==beforeUrl}");
+            InputKeys(upper,new KeyEventArgs(Keys.Escape));
+            FocusToolbar();
+            if(upper.Text!="A😀日本中文한B" || matches.Visible || current.Url!=beforeUrl)
+                throw new Exception("Toolbar lost committed IME draft on Escape");
+            upper.Select(3,5);
+            SendMessageW(upper.Handle,0x0286,'語',1);
+            await WaitFor(()=>upper.TextLength!=9);
+            if(upper.Text!="A😀語B" || upper.SelectionStart!=4 || current.AddressDraft!=upper.Text)
+                throw new Exception($"IME replacement mismatch: text={upper.Text} caret={upper.SelectionStart} draft={current.AddressDraft==upper.Text}");
+            File.AppendAllText("compatibility.log","EDGE toolbar WM_IME_CHAR CJK commit, Escape draft and replacement beside emoji OK"+Environment.NewLine);
+        }
+        finally { data.Suggestions=savedSuggestions; }
         upper.Text="loacl";
         if (!matches.Visible || matches.Left != toolbar.Left+upperSurface.Left || matches.Top <= toolbar.Bottom)
             throw new Exception("Toolbar suggestions");
@@ -1333,6 +1365,24 @@ partial class Browser
             }
             await WaitFor(()=>openPopups==0);
         }
+        await web.ExecuteScriptAsync("""
+            (()=>{
+                const el=document.createElement("div");
+                el.id="selection-probe";
+                el.style="position:fixed;left:0;top:0;z-index:2147483647;font:24px/48px sans-serif;background:white";
+                el.textContent="Search Windows órbita42";
+                document.body.append(el);
+                getSelection().selectAllChildren(el);
+            })()
+            """);
+        testOutsideClick=true;
+        await OpenPageMenu();
+        if(selectionMenuAllowsUrl!=false) throw new Exception("Expected plain text selection menu");
+        await web.ExecuteScriptAsync("(()=>{const el=document.getElementById('selection-probe');el.textContent='https://example.org/test';getSelection().selectAllChildren(el)})()");
+        await OpenPageMenu();
+        if(selectionMenuAllowsUrl!=true) throw new Exception("Expected URL selection menu");
+        File.AppendAllText("compatibility.log","Selection menu text and URL, providers, copy, highlight, print and inspect OK"+Environment.NewLine);
+        await web.ExecuteScriptAsync("getSelection().removeAllRanges();document.getElementById('selection-probe').remove()");
         testOutsideClick = true;
         await OpenPageMenu();
         testOutsideClick = false;

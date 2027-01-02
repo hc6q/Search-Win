@@ -14,14 +14,15 @@ partial class Browser
             abortedPanes.Add(live[page]);
             throw new System.Runtime.InteropServices.COMException("test cancellation",unchecked((int)0x80004004));
         }
+        var originalPanes=session.Tabs.Take(3).ToArray();
         TestInitialization=page=>{
-            int index=session.Tabs.IndexOf(page);
+            int index=Array.IndexOf(originalPanes,page);
             if(index is <0 or >=3) throw new Exception("Unexpected background activation");
             paneAttempts[index]++;
             if(!manual && paneAttempts[index]==1 && index==0) Abort(page);
         };
         TestAfterScripts=page=>{
-            if(page==session.Tabs[1] && paneAttempts[1]<=(manual?2:1)) Abort(page);
+            if(page==originalPanes[1] && paneAttempts[1]<=(manual?2:1)) Abort(page);
         };
     }
 
@@ -29,7 +30,7 @@ partial class Browser
     {
         using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var pages=session.Tabs.Take(3).ToArray();
-        bool manual=phase=="upgrade-manual";
+        bool manual=phase!="upgrade";
         var neighbors=new[]{pages[0],pages[2]};
         if(manual)
         {
@@ -42,6 +43,51 @@ partial class Browser
             await Task.Delay(400,limit.Token);
             if(paneAttempts[1]!=2 || !failure.Visible || current!=pages[1])
                 throw new Exception("Persistent cancellation did not wait for retry");
+            if(phase=="upgrade-close")
+            {
+                var failedView=live[pages[1]].View;
+                commands[Keys.Control|Keys.W].action();
+                await Task.Delay(400,limit.Token);
+                var left=live[pages[0]].View;
+                var right=live[pages[2]].View;
+                if(!failure.IsDisposed || !failedView.IsDisposed || session.Tabs.Contains(pages[1]) ||
+                   live.Count!=2 || !paneAttempts.SequenceEqual(new[]{1,2,1}) ||
+                   !panes.SequenceEqual(neighbors) || current!=pages[0] || !left.ContainsFocus ||
+                   !left.Visible || !right.Visible || dividers.Count!=1 || cuts.Count!=1 ||
+                   Math.Abs(cuts[0]-.5)>.001 || left.Left!=0 || left.Right!=stage.Width/2 ||
+                   left.Right!=dividers[0].Left || right.Left!=dividers[0].Right || right.Right!=stage.Width)
+                    throw new Exception($"Failed pane close: focus={left.ContainsFocus} panes={panes.Count} left={left.Bounds} right={right.Bounds} stage={stage.Width}");
+                foreach(var p in neighbors)
+                    if(await live[p].Core!.ExecuteScriptAsync("++window.paneCounter")!="42")
+                        throw new Exception("Neighbor document replaced on close");
+                if(!Program.Save()) throw new Exception("Failed to save reduced split");
+                var saved=State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single();
+                if(saved.Selected!=0 || !saved.SplitTabs.SequenceEqual(new[]{0,1}) ||
+                   !saved.Dividers.SequenceEqual(new[]{.5}) || saved.Tabs.Count!=3 ||
+                   saved.Tabs[2].Title!="Background" || !saved.Tabs[0].Pinned || !saved.Tabs[1].Muted)
+                    throw new Exception("Reduced layout did not persist");
+                // Reopening appends the tab, so count attempts by page identity.
+                commands[Keys.Control|Keys.Shift|Keys.T].action();
+                while(active is not {Loading:false,Failure:null,Core:{} restored} ||
+                      restored.DocumentTitle!="retry-1")
+                    await Task.Delay(50,limit.Token);
+                if(current!=pages[1] || session.Tabs.Count!=4 || closed.Contains(current) ||
+                   !paneAttempts.SequenceEqual(new[]{1,3,1}) || live.Count!=3 ||
+                   live[pages[0]].View!=left || live[pages[2]].View!=right ||
+                   !live[pages[2]].Core!.IsMuted || !pages[0].Pinned)
+                    throw new Exception("Unexpected state after reopening failed tab");
+                foreach(var p in neighbors)
+                    if(await live[p].Core!.ExecuteScriptAsync("++window.paneCounter")!="43")
+                        throw new Exception("Reopen replaced a neighboring document");
+                if(!Program.Save()) throw new Exception("Reopened session save failed");
+                var reopened=State.Load(Path.Combine(Program.Root,"session.json")).Windows.Single();
+                if(reopened.Tabs.Count!=4 || reopened.Tabs[reopened.Selected].Url!=pages[1].Url ||
+                   reopened.Tabs.Count(t=>t.Url==pages[1].Url)!=1)
+                    throw new Exception("Reopened tab missing or duplicated in session");
+                File.WriteAllText(Path.Combine(Program.Root,"verified"),phase);
+                Close();
+                return;
+            }
             failure.Retry.PerformClick();
         }
         for(int i=0;i<3;i++)
@@ -73,7 +119,7 @@ partial class Browser
             while(Program.Open.Any(window=>window.current==null)) await Task.Delay(30,timeout.Token);
         }
         await WaitForWindows();
-        if(phase is "upgrade" or "upgrade-manual") { await VerifyUpgradeTest(phase); return; }
+        if(phase is "upgrade" or "upgrade-manual" or "upgrade-close") { await VerifyUpgradeTest(phase); return; }
         var path=Path.Combine(Program.Root,"session.json");
         const string original="https://example.test/committed";
         const string updated="https://example.test/new";

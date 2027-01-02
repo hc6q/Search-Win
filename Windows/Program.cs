@@ -129,6 +129,7 @@ static class Program
             {
                 if (Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST")!=null)
                     await Open[0].RecoverySmoke(args.Single());
+                else if(args is ["contrast-test"]) { await Open[0].ContrastSmoke(); Open[0].Close(); }
                 else { await Open[0].Smoke(); Open[0].Close(); }
             }
             catch (Exception ex) { File.WriteAllText("failure.log",ex.ToString()); Environment.Exit(1); }
@@ -156,7 +157,7 @@ sealed class Live
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public ulong Navigation;
-    public bool StartAborted;
+    public bool StartAborted, EditorFocused;
     public bool Audible, CanBack, CanForward, Suspending, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
     public string? ReplacementScript;
@@ -165,6 +166,7 @@ sealed class Live
     public readonly SemaphoreSlim LimitLock = new(1,1);
     public int CpuRate = 1, NetworkKbps;
     public readonly HashSet<CoreWebView2DownloadOperation> Transfers = [];
+    public readonly HashSet<CoreWebView2DownloadOperation> Resumable = [];
     public int Downloads => Transfers.Count;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
 }
@@ -223,8 +225,8 @@ partial class Browser : Form
         session = s;
 #if SMOKE
         if(Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST")!=null &&
-           Environment.GetCommandLineArgs().LastOrDefault() is "upgrade" or "upgrade-manual")
-            ArmUpgradeTest(Environment.GetCommandLineArgs().Last()=="upgrade-manual");
+           Environment.GetCommandLineArgs().LastOrDefault() is "upgrade" or "upgrade-manual" or "upgrade-close")
+            ArmUpgradeTest(Environment.GetCommandLineArgs().Last()!="upgrade");
 #endif
         Font = Typography.UI(9.75f);
         MinimumSize = new Size(660, 420);
@@ -598,6 +600,7 @@ partial class Browser : Form
             if (p.Private && l.Core is {} core && !live.Values.Any(other => other.Core?.Profile.ProfileName == core.Profile.ProfileName))
                 core.Profile.Delete();
             l.Failure?.Dispose(); l.Favicon?.Dispose(); l.View.Dispose();
+            RefreshDownloads(p);
         }
         if (current == p)
         {

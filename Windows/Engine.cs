@@ -158,8 +158,9 @@ partial class Browser
                 if (p != current) return;
                 head.CanBack = l.CanBack; head.CanForward = l.CanForward; head.Invalidate(); ToolbarState();
             };
-            c.SourceChanged += (_, _) =>
+            c.SourceChanged += (_, change) =>
             {
+                if(change.IsNewDocument) l.EditorFocused=false;
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
                 if (opener != null && Address.Host(c.Source) == "accounts.google.com") p.Draft = true;
                 if (p.Url != c.Source) p.ScrollY = 0;
@@ -260,6 +261,7 @@ partial class Browser
             {
 #if SMOKE
                 File.AppendAllText("trace.log","Context request "+e.MenuItems.Count+"\n");
+                File.AppendAllText("compatibility.log","Context selected="+e.ContextMenuTarget.HasSelection+" commands="+string.Join(",",e.MenuItems.Select(x=>x.Name))+"\n");
 #endif
                 var target = e.ContextMenuTarget;
                 if (!target.HasLinkUri || !Address.Web(target.LinkUri)) { PageMenu(view, e); return; }
@@ -328,29 +330,41 @@ partial class Browser
                 }
                 var op = e.DownloadOperation;
                 if (!l.Transfers.Add(op)) return;
+                RefreshDownloads(p);
                 op.StateChanged += ChangedDownload;
                 void ChangedDownload(object? sender,object args)
                 {
+                    if(l.View.IsDisposed || live.GetValueOrDefault(p)!=l) return;
+                    RefreshDownloads(p);
                     var state=op.State;
+                    l.Resumable.Remove(op);
                     if (state==CoreWebView2DownloadState.InProgress)
                     {
                         l.Transfers.Add(op);
                         return;
                     }
-                    if (state==CoreWebView2DownloadState.Interrupted)
+                    bool tracked=l.Transfers.Remove(op);
+                    if (state==CoreWebView2DownloadState.Completed)
                     {
-                        l.Transfers.Remove(op);
-                        return;
+                        op.StateChanged-=ChangedDownload;
+                        if(!tracked) return;
                     }
-                    op.StateChanged-=ChangedDownload;
-                    if (!l.Transfers.Remove(op)) return;
                     // WebView2 can issue a second DownloadStarting on resume
-                    // and only a single completion. Compare final paths here:
+                    // and only a single subsequent state change. Compare final paths here:
                     // concurrent downloads of the same URL can be renamed.
                     string target=op.ResultFilePath;
                     if (target.Length!=0)
-                        l.Transfers.RemoveWhere(other=>other.Uri==op.Uri &&
-                            string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase));
+                    {
+                        bool Duplicate(CoreWebView2DownloadOperation other) => other.Uri==op.Uri &&
+                            string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase);
+                        l.Transfers.RemoveWhere(Duplicate);
+                        l.Resumable.RemoveWhere(Duplicate);
+                    }
+                    if (state==CoreWebView2DownloadState.Interrupted)
+                    {
+                        if(op.CanResume) l.Resumable.Add(op);
+                        return;
+                    }
                     if (!p.Private)
                     {
                         data.Profiles[p.Profile].Downloads.Insert(0,new(Path.GetFileName(target),target));
@@ -370,6 +384,13 @@ partial class Browser
             {
                 const string prefix = "\"search-scroll:";
                 var payload = e.WebMessageAsJson;
+                // An advisory focus hint can only defer editing shortcuts.
+                // Never use messages from a document to invoke a command.
+                if(e.Source==c.Source && payload is "\"search-editor:on\"" or "\"search-editor:off\"")
+                {
+                    l.EditorFocused=payload=="\"search-editor:on\"";
+                    return;
+                }
                 if (payload == "\"search-store-install\"" && !p.Private && p == current && e.Source == c.Source && StorePackage.ParseId(e.Source) != null)
                 {
                     string listing = e.Source;
@@ -402,6 +423,7 @@ partial class Browser
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
             if (popup == null) InstallShield(p, c, env);
+            await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("editor-focus.js"));
             if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
             if (!view.IsDisposed) await InstallReplacements(p,l);
@@ -584,7 +606,7 @@ partial class Browser
 
     bool CanSleep(Page p, Live l) =>
         live.GetValueOrDefault(p) == l && !panes.Contains(p) && !l.Suspended && !l.Suspending &&
-        !l.Loading && l.Downloads == 0 && l.Core is { IsDocumentPlayingAudio: false } &&
+        !l.Loading && l.Downloads == 0 && l.Resumable.Count == 0 && l.Core is { IsDocumentPlayingAudio: false } &&
         !live.Values.Any(child => child.Opener == p);
 
     async Task<bool> SuspendTab(Page p, Live l)
@@ -596,7 +618,7 @@ partial class Browser
             try
             {
                 if (!await core.TrySuspendAsync() || l.View.IsDisposed) return false;
-                if (panes.Contains(p) || l.Loading || l.Downloads > 0 || core.IsDocumentPlayingAudio ||
+                if (panes.Contains(p) || l.Loading || l.Downloads > 0 || l.Resumable.Count>0 || core.IsDocumentPlayingAudio ||
                     live.Values.Any(child => child.Opener == p))
                 {
                     core.Resume();

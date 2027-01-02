@@ -19,6 +19,21 @@ partial class Browser
             }
         }
     }
+    sealed class LibraryHost : BufferedPanel
+    {
+        public Action? UpdateColors;
+        bool pending;
+        public void QueueColors()
+        {
+            if(pending || !IsHandleCreated || Disposing || IsDisposed) return;
+            pending=true;
+            BeginInvoke(new Action(()=>
+            {
+                pending=false;
+                if(!IsDisposed && !Disposing) UpdateColors?.Invoke();
+            }));
+        }
+    }
     Panel? own;
     TextBox? ownSearch;
     CoreWebView2? ProfileView => web ?? live.FirstOrDefault(pair =>
@@ -50,7 +65,7 @@ partial class Browser
         // Keep the previous surface intact while building the new control tree.
         var previous = own;
         ownSearch = null;
-        var host = title == "Settings" ? new SettingsHost() : new BufferedPanel();
+        BufferedPanel host = title == "Settings" ? new SettingsHost() : new LibraryHost();
         host.Visible = false;
         host.Size = stage.ClientSize;
         host.Dock = DockStyle.Fill;
@@ -64,7 +79,7 @@ partial class Browser
             settingsSection = section < 0 ? 1 : section;
             SettingsPage(host);
         }
-        else LibraryPage(host, title);
+        else LibraryPage(host, title, SystemInformation.HighContrast);
         own = host;
         host.BringToFront();
         host.Show();
@@ -78,28 +93,45 @@ partial class Browser
         owner.Disposed += (_, _) => font.Dispose();
         return font;
     }
-    void LibraryPage(Panel host, string title)
+    void LibraryPage(Panel host, string title, bool highContrast)
     {
         bool downloads = title == "Downloads", bookmarks = title == "Bookmarks";
         var source = downloads ? library.Downloads : bookmarks ? library.Bookmarks : library.History;
-        Color muted = Surface.Gray(paper.GetBrightness() < .5 ? 148 : 140);
-        var line = Surface.Gray(paper.GetBrightness() < .5 ? 51 : 232);
+        Color paper,ink,selected,fieldColor,muted,line;
+        void Palette()
+        {
+            paper=highContrast ? SystemColors.Window : this.paper;
+            ink=highContrast ? SystemColors.WindowText : this.ink;
+            selected=highContrast ? SystemColors.Highlight : this.selected;
+            fieldColor=highContrast ? paper : selected;
+            muted=highContrast ? ink : Surface.Gray(paper.GetBrightness()<.5 ? 148 : 105);
+            line=highContrast ? ink : Surface.Gray(paper.GetBrightness()<.5 ? 51 : 232);
+            host.BackColor=paper;
+            host.ForeColor=ink;
+        }
+        Palette();
         var heading = new InterfaceLabel { Text = title, Font = PageFont(host, 22, true), AutoSize = true };
-        var field = new Panel { BackColor = selected, Visible = !downloads };
-        var search = new PromptBox { BackColor = selected, ForeColor = ink, BorderStyle = BorderStyle.None, Prompt = bookmarks ? "Search bookmarks" : "Search everywhere you have been" };
+        var field = new Panel { BackColor = fieldColor, Visible = !downloads };
+        var search = new PromptBox { BackColor = fieldColor, ForeColor = ink, BorderStyle = BorderStyle.None, Prompt = bookmarks ? "Search bookmarks" : "Search everywhere you have been" };
+        search.AccessibleName=search.Prompt;
         ownSearch = search; EditMenu(search);
         field.Controls.Add(search);
         field.Paint += (_, e) =>
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var pen = new Pen(muted, 1.35f * DeviceDpi / 96);
+            if(highContrast)
+            {
+                using var outline=Surface.Round(new(.5f,.5f,field.Width-1,field.Height-1),Px(10));
+                e.Graphics.DrawPath(pen,outline);
+            }
             e.Graphics.DrawEllipse(pen, Px(13), Px(11), Px(8), Px(8));
             e.Graphics.DrawLine(pen, Px(20), Px(18), Px(23), Px(21));
         };
         Corners.Finish(field, 10);
         var card = new AddressSurface { BackColor = paper, Radius = 11 };
         var empty = new InterfaceLabel { ForeColor = muted, TextAlign = ContentAlignment.MiddleLeft };
-        var list = new ListBox { BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
+        var list = new ListBox { Name = "LibraryItems", BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
         var rule = new Panel { BackColor = line };
         var count = new InterfaceLabel { ForeColor = muted, Font = PageFont(host, 12), TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
         var buttons = new List<Button>();
@@ -109,7 +141,7 @@ partial class Browser
         var bodyFont = Typography.Medium(9.75f);
         empty.Font = bodyFont;
         host.Disposed += (_, _) => { small.Dispose(); bodyFont.Dispose(); };
-        void Add(string text, Action action)
+        SettingButton Add(string text, Action action)
         {
             var b = new SettingButton(action) { Text = text, AccessibleName = text, BackColor = paper, ForeColor = ink };
             b.Font = small; b.AutoEllipsis = false; b.TabStop = true;
@@ -122,9 +154,9 @@ partial class Browser
                 using var pen = new Pen(line);
                 if (b.Hot) Surface.Fill(e.Graphics, b.ClientRectangle, Px(12), selected);
                 e.Graphics.DrawPath(pen, path);
-                InterfaceText.Draw(e.Graphics, text, small, b.ClientRectangle, ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                InterfaceText.Draw(e.Graphics, text, small, b.ClientRectangle, highContrast && b.Hot ? SystemColors.HighlightText : ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             };
-            host.Controls.Add(b); buttons.Add(b);
+            host.Controls.Add(b); buttons.Add(b); return b;
         }
         List<Link> visible = [];
         void Fit()
@@ -172,7 +204,7 @@ partial class Browser
                 visible.InsertRange(0, library.BookmarkFolders.Where(name => !occupied.Contains(name) && name.Contains(term, StringComparison.CurrentCultureIgnoreCase)).Select(name => new Link(name, "", name)));
             }
             list.BeginUpdate(); list.Items.Clear(); list.Items.AddRange(visible.ToArray()); list.EndUpdate();
-            empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "Nothing downloaded yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
+            empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "No completed downloads yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
             count.Text = downloads ? (source.Count == 0 ? "Files land in " + (library.DownloadFolder == "" ? "Downloads" : Path.GetFileName(library.DownloadFolder)) : "Clearing the list leaves the files where they are") : source.Count + (bookmarks ? " bookmarks" : source.Count == 1 ? " page" : " pages");
             list.Visible = visible.Count > 0; empty.Visible = visible.Count == 0; Fit();
         }
@@ -224,32 +256,57 @@ partial class Browser
                 if (downloads || Confirm("Clear the history of this profile?")) { source.Clear(); if (!downloads) library.Archive.Clear(); Program.Dirty = true; RefreshList(); }
             });
             if (!downloads) Add("Export…", () => ExportLinks(source));
-            else if (live.Any(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0)) Add("In progress", () =>
+            else if (live.Any(kv => SameDownloads(kv.Key) && kv.Value.Downloads > 0)) Add("In progress", () =>
             {
-                var page = live.FirstOrDefault(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0).Key;
-                if (page != null) { SelectPage(page); web?.OpenDefaultDownloadDialog(); }
+                var page = live.FirstOrDefault(kv => SameDownloads(kv.Key) && kv.Value.Downloads > 0).Key;
+                if (page == null) return;
+                SelectPage(page);
+                if (active is not { Core: {} core } owner) return;
+                // Opening synchronously races the focus change from the library
+                // to WebView2, which immediately dismisses the native flyout.
+                BeginInvoke(new Action(async () =>
+                {
+                    await Task.Delay(150);
+#if SMOKE
+                    if (beforeDownloadOpen!=null) await beforeDownloadOpen();
+#endif
+                    if (IsDisposed || Disposing || !ContainsFocus || current!=page ||
+                        active!=owner || owner.View.IsDisposed || !owner.View.ContainsFocus ||
+                        owner.Downloads==0 || owner.Core!=core) return;
+                    core.OpenDefaultDownloadDialog();
+                }));
             });
         }
+        if(downloads) AddResumeControl(Add);
         list.DrawItem += (_, e) =>
         {
             if (e.Index < 0 || e.Index >= visible.Count) return;
             var link = visible[e.Index];
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
-            if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(8), selected);
+            bool highlighted=e.State.HasFlag(DrawItemState.Selected);
+            var primary=highContrast && highlighted ? SystemColors.HighlightText : ink;
+            var secondary=highContrast ? primary : muted;
+            if (highlighted) Surface.Fill(e.Graphics, e.Bounds, Px(8), selected);
+            if(e.State.HasFlag(DrawItemState.Focus) && list.Focused)
+            {
+                using var focus=Surface.Round(Rectangle.Inflate(e.Bounds,-2,-2),Px(7));
+                using var pen=new Pen(secondary,Px(2));
+                e.Graphics.DrawPath(pen,focus);
+            }
             const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
             var box = e.Bounds; box.Inflate(-Px(10), 0); box.Height = Px(21); box.Y += Px(2);
             if (EmptyFolder(link))
             {
-                Symbols.Draw(e.Graphics, "folder", new(box.X, box.Y + Px(10), Px(19), Px(19)), muted);
+                Symbols.Draw(e.Graphics, "folder", new(box.X, box.Y + Px(10), Px(19), Px(19)), secondary);
                 box.X += Px(28); box.Width -= Px(28);
-                InterfaceText.Draw(e.Graphics, link.Group, Font, box, ink, flags);
-                box.Y += Px(19); InterfaceText.Draw(e.Graphics, "Add a bookmark…", small, box, muted, flags);
+                InterfaceText.Draw(e.Graphics, link.Group, Font, box, primary, flags);
+                box.Y += Px(19); InterfaceText.Draw(e.Graphics, "Add a bookmark…", small, box, secondary, flags);
                 return;
             }
-            InterfaceText.Draw(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, ink, flags);
+            InterfaceText.Draw(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, primary, flags);
             box.Y += Px(19);
-            InterfaceText.Draw(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, muted, flags);
+            InterfaceText.Draw(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, secondary, flags);
         };
         list.MouseDown += (_, e) =>
         {
@@ -278,6 +335,25 @@ partial class Browser
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; PickLink(visible[0]); }
         };
         card.Controls.AddRange([list, empty]); host.Controls.AddRange([heading, field, card, rule, count]);
+        // Recolor the existing controls so keyboard focus, filter, caret and
+        // scroll position survive a Windows contrast change.
+        if(host is LibraryHost libraryHost)
+            libraryHost.UpdateColors=()=>
+            {
+                highContrast=SystemInformation.HighContrast;
+                Palette();
+                field.BackColor=search.BackColor=fieldColor;
+                search.ForeColor=list.ForeColor=ink;
+                list.BackColor=card.BackColor=paper;
+                empty.ForeColor=count.ForeColor=bring.ForeColor=muted;
+                rule.BackColor=line;
+                foreach(var button in buttons)
+                {
+                    button.BackColor=paper;
+                    button.ForeColor=ink;
+                }
+                host.Invalidate(true);
+            };
         host.Resize += (_, _) => Fit(); RefreshList();
     }
 }

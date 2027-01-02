@@ -28,8 +28,8 @@ function Invoke-SetupTest([string]$File) {
 }
 # Pin the published baseline and verify it before invoking it on the disposable runner.
 $old = "$PWD\baseline.exe"
-Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.62/Search-Setup-x64.exe' -OutFile $old
-if ((Get-FileHash $old).Hash -ne '46090965db21e21fdd51d43603741f263c3ee6639b3a5295435b11c043e38751') { throw 'Unexpected baseline' }
+Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.70/Search-Setup-x64.exe' -OutFile $old
+if ((Get-FileHash $old).Hash -ne 'db9b411e6f0fe89f8577dcb4508a9a4073ba356480a3f09435b5acb876f49be3') { throw 'Unexpected baseline' }
 Invoke-SetupTest $old
 # Seed only the clean, disposable profile checked above. A changed title proves
 # the renderer actually loaded the document after the upgrade.
@@ -80,11 +80,11 @@ $updated = Get-Process Search | Where-Object { $_.Path -eq "$dest\Search.exe" }
 Assert-Panes $updated 'after'
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
-Write-Host 'Upgrade from Alpha 62, automatic relaunch and restored tab OK'
+Write-Host 'Upgrade from Alpha 70, automatic relaunch and restored tab OK'
 # Use only the disposable fixture. Never package the fault-injection build.
 dotnet build "$PSScriptRoot/../Search.csproj" -c Debug -p:DefineConstants=SMOKE
 if ($LASTEXITCODE) { throw 'Recovery test build failed' }
-foreach ($mode in 'upgrade','upgrade-manual') {
+foreach ($mode in 'upgrade','upgrade-manual','upgrade-close') {
     $env:SEARCH_RECOVERY_TEST = [guid]::NewGuid().ToString('N')
     try {
         $root = Join-Path ([IO.Path]::GetTempPath()) "SearchTest-$env:SEARCH_RECOVERY_TEST"
@@ -98,6 +98,9 @@ foreach ($mode in 'upgrade','upgrade-manual') {
         }
         if ($mode -eq 'upgrade') {
             Write-Host 'Upgraded snapshot E_ABORT before controller and after scripts, attempts 2/2/1, selection and layout OK'
+        } elseif ($mode -eq 'upgrade-close') {
+            Write-Host 'Upgraded snapshot close failed pane 1/2/1, focus, both documents and saved half split OK'
+            Write-Host 'Ctrl+Shift+T reopened 1/3/1, neighbor state and unique saved active tab OK'
         } else {
             Write-Host 'Upgraded snapshot repeated E_ABORT, manual retry 1/3/1, both neighbor documents preserved OK'
         }
