@@ -8,6 +8,10 @@ Em **Settings → Appearance → Window buttons on the right**, mova os botões 
 
 Dê dois cliques na área livre da barra superior para maximizar a janela ou voltar ao tamanho anterior. Para usar a tela inteira e ocultar as barras, pressione **F11**.
 
+Se a abertura da aba for interrompida com E_ABORT, aguarde a tentativa automática. Caso a mensagem permaneça, selecione **Tentar novamente**, pressione **Ctrl+R** ou digite outro endereço. Não é necessário limpar os dados para tentar novamente.
+
+Ao procurar uma aba aberta com domínio internacionalizado, confira o nome em Punycode na lista de sugestões.
+
 Ao recarregar a resposta de um formulário, escolha **Cancel** para manter a página ou **Continue** para reenviar os dados. Um novo envio pode repetir uma compra ou outra ação no site.
 
 Para escolher uma impressora pelo diálogo do Windows, abra uma página e use **File → Print via Windows…**. **Ctrl+P** abre a prévia do navegador. Para salvar o documento sem usar uma impressora, escolha **File → Export as PDF…**.

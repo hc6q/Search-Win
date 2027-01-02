@@ -1,6 +1,44 @@
-# Search para Windows · Alpha 59
+# Search para Windows · Alpha 61
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.59) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.61) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 61 · Recuperação de abas interrompidas
+
+Quando o WebView2 cancela a inicialização de uma aba comum com E_ABORT, o Search tenta abri-la mais uma vez. Se o cancelamento persistir, a aba oferece **Tentar novamente**. Também é possível pressionar **Ctrl+R** ou digitar outro endereço.
+
+O Search não repete automaticamente uma solicitação de popup cancelada. Falhas de instalação do Runtime e outros erros continuam separados desse tratamento.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 61
+
+- A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53203593993) passou com 595 asserções e verificações de interface. A injeção de E_ABORT antes de criar o controlador cobriu falha transitória, cancelamento repetido, recuperação manual e fechamento durante a espera.
+- O [teste do instalador](https://github.com/hc6q/Search-Win/actions/runs/53203598313) atualizou a Alpha 60, reabriu o Search com a aba salva e verificou reinstalação, cancelamento, arraste e preservação de sessão após desinstalação. Esse teste e a simulação do cancelamento são independentes. A causa do aviso no computador do usuário permanece indeterminada.
+- A [rodada de rede](https://github.com/hc6q/Search-Win/actions/runs/53203088243) confirmou troca de service worker, remoção do registro e cookies entre origens locais. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- O [teste de troca rápida](https://github.com/hc6q/Search-Win/actions/runs/53233711921) preservou a aba em primeiro plano e o novo endereço digitado durante a recuperação. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53233723200) conferem após download. O atualizador reconheceu a publicação e validou o instalador.
+- A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53234037358) passou. O [teste posterior](https://github.com/hc6q/Search-Win/actions/runs/53234106864) interrompeu duas abas após a configuração dos controladores, verificou o descarte das instâncias antigas, a recuperação dos scripts e a preservação da aba selecionada.
+
+### Próximas etapas
+
+1. P0 · Investigar cancelamentos durante restauração simultânea de várias abas depois de uma atualização e validar o fechamento de popups durante a inicialização.
+2. P1 · Validar retomada automática pelo painel de downloads, cookies de terceiros em HTTPS, composição por IME e arquivos fora do filtro do seletor.
+3. P2 · Medir uso sustentado de memória e CPU, testar Narrador, contraste, zoom persistente, busca e atalhos conflitantes.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
+
+## Alpha 60 · Domínios nas sugestões de abas
+
+Ao procurar uma aba aberta com domínio internacionalizado, o Search mostra o endereço do host em Punycode ao lado de **Switch to Tab**. Assim, um título escolhido pelo site não esconde o domínio de destino. A seleção continua abrindo a mesma aba.
+
+A validação incluiu navegação pelo histórico de formulários e redirecionamentos HTTP 303, 307 e 308 entre origens locais.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 60
+
+- O [teste de histórico no Windows](https://github.com/hc6q/Search-Win/actions/runs/53202201999) voltou e avançou para uma resposta POST sem novo envio. Na troca de origem, o 303 converteu a requisição em GET e os 307 e 308 preservaram o método e o corpo. O host de destino não recebeu o cookie do host inicial.
+- A [suíte da Alpha 60](https://github.com/hc6q/Search-Win/actions/runs/53202535831) passou com 595 asserções de modelo e os testes de interface. A sugestão de aba mostrou o domínio ASCII para um nome com letras latinas e cirílicas. O teste verifica a apresentação do host, sem classificar o site como seguro.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53202540030) passou na atualização da Alpha 59, restauração da aba, reinstalação, cancelamento, arraste e desinstalação com preservação de sessão.
+- Os [pacotes](https://github.com/hc6q/Search-Win/actions/runs/53202958916) foram verificados após download. A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53203076907) passou nos testes.
 
 ## Alpha 59 · Confirmação de reenvio
 
@@ -16,13 +54,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53199878476) atualizou a Alpha 58 e reabriu a aba. Reinstalação, desinstalação com preservação de sessão, cancelamento e instalação por arraste passaram.
 - Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53200257748) foram conferidos no GitHub e após download. O atualizador reconheceu o feed público e validou o executável. A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53200415092) também passou.
 - [Após a publicação](https://github.com/hc6q/Search-Win/actions/runs/53200795018), o teste de duas janelas confirmou a seleção de cada aba após a recuperação. HTTP 307 e 308 mantiveram o método POST e o corpo sintético. Só os testes mudaram nessa etapa.
-
-### Próximas etapas
-
-1. P0 · Verificar retorno pelo histórico a formulários POST, redirecionamentos entre origens e apresentação de domínios semelhantes nas sugestões.
-2. P1 · Cobrir retomada automática de downloads interrompidos, cookies entre sites, atualização de service workers, entrada por IME e rejeição de arquivos fora do filtro.
-3. P2 · Medir consumo sustentado de memória e CPU, testar Narrador, contraste, zoom persistente, busca e atalhos conflitantes.
-4. Em equipamento físico, validar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 58 · Privacidade na barra de endereço
 

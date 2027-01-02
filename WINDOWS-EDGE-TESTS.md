@@ -1,6 +1,38 @@
-# Search para Windows · Casos de borda das Alphas 58 e 59
+# Search para Windows · Casos de borda das Alphas 58 a 61
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Abertura de abas interrompida na Alpha 61
+
+O aviso da versão anterior recomendava verificar o Runtime até quando a falha era um cancelamento. O novo tratamento distingue E_ABORT (0x80004004) e cancelamento de tarefa. Quando o cancelamento ocorre antes da navegação, o Search descarta o controlador incompleto e aguarda 180 ms para uma única nova tentativa. A tentativa pendente perde a validade se a aba for fechada ou substituída. Uma falha persistente oferece recuperação dentro da própria aba.
+
+A [suíte de inicialização](https://github.com/hc6q/Search-Win/actions/runs/53203593993) simula uma exceção COM com o mesmo código antes de criar o controlador. O [teste de atualização](https://github.com/hc6q/Search-Win/actions/runs/53203598313) abre uma aba na versão anterior, fecha o aplicativo, instala a nova versão, confirma o reinício e verifica a sessão em disco. Isso não reproduz uma falha espontânea no ambiente original nem comprova que o Runtime local esteja com defeito.
+
+## Service worker e cookies em loopback
+
+Na [execução de rede](https://github.com/hc6q/Search-Win/actions/runs/53203088243), a página obteve a resposta da versão 1 do service worker, solicitou a atualização, recebeu a resposta da versão 2 e removeu o registro. O teste usou ativação imediata e não cobre múltiplos clientes mantendo a versão anterior ativa.
+
+Na requisição com credenciais entre 127.0.0.1 e localhost, o cookie SameSite Strict ficou ausente. O cookie SameSite None com Secure apareceu na segunda leitura. Essa observação vale para o perfil e os hosts locais usados. O comportamento em sites HTTPS públicos pode variar conforme a prevenção de rastreamento.
+
+## Troca de abas durante a recuperação
+
+O [teste de alternância](https://github.com/hc6q/Search-Win/actions/runs/53233711921) alternou entre abas doze vezes e deixou a aba em recuperação em segundo plano. A recuperação não alterou o foco. Em outro cenário, navegar para um endereço diferente durante a espera invalidou a tentativa anterior.
+
+O [teste posterior à publicação](https://github.com/hc6q/Search-Win/actions/runs/53234106864) injetou o erro em duas abas após configurar o WebView2 e os scripts. Cada aba teve uma tentativa adicional. As duas instâncias antigas foram descartadas, as novas carregaram as páginas e os scripts, e a segunda aba continuou selecionada. O teste foi executado separadamente da atualização.
+
+## Sugestões e navegação de formulários na Alpha 60
+
+A [suíte no Windows](https://github.com/hc6q/Search-Win/actions/runs/53202535831) registrou 595 asserções de modelo e a verificação da lista de sugestões. O domínio iniciado por “а” cirílico foi mostrado como `xn--pple-43d.test` na sugestão de troca de aba. Favoritos e histórico mostram o host no detalhe. Um controle ASCII manteve seu título. Os testes incluem IDN já codificado, subdomínio internacionalizado, destino com parâmetros e fragmento, e exclusão desses IDNs da conclusão automática por frequência. Punycode ajuda a identificar diferenças e não garante detecção de fraude.
+
+No [teste HTTP local](https://github.com/hc6q/Search-Win/actions/runs/53202201999), avançar para a resposta de um formulário e depois voltar a ela a partir de outra página não gerou novas requisições ao destino POST. O servidor continuou com os dois POSTs já esperados, um original e outro explicitamente confirmado. O cenário usou histórico recente. A resposta após expiração ou descarte do cache ainda precisa de validação.
+
+| Redirecionamento de 127.0.0.1 para localhost | Método no destino | Corpo | Cookie exclusivo da origem inicial |
+|---|---|---|---|
+| 303 | GET | Vazio | Ausente |
+| 307 | POST | Preservado | Ausente |
+| 308 | POST | Preservado | Ausente |
+
+O teste usou origens locais distintas e dados fictícios. A preservação do corpo em 307 e 308 significa que a mudança de origem pode transferir os dados do formulário ao destino. O resultado de isolamento vale para o cookie vinculado ao host testado.
 
 ## Confirmação de reenvio na Alpha 59
 
@@ -58,13 +90,13 @@ Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo
 | Área | Exercitado | Ainda em aberto ou parcial |
 |---|---|---|
 | P0 · 1. Endereço | Entrada vazia, espaços, HTTPS incompleto, localhost, IPv6, porta, credenciais, tamanhos de 2.049 e 65.537 caracteres no caminho, mil parâmetros, fragmentos, controles, espaços, %, %ZZ, IDN, punycode, domínio de alfabetos mistos, esquemas, barras, ../, ponto final e caixa | A função de resolução manteve o domínio de alfabetos mistos em Unicode. Isso não comprova proteção contra homógrafos. Sem protocolo, porta inválida, tel, mailto e esquema personalizado podem virar pesquisas. A rejeição de javascript digitado não cobre links nem todos os redirecionamentos. O teste de tamanho chama a função diretamente, sem simular colagem na UI. |
-| P0 · 2. Navegação | 302 com voltar e avançar, pushState, replaceState, hash, 204, 404, POST e voltar, loop, conexão recusada e nova tentativa, callbacks de login | Retorno pelo histórico a uma resposta POST, bfcache comprovado, retenção completa do histórico, downloads por link, política completa de popups e janelas |
+| P0 · 2. Navegação | 302 com voltar e avançar, pushState, replaceState, hash, 204, 404, POST e voltar, loop, conexão recusada e nova tentativa, callbacks de login | Retorno a um POST após perda do cache, bfcache comprovado, retenção completa do histórico, downloads por link, política completa de popups e janelas |
 | P0 · 3. Abas | Fechar e reabrir pelo comando Ctrl+Shift+T, pins, reordenação, mute, alternância, suspensão, maximização, F11 e vídeo. Faixa com 50, 100 e 500 abas adicionais sob demanda | Não foram carregados 500 sites simultâneos. Faltam duplicação sob carga, timers, indicador sonoro e várias janelas em monitores físicos. |
 | P0 · 6. Segurança | CSP com script inline e controle, origem isolada do iframe, isolamento privado, permitir, negar e revogar câmera, microfone, localização, notificações e leitura da área de transferência no perfil descartável | As permissões usam a API do perfil para uma origem fictícia. Sem dispositivo, prompt, leitura real ou persistência após reinício. Pendentes HSTS, conteúdo misto, revogação de certificado, phishing, download inseguro, CORS com credenciais, terceiros, matriz SameSite e fronteiras de arquivos locais. |
 | P0/P1 · 8. Sessão e dados | Principal ausente ou truncado com temporário íntegro em 50, 100 e 500 abas, ordem, pins, exclusão de abas privadas, 1.004 abas em disco. Quota local excedida, limpeza das chaves de teste e nova gravação, bookmark HTML, cookies e localStorage entre perfis | Faltam queda durante a escrita parcial e falha simultânea das duas cópias. Sincronização iCloud fora do escopo do port. |
 | P1 · 4. Formulários | Required, readonly, disabled, texto misto, preferência de preenchimento, seleção nativa múltipla e cancelamento com preservação de anexos | IME físico, teclado virtual, arraste de arquivos, arquivos acima de 4 GiB, filtro accept negativo, preenchimento real e cofres |
 | P1 · 5. Renderização | Zoom direto do WebView em 25%, 200% e 500%, fonte inexistente, layout RTL com 12 mil elementos, imagem quebrada, animação, canvas 2D, temas, tipografia em 96–192 DPI, vídeo em tela cheia, PDF gerado e diálogo de impressão cancelado | Capturas não equivalem à comparação visual. Faltam viewport extremo, codecs e autoplay em hardware, leitor PDF e impressão física. |
-| P1 · 7. Rede | Loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização de service worker, retomada automática, grandes transferências e streaming instável. |
+| P1 · 7. Rede | Loopback, atraso de 350 ms na resposta, recusa, recuperação e redirecionamentos | Atraso fixo não reproduz 3G. Faltam DNS, IPv6 exclusivo, portal cativo, proxy, timeout real, atualização com várias abas controladas, retomada automática, grandes transferências e streaming instável. |
 | P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |
