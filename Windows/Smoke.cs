@@ -8,6 +8,8 @@ partial class Browser
     static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr WindowFromPoint(Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll",ExactSpelling=true)]
+    static extern IntPtr SendMessageW(IntPtr handle,uint message,IntPtr w,IntPtr l);
     bool testOutsideClick;
     bool? selectionMenuAllowsUrl;
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -1033,17 +1035,17 @@ partial class Browser
             var beforeUrl=current.Url;
             upper.Text="A😀B";
             upper.Select(3,0);
-            foreach(char c in "日本中文한") SendMessage(upper.Handle,0x0286,c,1);
+            foreach(char c in "日本中文한") SendMessageW(upper.Handle,0x0286,c,1);
             await Task.Delay(100);
             if(upper.Text!="A😀日本中文한B" || upper.SelectionStart!=8 || upper.SelectionLength!=0 ||
                 current!=beforeIme || current.Url!=beforeUrl)
-                throw new Exception($"Committed IME input mismatch: length={upper.TextLength} caret={upper.SelectionStart}");
+                throw new Exception($"Committed IME input mismatch: text={upper.Text} caret={upper.SelectionStart} selection={upper.SelectionLength} sameTab={current==beforeIme} sameUrl={current.Url==beforeUrl}");
             InputKeys(upper,new KeyEventArgs(Keys.Escape));
             FocusToolbar();
             if(upper.Text!="A😀日本中文한B" || matches.Visible || current.Url!=beforeUrl)
                 throw new Exception("Toolbar lost committed IME draft on Escape");
             upper.Select(3,5);
-            SendMessage(upper.Handle,0x0286,'語',1);
+            SendMessageW(upper.Handle,0x0286,'語',1);
             if(upper.Text!="A😀語B" || upper.SelectionStart!=4 || current.AddressDraft!=upper.Text)
                 throw new Exception("IME replacement split the emoji or lost the draft");
             File.AppendAllText("compatibility.log","EDGE toolbar WM_IME_CHAR CJK commit, Escape draft and replacement beside emoji OK"+Environment.NewLine);
