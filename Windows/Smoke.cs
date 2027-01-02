@@ -955,6 +955,37 @@ partial class Browser
         var parentCore=web;
         File.WriteAllText(Path.Combine(site,"callback.html"),"""<script>window.opener.postMessage('done','https://fixture.test');window.close()</script>""");
         library.For("fixture.test").Popups=true;
+        // Cancel a pending popup before the controller exists, then close
+        // another after its scripts are installed but before window handoff.
+        foreach(bool closeChild in new[]{false,true})
+        {
+            int count=0, priorViews=live.Count;
+            var priorTabs=session.Tabs.ToArray();
+            Page? pending=null;
+            void Interrupt(Page child)
+            {
+                if(live[child].Opener!=parentPage) return;
+                pending=child;
+                count++;
+                if(closeChild) ClosePage(child,false);
+                else throw new System.Runtime.InteropServices.COMException("popup cancellation",unchecked((int)0x80004004));
+            }
+            if(closeChild) TestAfterScripts=Interrupt;
+            else TestInitialization=Interrupt;
+            try
+            {
+                await parentCore.ExecuteScriptAsync("window.open('https://identity.test/callback.html','_blank','width=450,height=500');void 0")
+                    .WaitAsync(TimeSpan.FromSeconds(10));
+                await WaitFor(()=>pending!=null && !live.ContainsKey(pending) && !session.Tabs.Contains(pending));
+                await Task.Delay(350);
+                if(count!=1 || live.Count!=priorViews || !session.Tabs.SequenceEqual(priorTabs) ||
+                    scripts.ContainsKey(pending!) || current!=parentPage || web!=parentCore ||
+                    await parentCore.ExecuteScriptAsync("location.hostname")!="\"fixture.test\"")
+                    throw new Exception("Popup interruption leaked or replayed the request");
+                File.AppendAllText("compatibility.log",$"EDGE pending popup close={closeChild} no replay, opener intact OK"+Environment.NewLine);
+            }
+            finally { TestAfterScripts=null; TestInitialization=null; }
+        }
         await parentCore.ExecuteScriptAsync("""
             window.addEventListener('message', e=>{
               if(e.origin==='https://identity.test' && e.source===window.signin && e.data==='done') document.title='Returned';
