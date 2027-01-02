@@ -84,7 +84,7 @@ Write-Host 'Upgrade from Alpha 62, automatic relaunch and restored tab OK'
 # Use only the disposable fixture. Never package the fault-injection build.
 dotnet build "$PSScriptRoot/../Search.csproj" -c Debug -p:DefineConstants=SMOKE
 if ($LASTEXITCODE) { throw 'Recovery test build failed' }
-foreach ($mode in 'upgrade','upgrade-manual') {
+foreach ($mode in 'upgrade','upgrade-manual','upgrade-close') {
     $env:SEARCH_RECOVERY_TEST = [guid]::NewGuid().ToString('N')
     try {
         $root = Join-Path ([IO.Path]::GetTempPath()) "SearchTest-$env:SEARCH_RECOVERY_TEST"
@@ -98,6 +98,8 @@ foreach ($mode in 'upgrade','upgrade-manual') {
         }
         if ($mode -eq 'upgrade') {
             Write-Host 'Upgraded snapshot E_ABORT before controller and after scripts, attempts 2/2/1, selection and layout OK'
+        } elseif ($mode -eq 'upgrade-close') {
+            Write-Host 'Upgraded snapshot close failed pane 1/2/1, focus, both documents and saved half split OK'
         } else {
             Write-Host 'Upgraded snapshot repeated E_ABORT, manual retry 1/3/1, both neighbor documents preserved OK'
         }
