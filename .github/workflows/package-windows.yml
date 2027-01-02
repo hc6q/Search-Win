@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 12
     env:
-      SOURCE_REV: 1e4801c3273f4aaaec11c3da21e5d1b60bbbda28
+      SOURCE_REV: 06a7705067b3a83483565223ca4d8b5734a3451b
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +38,7 @@ jobs:
             if ((Test-Path "$dest/coreclr.dll") -ne ($variant -eq 'full')) { throw 'Incorrect runtime' }
             Compress-Archive -Path $dest -DestinationPath "Search-Windows-x64$suffix.zip"
           }
-          ./Windows/installer/Build.ps1 -Alpha 69
+          ./Windows/installer/Build.ps1 -Alpha 70
           Get-ChildItem *.zip, Search-Setup-x64.exe | ForEach-Object {
             (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
           } | Tee-Object -FilePath SHA256SUMS.txt
