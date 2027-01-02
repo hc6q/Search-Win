@@ -342,16 +342,14 @@ partial class Browser
                         l.Transfers.Add(op);
                         return;
                     }
-                    if (state==CoreWebView2DownloadState.Interrupted)
+                    bool tracked=l.Transfers.Remove(op);
+                    if (state==CoreWebView2DownloadState.Completed)
                     {
-                        l.Transfers.Remove(op);
-                        if(op.CanResume) l.Resumable.Add(op);
-                        return;
+                        op.StateChanged-=ChangedDownload;
+                        if(!tracked) return;
                     }
-                    op.StateChanged-=ChangedDownload;
-                    if (!l.Transfers.Remove(op)) return;
                     // WebView2 can issue a second DownloadStarting on resume
-                    // and only a single completion. Compare final paths here:
+                    // and only a single subsequent state change. Compare final paths here:
                     // concurrent downloads of the same URL can be renamed.
                     string target=op.ResultFilePath;
                     if (target.Length!=0)
@@ -360,6 +358,11 @@ partial class Browser
                             string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase);
                         l.Transfers.RemoveWhere(Duplicate);
                         l.Resumable.RemoveWhere(Duplicate);
+                    }
+                    if (state==CoreWebView2DownloadState.Interrupted)
+                    {
+                        if(op.CanResume) l.Resumable.Add(op);
+                        return;
                     }
                     if (!p.Private)
                     {

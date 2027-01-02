@@ -19,7 +19,7 @@ partial class Browser
         }));
     }
 
-    void AddResumeControl(Panel host,Action<string,Action> add)
+    void AddResumeControl(Func<string,Action,SettingButton> add)
     {
         var paused=live.Where(pair=>SameDownloads(pair.Key))
             .SelectMany(pair=>pair.Value.Resumable.Select(op=>(page:pair.Key,op)))
@@ -50,23 +50,23 @@ partial class Browser
         {
             var (page,op)=paused[0];
             var name=Path.GetFileName(op.ResultFilePath);
-            add("Resume",()=>Resume(page,op));
-            var button=host.Controls.OfType<SettingButton>().Single(b=>b.Text=="Resume");
+            var button=add("Resume",()=>Resume(page,op));
             button.AccessibleName="Resume "+name;
             var tip=new ToolTip();
             tip.SetToolTip(button,name);
             button.Disposed+=(_,_)=>tip.Dispose();
             return;
         }
-        add("Resume…",()=>
+        SettingButton? picker=null;
+        picker=add("Resume…",()=>
         {
-            var button=host.Controls.OfType<SettingButton>().Single(b=>b.Text=="Resume…");
+            if(picker==null || picker.IsDisposed) return;
             var menu=Popup();
             foreach(var (page,op) in paused)
                 if(live.TryGetValue(page,out var tab) && tab.Resumable.Contains(op))
                     Entry(menu,Path.GetFileName(op.ResultFilePath),()=>Resume(page,op));
             if(menu.Items.Count==0) menu.Dispose();
-            else menu.Show(button,new Point(0,button.Height));
+            else menu.Show(picker,new Point(0,picker.Height));
         });
     }
 }

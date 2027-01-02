@@ -109,7 +109,7 @@ partial class Browser
         var bodyFont = Typography.Medium(9.75f);
         empty.Font = bodyFont;
         host.Disposed += (_, _) => { small.Dispose(); bodyFont.Dispose(); };
-        void Add(string text, Action action)
+        SettingButton Add(string text, Action action)
         {
             var b = new SettingButton(action) { Text = text, AccessibleName = text, BackColor = paper, ForeColor = ink };
             b.Font = small; b.AutoEllipsis = false; b.TabStop = true;
@@ -124,7 +124,7 @@ partial class Browser
                 e.Graphics.DrawPath(pen, path);
                 InterfaceText.Draw(e.Graphics, text, small, b.ClientRectangle, ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             };
-            host.Controls.Add(b); buttons.Add(b);
+            host.Controls.Add(b); buttons.Add(b); return b;
         }
         List<Link> visible = [];
         void Fit()
@@ -172,7 +172,7 @@ partial class Browser
                 visible.InsertRange(0, library.BookmarkFolders.Where(name => !occupied.Contains(name) && name.Contains(term, StringComparison.CurrentCultureIgnoreCase)).Select(name => new Link(name, "", name)));
             }
             list.BeginUpdate(); list.Items.Clear(); list.Items.AddRange(visible.ToArray()); list.EndUpdate();
-            empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "Nothing downloaded yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
+            empty.Text = search.TextLength > 0 ? "Nothing matches." : downloads ? "No completed downloads yet." : bookmarks ? "Nothing kept yet. Add this page with Ctrl+Shift+B, or bring yours in below." : "Nothing yet.";
             count.Text = downloads ? (source.Count == 0 ? "Files land in " + (library.DownloadFolder == "" ? "Downloads" : Path.GetFileName(library.DownloadFolder)) : "Clearing the list leaves the files where they are") : source.Count + (bookmarks ? " bookmarks" : source.Count == 1 ? " page" : " pages");
             list.Visible = visible.Count > 0; empty.Visible = visible.Count == 0; Fit();
         }
@@ -245,7 +245,7 @@ partial class Browser
                 }));
             });
         }
-        if(downloads) AddResumeControl(host,Add);
+        if(downloads) AddResumeControl(Add);
         list.DrawItem += (_, e) =>
         {
             if (e.Index < 0 || e.Index >= visible.Count) return;
