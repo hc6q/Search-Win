@@ -63,6 +63,7 @@ partial class Browser
                 if(args.DownloadOperation.Uri!=root+"/collision") return;
                 if(owner.data.AskDownload)
                 {
+                    File.AppendAllText("trace.log",$"Overwrite test cancel={args.Cancel} selected={Path.GetFileName(args.ResultFilePath)} same={args.ResultFilePath==original}"+Environment.NewLine);
                     cancelled.TrySetResult(args.Cancel);
                     args.Cancel=true;
                     return;

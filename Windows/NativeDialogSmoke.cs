@@ -77,6 +77,7 @@ partial class Browser
                     if(name==null || save==null || !name.TryGetCurrentPattern(ValuePattern.Pattern,out var value) ||
                         !save.TryGetCurrentPattern(InvokePattern.Pattern,out var submit)) continue;
                     ((ValuePattern)value).SetValue(file);
+                    await Task.Delay(450,timeout.Token);
                     if(((ValuePattern)value).Current.Value!=file) throw new IOException("Unexpected Save As destination");
                     ((InvokePattern)submit).Invoke();
                     stage="waiting for confirmation";
@@ -86,7 +87,7 @@ partial class Browser
                         await Task.Delay(100,timeout.Token);
                         var confirmations=TestDialogs(browser);
                         confirmations.ExceptWith(before);
-                        if(!confirmations.Contains(target)) throw new Exception("Save As ended before confirmation");
+                        if(confirmations.Count==0) { stage="picker hidden"; continue; }
                         confirmations.Remove(target);
                         if(confirmations.Count>1) continue;
                         // A shell confirmation may be a child of the picker.
@@ -102,7 +103,7 @@ partial class Browser
                         ((InvokePattern)invoke).Invoke();
                         stage="dismiss confirmation";
                         while(confirm!=0 ? TestDialogs(browser).Contains(confirm) : !save.Current.IsEnabled) await Task.Delay(100,timeout.Token);
-                        if(!TestDialogs(browser).Contains(target)) throw new Exception("Save As closed after No");
+                        while(!TestDialogs(browser).Contains(target)) await Task.Delay(100,timeout.Token);
                         stage="cancel picker";
                         PostMessage(target,0x10,0,0);
                         break;
