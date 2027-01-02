@@ -76,9 +76,20 @@ partial class Browser
                         c.Current.Name.Replace("&","")=="Save");
                     if(name==null || save==null || !name.TryGetCurrentPattern(ValuePattern.Pattern,out var value) ||
                         !save.TryGetCurrentPattern(InvokePattern.Pattern,out var submit)) continue;
-                    ((ValuePattern)value).SetValue(file);
-                    await Task.Delay(450,timeout.Token);
-                    if(((ValuePattern)value).Current.Value!=file) throw new IOException("Unexpected Save As destination");
+                    // Select the existing shell item so IFileDialog updates
+                    // its own selection as well as the visible edit text.
+                    var entries=picker.FindAll(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem))
+                        .Cast<AutomationElement>().ToArray();
+                    var filename=Path.GetFileName(file);
+                    var stem=Path.GetFileNameWithoutExtension(file);
+                    var existing=entries.FirstOrDefault(e=>e.Current.Name==filename || e.Current.Name==stem);
+                    stage="existing item count "+entries.Length;
+                    if(existing==null || !existing.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)) continue;
+                    ((SelectionItemPattern)select).Select();
+                    await Task.Delay(300,timeout.Token);
+                    var selected=((ValuePattern)value).Current.Value;
+                    if(selected!=filename && selected!=stem) throw new IOException("Unexpected Save As selection "+selected);
                     ((InvokePattern)submit).Invoke();
                     stage="waiting for confirmation";
                     // Wait for a new confirmation and select IDNO only.
