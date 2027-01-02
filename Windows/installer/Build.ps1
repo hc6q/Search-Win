@@ -28,8 +28,8 @@ function Invoke-SetupTest([string]$File) {
 }
 # Pin the published baseline and verify it before invoking it on the disposable runner.
 $old = "$PWD\baseline.exe"
-Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.67/Search-Setup-x64.exe' -OutFile $old
-if ((Get-FileHash $old).Hash -ne 'cefd1e1c591068bdabbaa23c86ff0cd93a8fe3448e8c65543d55530780a1cdb0') { throw 'Unexpected baseline' }
+Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.68/Search-Setup-x64.exe' -OutFile $old
+if ((Get-FileHash $old).Hash -ne '3c751afbaa92ec0836033a06437e4ea3b8d1e79155ea82aa46042a2edc1b3b03') { throw 'Unexpected baseline' }
 Invoke-SetupTest $old
 # Seed only the clean, disposable profile checked above. A changed title proves
 # the renderer actually loaded the document after the upgrade.
@@ -80,7 +80,7 @@ $updated = Get-Process Search | Where-Object { $_.Path -eq "$dest\Search.exe" }
 Assert-Panes $updated 'after'
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
-Write-Host 'Upgrade from Alpha 67, automatic relaunch and restored tab OK'
+Write-Host 'Upgrade from Alpha 68, automatic relaunch and restored tab OK'
 # Use only the disposable fixture. Never package the fault-injection build.
 dotnet build "$PSScriptRoot/../Search.csproj" -c Debug -p:DefineConstants=SMOKE
 if ($LASTEXITCODE) { throw 'Recovery test build failed' }

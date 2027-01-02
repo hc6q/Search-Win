@@ -17,6 +17,53 @@ partial class Browser
             throw new Exception($"Download control expected {name}, received {accessible.Role} {accessible.Name}");
     }
 
+    void VerifySystemLibraryColors()
+    {
+        // Exercise the high-contrast branch with the runner's system colors.
+        // Do not change Windows settings or the user's theme.
+        var previous=ownSearch;
+        try
+        {
+            foreach(var title in new[]{"Bookmarks","History","Downloads"})
+            {
+                using var host=new BufferedPanel { Dock=DockStyle.Fill };
+                stage.Controls.Add(host);
+                host.BringToFront();
+                LibraryPage(host,title,true);
+                var list=(ListBox)host.Controls.Find("LibraryItems",true).Single();
+                if(list.BackColor!=SystemColors.Window || list.ForeColor!=SystemColors.WindowText ||
+                   host.BackColor!=SystemColors.Window || host.ForeColor!=SystemColors.WindowText ||
+                   host.Controls.OfType<SettingButton>().Any(b=>b.BackColor!=SystemColors.Window || b.ForeColor!=SystemColors.WindowText))
+                    throw new Exception("Incorrect system palette for "+title);
+                if(title!="Downloads")
+                {
+                    if(ownSearch==null || ownSearch.BackColor!=SystemColors.Window ||
+                       ownSearch.ForeColor!=SystemColors.WindowText || string.IsNullOrEmpty(ownSearch.AccessibilityObject.Name))
+                        throw new Exception("Missing accessible search for "+title);
+                    continue;
+                }
+                list.SelectedIndex=0;
+                host.Refresh();
+                var row=list.GetItemRectangle(0);
+                using var image=new Bitmap(row.Width,row.Height);
+                using(var g=Graphics.FromImage(image))
+                    g.CopyFromScreen(list.PointToScreen(row.Location),Point.Empty,row.Size);
+                int background=0,letters=0;
+                for(int y=4;y<row.Height-4;y++)
+                    for(int x=12;x<row.Width-12;x++)
+                    {
+                        var pixel=image.GetPixel(x,y).ToArgb();
+                        if(pixel==SystemColors.Highlight.ToArgb()) background++;
+                        if(pixel==SystemColors.HighlightText.ToArgb()) letters++;
+                    }
+                if(background<row.Width*row.Height/3 || letters<5)
+                    throw new Exception($"Selected row pixels background={background} text={letters}");
+                File.AppendAllText("compatibility.log",$"EDGE system palette three libraries, search names, selected row background={background} text={letters} OK"+Environment.NewLine);
+            }
+        }
+        finally { ownSearch=previous; }
+    }
+
     void VerifyLibraryContrast()
     {
         static double Luminance(Color c)
@@ -103,6 +150,7 @@ partial class Browser
             Downloads();
             var panel=current;
             VerifyLibraryContrast();
+            VerifySystemLibraryColors();
             var items=(ListBox)own!.Controls.Find("LibraryItems",true).Single();
             items.SelectedIndex=0;
             var file=items.SelectedItem;

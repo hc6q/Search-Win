@@ -36,7 +36,9 @@ sealed class AddressSurface : Panel
         using var path = Surface.Round(new(.5f, .5f, Width - 1, Height - 1), Radius * DeviceDpi / 96f);
         bool focused = ShowFocusBorder && ContainsFocus;
         bool dark = BackColor.GetBrightness() < .5;
-        var color = focused ? (SystemInformation.HighContrast ? SystemColors.Highlight : Surface.Gray(dark ? 127 : 158)) : Surface.Gray(dark ? 65 : 230);
+        var color = SystemInformation.HighContrast
+            ? (focused ? SystemColors.Highlight : SystemColors.WindowText)
+            : Surface.Gray(focused ? (dark ? 127 : 158) : (dark ? 65 : 230));
         using var pen = new Pen(color, (focused ? 1.35f : 1f) * DeviceDpi / 96f);
         e.Graphics.DrawPath(pen, path);
     }
@@ -392,7 +394,7 @@ sealed class PromptBox : TextBox
         using var g = message.Msg == 0xF || message.WParam == IntPtr.Zero ? CreateGraphics() : Graphics.FromHdc(message.WParam);
         var box = ClientRectangle;
         box.Inflate(-2, 0);
-        InterfaceText.Draw(g, Prompt, Font, box, Surface.Gray(BackColor.GetBrightness() > .5 ? 172 : 124),
+        InterfaceText.Draw(g, Prompt, Font, box, SystemInformation.HighContrast ? ForeColor : Surface.Gray(BackColor.GetBrightness() > .5 ? 172 : 124),
             TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
 }

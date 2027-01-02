@@ -64,7 +64,7 @@ partial class Browser
             settingsSection = section < 0 ? 1 : section;
             SettingsPage(host);
         }
-        else LibraryPage(host, title);
+        else LibraryPage(host, title, SystemInformation.HighContrast);
         own = host;
         host.BringToFront();
         host.Show();
@@ -78,21 +78,33 @@ partial class Browser
         owner.Disposed += (_, _) => font.Dispose();
         return font;
     }
-    void LibraryPage(Panel host, string title)
+    void LibraryPage(Panel host, string title, bool highContrast)
     {
+        var paper=highContrast ? SystemColors.Window : this.paper;
+        var ink=highContrast ? SystemColors.WindowText : this.ink;
+        var selected=highContrast ? SystemColors.Highlight : this.selected;
+        var fieldColor=highContrast ? paper : selected;
+        host.BackColor=paper;
+        host.ForeColor=ink;
         bool downloads = title == "Downloads", bookmarks = title == "Bookmarks";
         var source = downloads ? library.Downloads : bookmarks ? library.Bookmarks : library.History;
-        Color muted = Surface.Gray(paper.GetBrightness() < .5 ? 148 : 105);
-        var line = Surface.Gray(paper.GetBrightness() < .5 ? 51 : 232);
+        Color muted = highContrast ? ink : Surface.Gray(paper.GetBrightness() < .5 ? 148 : 105);
+        var line = highContrast ? ink : Surface.Gray(paper.GetBrightness() < .5 ? 51 : 232);
         var heading = new InterfaceLabel { Text = title, Font = PageFont(host, 22, true), AutoSize = true };
-        var field = new Panel { BackColor = selected, Visible = !downloads };
-        var search = new PromptBox { BackColor = selected, ForeColor = ink, BorderStyle = BorderStyle.None, Prompt = bookmarks ? "Search bookmarks" : "Search everywhere you have been" };
+        var field = new Panel { BackColor = fieldColor, Visible = !downloads };
+        var search = new PromptBox { BackColor = fieldColor, ForeColor = ink, BorderStyle = BorderStyle.None, Prompt = bookmarks ? "Search bookmarks" : "Search everywhere you have been" };
+        search.AccessibleName=search.Prompt;
         ownSearch = search; EditMenu(search);
         field.Controls.Add(search);
         field.Paint += (_, e) =>
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var pen = new Pen(muted, 1.35f * DeviceDpi / 96);
+            if(highContrast)
+            {
+                using var outline=Surface.Round(new(.5f,.5f,field.Width-1,field.Height-1),Px(10));
+                e.Graphics.DrawPath(pen,outline);
+            }
             e.Graphics.DrawEllipse(pen, Px(13), Px(11), Px(8), Px(8));
             e.Graphics.DrawLine(pen, Px(20), Px(18), Px(23), Px(21));
         };
@@ -122,7 +134,7 @@ partial class Browser
                 using var pen = new Pen(line);
                 if (b.Hot) Surface.Fill(e.Graphics, b.ClientRectangle, Px(12), selected);
                 e.Graphics.DrawPath(pen, path);
-                InterfaceText.Draw(e.Graphics, text, small, b.ClientRectangle, ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                InterfaceText.Draw(e.Graphics, text, small, b.ClientRectangle, highContrast && b.Hot ? SystemColors.HighlightText : ink, TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             };
             host.Controls.Add(b); buttons.Add(b); return b;
         }
@@ -252,26 +264,29 @@ partial class Browser
             var link = visible[e.Index];
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
-            if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(8), selected);
+            bool highlighted=e.State.HasFlag(DrawItemState.Selected);
+            var primary=highContrast && highlighted ? SystemColors.HighlightText : ink;
+            var secondary=highContrast ? primary : muted;
+            if (highlighted) Surface.Fill(e.Graphics, e.Bounds, Px(8), selected);
             if(e.State.HasFlag(DrawItemState.Focus) && list.Focused)
             {
                 using var focus=Surface.Round(Rectangle.Inflate(e.Bounds,-2,-2),Px(7));
-                using var pen=new Pen(SystemInformation.HighContrast ? SystemColors.Highlight : muted,Px(2));
+                using var pen=new Pen(secondary,Px(2));
                 e.Graphics.DrawPath(pen,focus);
             }
             const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
             var box = e.Bounds; box.Inflate(-Px(10), 0); box.Height = Px(21); box.Y += Px(2);
             if (EmptyFolder(link))
             {
-                Symbols.Draw(e.Graphics, "folder", new(box.X, box.Y + Px(10), Px(19), Px(19)), muted);
+                Symbols.Draw(e.Graphics, "folder", new(box.X, box.Y + Px(10), Px(19), Px(19)), secondary);
                 box.X += Px(28); box.Width -= Px(28);
-                InterfaceText.Draw(e.Graphics, link.Group, Font, box, ink, flags);
-                box.Y += Px(19); InterfaceText.Draw(e.Graphics, "Add a bookmark…", small, box, muted, flags);
+                InterfaceText.Draw(e.Graphics, link.Group, Font, box, primary, flags);
+                box.Y += Px(19); InterfaceText.Draw(e.Graphics, "Add a bookmark…", small, box, secondary, flags);
                 return;
             }
-            InterfaceText.Draw(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, ink, flags);
+            InterfaceText.Draw(e.Graphics, link.Title.Length > 0 ? link.Title : link.Url, Font, box, primary, flags);
             box.Y += Px(19);
-            InterfaceText.Draw(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, muted, flags);
+            InterfaceText.Draw(e.Graphics, (link.Group.Length > 0 ? link.Group + "    " : "") + link.Url, small, box, secondary, flags);
         };
         list.MouseDown += (_, e) =>
         {
