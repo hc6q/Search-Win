@@ -1333,6 +1333,19 @@ partial class Browser
             }
             await WaitFor(()=>openPopups==0);
         }
+        await web.ExecuteScriptAsync("""
+            (()=>{
+                const el=document.createElement("div");
+                el.id="selection-probe";
+                el.style="position:fixed;left:0;top:0;z-index:2147483647;font:24px/48px sans-serif;background:white";
+                el.textContent="Search Windows órbita42";
+                document.body.append(el);
+                getSelection().selectAllChildren(el);
+            })()
+            """);
+        testOutsideClick=true;
+        await OpenPageMenu();
+        await web.ExecuteScriptAsync("getSelection().removeAllRanges();document.getElementById('selection-probe').remove()");
         testOutsideClick = true;
         await OpenPageMenu();
         testOutsideClick = false;

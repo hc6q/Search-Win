@@ -260,6 +260,7 @@ partial class Browser
             {
 #if SMOKE
                 File.AppendAllText("trace.log","Context request "+e.MenuItems.Count+"\n");
+                File.AppendAllText("compatibility.log","Context selected="+e.ContextMenuTarget.HasSelection+" commands="+string.Join(",",e.MenuItems.Select(x=>x.Name))+"\n");
 #endif
                 var target = e.ContextMenuTarget;
                 if (!target.HasLinkUri || !Address.Web(target.LinkUri)) { PageMenu(view, e); return; }
