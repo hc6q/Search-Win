@@ -29,6 +29,7 @@ partial class Browser
             Activate(); New(); return;
         }
         base.WndProc(ref m);
+        if (m.Msg == 0x007E) FitFullScreen(); // WM_DISPLAYCHANGE
     }
     void Folder()
     {

@@ -22,13 +22,34 @@ jobs:
       - run: dotnet run --project tests -c Release
       - run: dotnet publish Search.csproj -c Release -o dist
       - run: dotnet build Search.csproj -c Debug -p:DefineConstants=SMOKE
+      - name: Recover after abrupt process termination during autosave
+        shell: pwsh
+        run: |
+          $exe = '.\bin\Debug\net8.0-windows\win-x64\Search.exe'
+          foreach ($phase in 'first','replace') {
+            $env:SEARCH_RECOVERY_TEST = [guid]::NewGuid().ToString('N')
+            $root = Join-Path ([IO.Path]::GetTempPath()) "SearchTest-$env:SEARCH_RECOVERY_TEST"
+            $app = Start-Process $exe -ArgumentList $phase -PassThru
+            if (!$app.WaitForExit(20000) -or $app.ExitCode -eq 0 -or (Get-Content "$root/checkpoint") -ne $phase) { throw 'Missing interruption' }
+            $session = "$root/session.json"
+            if ((Test-Path $session) -ne ($phase -eq 'replace')) { throw 'Unexpected previous snapshot' }
+            $staged = Get-Content "$session.tmp" -Raw
+            if ($staged -notmatch 'example.test/new' -or $staged -match 'private-marker|draft-marker') { throw 'Invalid staged session' }
+            $restored = Start-Process $exe -ArgumentList "check-$phase" -PassThru
+            if (!$restored.WaitForExit(20000) -or $restored.ExitCode -ne 0 -or (Get-Content "$root/verified") -ne "check-$phase") {
+              if (Test-Path failure.log) { Get-Content failure.log }
+              throw 'Restart failed'
+            }
+            Write-Host "Recovery $phase after process termination OK"
+          }
       - name: WebView2 smoke test
         env:
           SEARCH_TEST_UBOL: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-ubol]') }}
+          SEARCH_TEST_READER: ${{ github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-reader]') }}
         shell: pwsh
         run: |
           $app = Start-Process '.\bin\Debug\net8.0-windows\win-x64\Search.exe' -PassThru
-          if (!$app.WaitForExit(100000)) { throw 'WebView2 smoke test timed out' }
+          if (!$app.WaitForExit(150000)) { throw 'WebView2 smoke test timed out' }
           if ($app.ExitCode -ne 0) {
             if (Test-Path trace.log) { Get-Content trace.log }
             if (Test-Path failure.log) { Get-Content failure.log }

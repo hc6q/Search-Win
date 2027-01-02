@@ -21,7 +21,7 @@ partial class Browser
     {
         if (web is not { } core) return;
         string js = """
-            (async mode=>{
+            (async (mode,smooth)=>{
               const all=[...document.querySelectorAll('video,audio')];
               const player=all.find(v=>!v.paused&&!v.ended)||all[0];
               if(!player)return false;
@@ -29,16 +29,58 @@ partial class Browser
                 if(player.paused)await player.play();else player.pause();
               }else if(mode==='mute')player.muted=!player.muted;
               else if(mode==='back'||mode==='forward')player.currentTime=Math.max(0,player.currentTime+(mode==='back'?-10:10));
-              else player.playbackRate=Number(mode);
+              else {
+                const target=Number(mode), start=player.playbackRate;
+                const key=Symbol.for("Search.rateFrame");
+                cancelAnimationFrame(player[key]);
+                if(!smooth || player.paused || document.hidden) player.playbackRate=target;
+                else {
+                  const began=performance.now();
+                  let last=start;
+                  function step(now) {
+                    if(player.playbackRate!==last || !player.isConnected)return;
+                    const t=Math.max(0,Math.min(1,(now-began)/140));
+                    player.playbackRate=t===1?target:start+(target-start)*t*t*(3-2*t);
+                    last=player.playbackRate;
+                    if(t<1)player[key]=requestAnimationFrame(step);
+                    else delete player[key];
+                  }
+                  player[key]=requestAnimationFrame(step);
+                }
+              }
               return true;
             })
             """;
         try
         {
-            var result = await core.ExecuteScriptAsync(js + "(" + JsonSerializer.Serialize(command) + ")");
+            var result = await core.ExecuteScriptAsync(js + "(" + JsonSerializer.Serialize(command) + "," + JsonSerializer.Serialize(data.SmoothSpeed) + ")");
             if (result != "true") System.Media.SystemSounds.Beep.Play();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+    }
+    void PictureOption(ToolStrip menu)
+    {
+        var page=current;
+        var rules=Rules(page);
+        Entry(menu,page.Private ? "Disable Picture in Picture Here · This Private Tab" : "Disable Picture in Picture on This Site",
+            () => {
+                if (current!=page || web==null || Rules(page)!=rules) return;
+                rules.DisablePiP=!rules.DisablePiP;
+                RefreshVideoRules(page);
+            },check:rules.DisablePiP);
+    }
+    void RefreshVideoRules(Page? page=null)
+    {
+        if (page?.Private!=true) Program.Dirty=true;
+        foreach(var b in Program.Open.ToArray())
+            foreach(var (tab,liveTab) in b.live.ToArray())
+            {
+                if(page!=null && page!=tab && (page.Private || tab.Private || page.Profile!=tab.Profile)) continue;
+                if(liveTab.Core is not {} core) continue;
+                _=b.InstallStyles(tab,core);
+                if(Address.Web(tab.Url))
+                    _=core.ExecuteScriptAsync(Resource("video.js")+"("+JsonSerializer.Serialize((tab.Private?liveTab.Temporary:data.Profiles[tab.Profile]).Sites.GetValueOrDefault(tab.Host)?.DisablePiP==true)+","+JsonSerializer.Serialize(data.FloatOnScroll)+");");
+            }
     }
     void MediaMenu(ToolStrip parent)
     {
@@ -49,7 +91,8 @@ partial class Browser
         Entry(media, "Forward 10 Seconds", () => Media("forward"));
         var speed = Branch(media, "Playback Speed");
         foreach (string rate in new[] { "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2" }) Entry(speed, rate + "×", () => Media(rate));
-        CommandItem(media, "Picture in Picture", "Vídeo flutuante", web != null);
+        CommandItem(media, "Picture in Picture", "Vídeo flutuante", web != null && !Rules(current).DisablePiP);
+        if (web!=null && current.Host!="") PictureOption(media);
     }
 }
 

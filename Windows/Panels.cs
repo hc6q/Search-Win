@@ -204,9 +204,31 @@ partial class Browser
         if (web is not { } c) return;
         using var d = new SaveFileDialog { Filter = "PDF|*.pdf" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            if (!await PrintPdf(c,d.FileName)) MessageBox.Show(this,"Falha ao gerar PDF.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            if (!IsDisposed) MessageBox.Show(this,"Falha ao gerar PDF. Confira o destino e tente novamente.");
+        }
+    }
+
+    void PrintViaWindows()
+    {
+        if (web is not {} page) return;
+        try { page.ShowPrintUI(CoreWebView2PrintDialogKind.System); }
+        catch (Exception ex) when (ex is InvalidOperationException or NotImplementedException or System.Runtime.InteropServices.COMException)
+        {
+            MessageBox.Show(this,"The Windows print dialog could not open. Try Print or Export as PDF.","Search");
+        }
+    }
+
+    static Task<bool> PrintPdf(CoreWebView2 c,string path)
+    {
         var settings=c.Environment.CreatePrintSettings();
         settings.MarginTop=settings.MarginBottom=settings.MarginLeft=settings.MarginRight=.25;
-        if(!await c.PrintToPdfAsync(d.FileName,settings)) MessageBox.Show("Falha ao gerar PDF.");
+        return c.PrintToPdfAsync(path,settings);
     }
     void Hidden()
     {
@@ -225,6 +247,7 @@ partial class Browser
             Option("Allow Canvas and WebGL readback",r.AllowPixelReadback,()=> r.AllowPixelReadback = !r.AllowPixelReadback);
         if (data.LimitFontEnumeration)
             Option("Allow font enumeration",r.AllowFontEnumeration,()=> r.AllowFontEnumeration = !r.AllowFontEnumeration);
+        PictureOption(m);
         Option("Keep Awake", r.Awake, () => r.Awake = !r.Awake);
         Option("Darken This Site", r.Darken, () => r.Darken = !r.Darken);
         Option("Allow Pop-ups", r.Popups, () => r.Popups = !r.Popups);
@@ -264,7 +287,14 @@ partial class Browser
         Toggle(4, "Sidebar on the right", session.RightSide, () => { session.RightSide = !session.RightSide; session.Side = true; session.Folded = false; LayoutFrame(); });
         Item(4, "Close inactive restored tabs · " + (data.CloseAfterHours == 0 ? "Never" : data.CloseAfterHours + " h"), ConfigureArchive);
         Item(4, "Reset sidebar width", () => session.SideWidth = 232);
+        Toggle(6,"Space name above the tabs",data.SpaceNameAboveTabs,()=>data.SpaceNameAboveTabs=!data.SpaceNameAboveTabs);
+        if (data.SpaceNameAboveTabs)
+            Toggle(6,"Fold pins under the space’s name",data.CollapseSpacePins,()=>data.CollapseSpacePins=!data.CollapseSpacePins);
         Item(6, "Edit Space…", EditSpace);
+        if (SpaceNames().Skip(1).Any())
+            foreach (var space in SpaceNames()) Item(6,"Delete Space · "+space+"…",()=>DeleteSpace(space));
+        Toggle(5,"Float a playing video when I scroll past it",data.FloatOnScroll,()=>{data.FloatOnScroll=!data.FloatOnScroll;RefreshVideoRules();});
+        Toggle(5,"Smoother speed changes",data.SmoothSpeed,()=>data.SmoothSpeed=!data.SmoothSpeed);
         Item(6, "Spaces and profiles", Spaces);
         Item(9, "Manage extensions", Extensions);
         Item(9, "Restore extension preferences…", ImportPreferenceFiles);
@@ -325,12 +355,16 @@ partial class Browser
         });
         Toggle(7, "Offer to save passwords", data.Passwords, () => data.Passwords = !data.Passwords);
         Toggle(7, "Autofill forms", data.Forms, () => data.Forms = !data.Forms);
+        Item(7, "Windows Hello and security keys…", CheckWindowsHello);
+        if (HasPasskeySettings())
+            Item(7, "Manage passkeys in Windows…", ()=>OpenSignInSettings(true));
         Item(1, "Resource controls · RAM, CPU and bandwidth", ResourcesPanel);
         Item(8, "Clear browsing data and cache", async () =>
         {
             try { await CleanProfile(); }
             catch (Exception error) { if (!IsDisposed) MessageBox.Show(this,error.Message,"Clear browsing data"); }
         });
+        Item(10, "Text replacements…", TextReplacements);
         Item(10, "Shortcuts", () => Pick("Editar atalhos", commands.ToList(), x => x.Value.name + "    " + new KeysConverter().ConvertToString(x.Key), x =>
         {
             var converter = new KeysConverter();

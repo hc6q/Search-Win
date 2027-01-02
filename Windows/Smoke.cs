@@ -8,6 +8,7 @@ partial class Browser
     static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr WindowFromPoint(Point point);
+    bool testOutsideClick;
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool IsChild(IntPtr parent,IntPtr child);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -98,10 +99,14 @@ partial class Browser
         if(!Font.Name.StartsWith("Inter") || !input.Font.Name.StartsWith("Inter"))throw new Exception("Bundled Inter not active: "+Font.Name);
         CheckTypography();
         foreach(bool update in new[]{false,true})
+        foreach(bool dark in new[]{false,true})
         {
-            using var prompt=new DropWindow(Updates.Current,update,true,true,true);
+            bool systemDark = update ? !dark : dark;
+            string preference = systemDark ? "Claro" : "Escuro";
+            if (DropWindow.UseDark(true,"Sistema",systemDark)!=systemDark) throw new Exception("System update theme");
+            using var prompt=new DropWindow(Updates.Current,update,true,true,true,preference);
             prompt.Show(this);
-            prompt.TestDrop(update?"update":"install");
+            prompt.TestDrop((update?"update":"install")+(dark?"-dark":"-light"),systemDark);
             prompt.Close();
         }
         var originalTheme=data.Theme;
@@ -153,6 +158,56 @@ partial class Browser
                         throw new Exception("Unexpected scrollbars after full screen "+own.Bounds+" "+stage.ClientRectangle);
                 }
                 CaptureFrame("panel-fullscreen-return");
+                // Reproduce the native restore rectangle being overwritten by a
+                // monitor refit, even on the single-display hosted runner.
+                var work = Screen.FromControl(this).WorkingArea;
+                Bounds = new Rectangle(work.Left+34,work.Top+38,Math.Min(848,work.Width-80),Math.Min(596,work.Height-80));
+                var normalFrame = Bounds;
+                void DoubleClickCaption(Control bar, Point point)
+                {
+                    int pos = (point.Y << 16) | point.X;
+                    SendMessage(bar.Handle, 0x201, 1, pos);
+                    SendMessage(bar.Handle, 0x202, 0, pos);
+                    SendMessage(bar.Handle, 0x203, 1, pos);
+                    SendMessage(bar.Handle, 0x202, 0, pos);
+                }
+                foreach (bool right in new[] { false, true })
+                {
+                    data.WindowButtonsRight = right;
+                    LayoutFrame();
+                    var spot = new Point(tabs.Width - Px(12), tabs.Height / 2);
+                    if (!tabs.IsEmptyAt(spot)) throw new Exception("No empty tab strip space for caption test");
+                    DoubleClickCaption(tabs, spot);
+                    await Task.Delay(100);
+                    if (full || WindowState != FormWindowState.Maximized) throw new Exception("Caption did not maximize");
+                    DoubleClickCaption(tabs, new Point(tabs.Width - Px(12), tabs.Height / 2));
+                    await Task.Delay(100);
+                    if (full || WindowState != FormWindowState.Normal || Bounds != normalFrame)
+                        throw new Exception("Caption did not restore bounds");
+                }
+                File.AppendAllText("compatibility.log","Caption double click restored normal bounds with left and right buttons OK"+Environment.NewLine);
+                foreach (bool maximized in new[]{false,true})
+                {
+                    if (maximized) WindowState=FormWindowState.Maximized;
+                    FullScreen();
+                    await Task.Delay(120);
+                    if (WindowState!=FormWindowState.Maximized || stage.Bounds!=ClientRectangle)
+                        throw new Exception("Fullscreen content did not cover the client");
+                    WindowState=FormWindowState.Normal;
+                    Bounds=Screen.FromControl(this).Bounds;
+                    WindowState=FormWindowState.Maximized;
+                    await Task.Delay(100);
+                    FullScreen();
+                    await Task.Delay(100);
+                    if (maximized && WindowState!=FormWindowState.Maximized)
+                        throw new Exception("Lost maximized state on fullscreen exit");
+                    WindowState=FormWindowState.Normal;
+                    await Task.Delay(100);
+                    if (Bounds!=normalFrame || own.Bounds!=stage.ClientRectangle ||
+                        own.HorizontalScroll.Visible || own.VerticalScroll.Visible)
+                        throw new Exception($"Fullscreen restore expected {normalFrame}, got {Bounds}, maximized={maximized}");
+                }
+                File.AppendAllText("compatibility.log","Fullscreen refit restored normal and maximized window geometry OK"+Environment.NewLine);
                 (session.Side,data.Toolbar,data.WindowButtonsRight)=layout;
                 Bounds=originalBounds;LayoutFrame();
                 var search=ownSearch!;
@@ -252,6 +307,17 @@ partial class Browser
         CaptureFrame("panel-folders-horizontal");
         session.Side=true; LayoutFrame(); RefreshTabs();
         CaptureFrame("panel-folders-sidebar");
+        data.SpaceNameAboveTabs=data.CollapseSpacePins=true;
+        LayoutFrame();
+        if (!spaceHeader.Visible || !favorites.Visible) throw new Exception("Missing space header");
+        CaptureFrame("panel-space-open");
+        spaceHeader.PerformClick();
+        if (!PinsCollapsed || favorites.Visible || !session.Visible.Contains(testPins[0])) throw new Exception("Fold space");
+        CaptureFrame("panel-space-folded");
+        spaceHeader.PerformClick();
+        if (PinsCollapsed || !favorites.Visible) throw new Exception("Expand space");
+        data.SpaceNameAboveTabs=data.CollapseSpacePins=false;
+        LayoutFrame();
         ToggleGroup(testPins[0]);
         if(DisplayGroups(session.Visible).Contains(testPins[1])) throw new Exception("Sidebar folder collapse");
         var draggedPin=session.Tabs[4];
@@ -267,6 +333,10 @@ partial class Browser
         var loose44=new Page{Pinned=true,PinRow=true,Title="Calendar"};
         session.Tabs.AddRange([work44,loose44]);
         ToggleGroup(work44);
+        tabs.TestDrag(8,4,false,-10);
+        tabs.TestDrag(8,4,true,-10);
+        if (loose44.Group!="" || session.Tabs.IndexOf(loose44)+1!=session.Tabs.IndexOf(testPins[0])) throw new Exception("Row before folder");
+        UndoGroup();
         var before44=session.Tabs.ToArray();
         var selected44=current;
         tabs.TestDrag(4,7,false);
@@ -409,6 +479,7 @@ partial class Browser
         var oldLook=data.Theme;
         data.Theme="Escuro";Theme();
         CaptureFrame("sidebar-dark"); CaptureMenu(AppMenu(),"dark","Tabs");
+        CaptureMenu(AppMenu(),"settings","Settings…");
         CheckTabStatus("sidebar-status-dark");
         data.Theme=oldLook;Theme();
         if(stage.Left!=Px(232) || address.Visible || tabs.Top!=Px(42))throw new Exception($"Sidebar metrics {stage.Left}, {address.Visible}, {tabs.Top}");
@@ -551,8 +622,15 @@ partial class Browser
             actions.DrawToBitmap(capture,actions.ClientRectangle);
             capture.Save("menu-extension.png",System.Drawing.Imaging.ImageFormat.Png);
         }
+        var shortcuts = actions.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Keyboard shortcut");
+        shortcuts.DropDownItems.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Ctrl+Shift+7").PerformClick();
         actions.Close();
-        await OpenExtensions(pinKeys[0],extension.Id);
+        if (!Command(ExtensionChord(7),out var launch)) throw new Exception("Extension shortcut missing");
+        launch();
+        await WaitFor(()=>!openingShortcut && extensionPopup!=null);
+        library.ExtensionShortcuts.Remove(extension.Id);
+        if(Command(ExtensionChord(7),out _)) throw new Exception("Extension shortcut not removed");
+        File.AppendAllText("compatibility.log","Profile shortcut opened pinned extension and cleared successfully"+Environment.NewLine);
         var panel=extensionWindows.Values.Single();
         if(panel.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2.DocumentTitle!="Panel")throw new Exception("Pinned panel failed");
         panel.Close();
@@ -585,6 +663,9 @@ partial class Browser
         await ShowExtension(web.Profile,extension,pages.Side,true,keysBar[6],true);
         if (extensionWindows.Count != 2) throw new Exception("Side panel replaced options");
         var storage = optionsView.CoreWebView2;
+        await CheckExtensionFrame(storage,extension.Id);
+        var caps45=await storage.ExecuteScriptAsync("({tts:typeof chrome.tts?.speak==='function',webAuthn:typeof PublicKeyCredential==='function',secure:isSecureContext})");
+        File.AppendAllText("compatibility.log","Extension APIs "+caps45+Environment.NewLine);
         await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'dark',dark_mode:true,'show-badge':false,other:'keep',settings:{fontSize:14,ignored:'skip',appearance:{line_height:1.5,privateField:'omit',UI:{Editor:{ShowMinimap:true,privateField:'omit',display:{theme:'omit'}}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'compact',ignored:'skip'}}); return true;");
         var actionBadge = await ExtensionValue(storage,extension.Id,"if(!chrome.action?.setBadgeText || !chrome.action?.getBadgeText) return false; await chrome.action.setBadgeText({text:'42'}); if(chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({color:'#ffcc00'}); return await chrome.action.getBadgeText({})==='42';");
         if (actionBadge.GetBoolean())
@@ -596,16 +677,147 @@ partial class Browser
                 badgeColors.GetValueOrDefault(pinKeys[0]).ToArgb()!=Color.FromArgb(255,204,0).ToArgb()) throw new Exception("Badge color");
             File.AppendAllText("compatibility.log","Badge RGBA "+badgeColor.GetRawText()+Environment.NewLine);
             CaptureFrame("sidebar-badge");
+            var customColors = await ExtensionValue(storage,extension.Id,"""
+                if (chrome.action.setTitle) await chrome.action.setTitle({title:'Live title'});
+                let custom=false;
+                if (chrome.action.setBadgeTextColor && chrome.action.getBadgeTextColor) {
+                    try { await chrome.action.setBadgeTextColor({color:'#112233'}); custom=true; } catch {}
+                }
+                await chrome.action.setBadgeText({text:'17'});
+                return custom;
+                """);
+            await WaitFor(()=>pinBadges.GetValueOrDefault(pinKeys[0])=="17");
+            if (customColors.GetBoolean() && badgeTextColors.GetValueOrDefault(pinKeys[0]).ToArgb()!=Color.FromArgb(17,34,51).ToArgb())
+                throw new Exception("Live badge text color mismatch");
+            File.AppendAllText("compatibility.log","Custom badge foreground supported: "+customColors.GetBoolean()+Environment.NewLine);
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setBadgeText({text:''}); return true;");
+            await WaitFor(()=>!pinBadges.ContainsKey(pinKeys[0]));
+            File.AppendAllText("compatibility.log","Live extension badge updated and cleared"+Environment.NewLine);
             extensionPopup?.Close();
         }
         File.AppendAllText("compatibility.log","Action badge: "+actionBadge+Environment.NewLine);
+        // Measure the runtime's global action API separately from the host's
+        // popup lifecycle. These calls modify only the disposable fixture.
+        var actionState = await ExtensionValue(storage,extension.Id,"""
+            const a=chrome.action;
+            const report={popup:false,disabled:false,enabled:false};
+            if (a?.setPopup && a?.getPopup) {
+                try {
+                    await a.setPopup({popup:'side.html'});
+                    report.popup=(await a.getPopup({}))===chrome.runtime.getURL('side.html');
+                } finally { await a.setPopup({popup:'panel.html'}); }
+            }
+            if (a?.isEnabled && a?.disable && a?.enable) {
+                try {
+                    await a.disable();
+                    report.disabled=(await a.isEnabled())===false;
+                } finally { await a.enable(); }
+                report.enabled=(await a.isEnabled())===true;
+            }
+            return report;
+            """);
+        File.AppendAllText("compatibility.log","Dynamic action APIs "+actionState.GetRawText()+Environment.NewLine);
+        if (ActionTarget(extension.Id,"https://example.org/panel.html")!=null ||
+            ActionTarget(extension.Id,"chrome-extension://"+new string('a',32)+"/panel.html")!=null ||
+            ActionTarget(extension.Id,"")!=null || ActionTarget(extension.Id,"side.html")!=pages.Side)
+            throw new Exception("Dynamic panel ownership");
+        if (actionState.GetProperty("popup").GetBoolean() && actionState.GetProperty("disabled").GetBoolean() &&
+            actionState.GetProperty("enabled").GetBoolean())
+        {
+            await OpenExtensions(pinKeys[0],extension.Id);
+            var liveHost = extensionPopup ?? throw new Exception("Missing action host");
+            if (library.PopupSizes.GetValueOrDefault(extension.Id) is not { Manual:false })
+                throw new Exception("Missing initial size");
+            var liveCore = liveHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+            var initialHeight = liveHost.ClientSize.Height;
+            var listScroll = await liveCore.ExecuteScriptAsync("""
+                (() => {
+                    const list = document.createElement('div');
+                    list.id='long-list';
+                    list.style.cssText='height:64px;overflow:auto';
+                    list.innerHTML='<div style="height:24px">Item</div>'.repeat(500);
+                    document.body.append(list);
+                    list.scrollTop=800;
+                    return list.scrollTop===800 && list.scrollHeight>=12000 && window.scrollY===0;
+                })()
+                """);
+            await Task.Delay(1400);
+            if (listScroll!="true" || liveHost.ClientSize.Height!=initialHeight)
+                throw new Exception("Nested list resized its popup");
+            File.AppendAllText("compatibility.log","500 rows scrolled inside stable popup OK"+Environment.NewLine);
+            await liveCore.ExecuteScriptAsync("document.body.style.minHeight='425px'");
+            await WaitFor(()=>liveHost.ClientSize.Height >= Px(425));
+            if (initialHeight >= liveHost.ClientSize.Height) throw new Exception("No late growth");
+            File.AppendAllText("compatibility.log","Late popup content growth OK"+Environment.NewLine);
+            SendMessage(liveHost.Handle,0x231,0,0); // WM_ENTERSIZEMOVE
+            var chosen = new Size(Px(384),Px(278));
+            liveHost.ClientSize = chosen;
+            SendMessage(liveHost.Handle,0x232,0,0); // WM_EXITSIZEMOVE
+            if (library.PopupSizes[extension.Id] is not { Manual:true, Width:384, Height:278 })
+                throw new Exception("Missing manual size");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'side.html'});return true;");
+            await WaitFor(()=>liveCore.DocumentTitle=="Side panel");
+            if (liveHost.ClientSize!=chosen) throw new Exception("Navigation lost panel size");
+            if (extensionPopup!=liveHost || liveHost.Opacity!=1) throw new Exception("Action host replaced");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'panel.html'});return true;");
+            await WaitFor(()=>liveCore.DocumentTitle=="Panel");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.disable();return true;");
+            await WaitFor(()=>extensionPopup==null);
+            if (!inactiveActions.Contains(pinKeys[0])) throw new Exception("Missing inactive action indicator");
+            await OpenExtensions(pinKeys[0],extension.Id);
+            if (extensionPopup!=null) throw new Exception("Disabled action reopened");
+            await ExtensionValue(storage,extension.Id,"await chrome.action.enable();return true;");
+            await OpenExtensions(pinKeys[0],extension.Id);
+            if (extensionPopup==null || inactiveActions.Contains(pinKeys[0])) throw new Exception("Action did not recover");
+            if (extensionPopup.ClientSize!=chosen) throw new Exception("Panel size changed on reopen");
+            File.AppendAllText("compatibility.log","Manual panel size preserved across navigation and reopen OK"+Environment.NewLine);
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:''});return true;");
+            await WaitFor(()=>extensionPopup==null);
+            await ExtensionValue(storage,extension.Id,"await chrome.action.setPopup({popup:'panel.html'});return true;");
+            await OpenExtensions(pinKeys[0],extension.Id);
+            if (extensionPopup==null || inactiveActions.Contains(pinKeys[0])) throw new Exception("Panel did not recover");
+            extensionPopup.Close();
+            if (await storage.ExecuteScriptAsync("document.querySelector('#draft')?.value")!="\"Pending edits\"")
+                throw new Exception("Action switch lost options edits");
+            File.AppendAllText("compatibility.log","Live panel changes, disable, enable, removal, recovery and options state OK"+Environment.NewLine);
+        }
         var backup = await ReadPreferences(storage,extension.Id);
-        if (!BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
+        if (!PortableSettings.BackupKeys(backup).Contains("settings.appearance.UI.Editor.ShowMinimap") || backup.GetRawText().Contains("omit") || backup.GetRawText().Contains("privateField") || !PortableSettings.BackupKeys(backup).Contains("settings.appearance.line_height")) throw new Exception("Nested preference selection");
         if (backup.GetProperty("preferences").TryGetProperty("other",out _)) throw new Exception("Unexpected backup key");
         await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:'light',dark_mode:false,'show-badge':true,settings:{fontSize:10,ignored:'keep',appearance:{line_height:1,privateField:'keep',UI:{Editor:{ShowMinimap:false,privateField:'keep'}}}}}); if(chrome.storage.sync) await chrome.storage.sync.set({ui:{density:'normal',ignored:'keep'}}); return true;");
         await WritePreferences(storage,extension.Id,backup);
         if (!(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','other','settings','dark_mode','show-badge']); return v.theme==='dark' && v.dark_mode===true && v['show-badge']===false && v.other==='keep' && v.settings.appearance.line_height===1.5 && v.settings.appearance.privateField==='keep' && v.settings.appearance.UI.Editor.ShowMinimap===true && v.settings.appearance.UI.Editor.privateField==='keep' && v.settings.fontSize===14 && v.settings.ignored==='keep';")).GetBoolean())
             throw new Exception("Extension preferences not merged");
+        var native = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
+            """{"local":{"theme":"light","popup":{"showFavicon":true,"other":"ignored"},"settings":{"fontSize":20}}}""");
+        var imported = PortableSettings.Normalize(extension.Id,native,true,out int rejected);
+        await WritePreferences(storage,extension.Id,PortableSettings.Select(imported,["settings.fontSize","popup.showFavicon"]));
+        if(rejected!=1 || !(await ExtensionValue(storage,extension.Id,"const v=await chrome.storage.local.get(['theme','popup','settings']); return v.theme==='dark' && v.popup.showFavicon && !v.popup.other && v.settings.fontSize===20 && v.settings.ignored==='keep';")).GetBoolean())
+            throw new Exception("Selective restore changed unrelated values");
+        File.AppendAllText("compatibility.log","Selective native preferences restored with sibling values preserved"+Environment.NewLine);
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({general:JSON.stringify({fontSize:16,other:'sensitive'})});return true;");
+        var encoded = await ReadPreferences(storage,extension.Id);
+        if(encoded.GetRawText().Contains("sensitive")) throw new Exception("Encoded field leaked");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({general:JSON.stringify({fontSize:11,other:'keep'})});return true;");
+        await WritePreferences(storage,extension.Id,PortableSettings.Select(encoded,["general.fontSize"]));
+        if(!(await ExtensionValue(storage,extension.Id,"const v=JSON.parse((await chrome.storage.local.get('general')).general); return v.fontSize===16 && v.other==='keep';")).GetBoolean())
+            throw new Exception("Encoded group not merged");
+        File.AppendAllText("compatibility.log","Encoded JSON group roundtrip verified"+Environment.NewLine);
+        await ExtensionValue(storage,extension.Id,"""
+            await chrome.storage.local.set({theme:{mode:1,engine:'dynamicTheme',darkSchemeBackgroundColor:'#252525',
+                lightSchemeTextColor:'invalid',stylesheet:'private',styleSystemControls:false,selectionColor:'auto',scrollbarColor:'#00AA88'},siteList:['private']}); return true;
+            """);
+        var themeBackup = await ReadPreferences(storage,extension.Id);
+        if(themeBackup.GetRawText().Contains("private") || themeBackup.GetRawText().Contains("invalid"))
+            throw new Exception("Theme backup included unsupported data");
+        await ExtensionValue(storage,extension.Id,"await chrome.storage.local.set({theme:{mode:0,stylesheet:'keep',styleSystemControls:true,scrollbarColor:'#111111'}});return true;");
+        await WritePreferences(storage,extension.Id,PortableSettings.Select(themeBackup,["theme.mode","theme.darkSchemeBackgroundColor","theme.selectionColor","theme.styleSystemControls"]));
+        if (!(await ExtensionValue(storage,extension.Id,"""
+            const {theme}=await chrome.storage.local.get("theme");
+            return theme.mode===1 && theme.darkSchemeBackgroundColor==='#252525' && theme.stylesheet==='keep' && !theme.engine
+                && theme.selectionColor==='auto' && theme.styleSystemControls===false && theme.scrollbarColor==='#111111';
+            """)).GetBoolean()) throw new Exception("Theme selection failed");
+        File.AppendAllText("compatibility.log","Selective theme fields restored without CSS or site list OK"+Environment.NewLine);
         var syncResult = await ExtensionValue(storage,extension.Id,"if(!chrome.storage.sync) return 'unavailable'; const {ui}=await chrome.storage.sync.get('ui'); return ui.density==='compact' && ui.ignored==='keep'?'verified':'failed';");
         if (syncResult.GetString()=="failed") throw new Exception("Sync merge failed");
         File.AppendAllText("compatibility.log","Storage sync: "+syncResult.GetString()+Environment.NewLine);
@@ -623,9 +835,29 @@ partial class Browser
             await WaitFor(()=>core.DocumentTitle=="Verified");
             window.Close();
         }
+        library.Replacements["omw"]="On my way!";
+        await InstallReplacements(current,active!);
+        if (active!.ReplacementScript==null) throw new Exception("Missing isolated text script");
         Navigate("https://fixture.test/index.html");
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
         await Task.Delay(300);
+        active.View.Focus();
+        if (await web.ExecuteScriptAsync("typeof window.stopSearchReplacements")!="\"undefined\"") throw new Exception("Replacements visible to page");
+        await web.ExecuteScriptAsync("var field45=document.createElement('textarea');field45.spellcheck=false;document.body.prepend(field45);field45.focus()");
+        foreach(char ch in "omw ")
+        {
+            string key=ch.ToString();
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new {type="keyDown",key,text=key}));
+            await web.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",System.Text.Json.JsonSerializer.Serialize(new {type="keyUp",key}));
+        }
+        string expanded=await web.ExecuteScriptAsync("field45.value");
+        if (expanded!="\"On my way! \"") throw new Exception("Replacement failed "+expanded);
+        await web.ExecuteScriptAsync("field45.remove()");
+        library.Replacements.Clear();
+        await InstallReplacements(current,active);
+        File.AppendAllText("compatibility.log","Text expansion in isolated WebView2 world OK"+Environment.NewLine);
+        await CheckWebAuthn(web);
+        await CheckFormSupport(web);
         foreach(var corner in corners){
             var cornerHit=WindowFromPoint(corner.PointToScreen(new Point(2,2)));
             if(cornerHit==corner.Handle)throw new Exception("Corner intercepted pointer");
@@ -723,6 +955,37 @@ partial class Browser
         var parentCore=web;
         File.WriteAllText(Path.Combine(site,"callback.html"),"""<script>window.opener.postMessage('done','https://fixture.test');window.close()</script>""");
         library.For("fixture.test").Popups=true;
+        // Cancel a pending popup before the controller exists, then close
+        // another after its scripts are installed but before window handoff.
+        foreach(bool closeChild in new[]{false,true})
+        {
+            int count=0, priorViews=live.Count;
+            var priorTabs=session.Tabs.ToArray();
+            Page? pending=null;
+            void Interrupt(Page child)
+            {
+                if(live[child].Opener!=parentPage) return;
+                pending=child;
+                count++;
+                if(closeChild) ClosePage(child,false);
+                else throw new System.Runtime.InteropServices.COMException("popup cancellation",unchecked((int)0x80004004));
+            }
+            if(closeChild) TestAfterScripts=Interrupt;
+            else TestInitialization=Interrupt;
+            try
+            {
+                await parentCore.ExecuteScriptAsync("window.open('https://identity.test/callback.html','_blank','width=450,height=500');void 0")
+                    .WaitAsync(TimeSpan.FromSeconds(10));
+                await WaitFor(()=>pending!=null && !live.ContainsKey(pending) && !session.Tabs.Contains(pending));
+                await Task.Delay(350);
+                if(count!=1 || live.Count!=priorViews || !session.Tabs.SequenceEqual(priorTabs) ||
+                    scripts.ContainsKey(pending!) || current!=parentPage || web!=parentCore ||
+                    await parentCore.ExecuteScriptAsync("location.hostname")!="\"fixture.test\"")
+                    throw new Exception("Popup interruption leaked or replayed the request");
+                File.AppendAllText("compatibility.log",$"EDGE pending popup close={closeChild} no replay, opener intact OK"+Environment.NewLine);
+            }
+            finally { TestAfterScripts=null; TestInitialization=null; }
+        }
         await parentCore.ExecuteScriptAsync("""
             window.addEventListener('message', e=>{
               if(e.origin==='https://identity.test' && e.source===window.signin && e.data==='done') document.title='Returned';
@@ -819,6 +1082,14 @@ partial class Browser
         UndoGroup();
         if(searchTab.Group!="")throw new Exception("Undo address group move");
         loadedTab.Group="";
+        var idnTab=new Page{Title="Sample storefront",Url="https://\u0430pple.test/",Profile=current.Profile,Space=current.Space};
+        session.Tabs.Add(idnTab);
+        FocusAddress();input.Text="sample storefront";
+        if(!matches.Visible || matches.Items[0] is not AddressResult idnHit || idnHit.Tab!=idnTab ||
+            idnHit.ToString()!="xn--pple-43d.test" || idnHit.Detail!="Switch to Tab")
+            throw new Exception("IDN tab label hidden");
+        session.Tabs.Remove(idnTab);
+        File.AppendAllText("compatibility.log","EDGE IDN tab suggestion exposes ASCII host OK"+Environment.NewLine);
         FocusAddress();input.Text="loacl";
         if(!matches.Visible || matches.Items.Count<3 || matches.Items[0] is not AddressResult hit || hit.Tab!=loadedTab)
             throw new Exception("Local tab suggestions");
@@ -839,6 +1110,7 @@ partial class Browser
         ToggleTabAudio(current);
         if(web.IsMuted)throw new Exception("WebView unmute");
         await ProbeBlocker(web.Profile,site,url);
+        await ProbeReader(web.Profile);
         var frequentLink = new Link("Local test","https://fixture.test/article") { Visits=5 };
         library.History.Insert(0,frequentLink);
         FocusAddress();
@@ -867,13 +1139,51 @@ partial class Browser
         library.History.Remove(frequentLink);
         bool hadToolbar = data.Toolbar;
         data.Toolbar=true; LayoutFrame();
+        var beforeIdn=current.Url;
+        try
+        {
+            foreach(var (host,ascii) in new[]{("\u0430pple.test","xn--pple-43d.test"),("bücher.test","xn--bcher-kva.test"),("apple.test","apple.test")})
+            {
+                current.Url="https://"+host+"/";
+                ToolbarState();
+                if(keysBar[3].Text!=ascii) throw new Exception("Unexpected toolbar IDN display "+keysBar[3].Text);
+            }
+            File.AppendAllText("compatibility.log","EDGE collapsed toolbar mixed-script IDN shown as punycode OK"+Environment.NewLine);
+        }
+        finally {current.Url=beforeIdn;ToolbarState();}
         FocusToolbar();
         if (upper.SelectedText != current.Url || address.Visible) throw new Exception("Edit full URL in toolbar");
-        upper.Text="https://fixture.test/index.html";
-        InputKeys(upper,new KeyEventArgs(Keys.Enter));
+        // The previous document can still have the same title and loading flag.
+        // Only proceed after the requested toolbar navigation has committed.
+        var navigationCore=web;
+        ulong? toolbarNavigation=null;
+        var toolbarLoaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void TrackStart(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationStartingEventArgs args)
+        {
+            if (args.Uri=="https://fixture.test/index.html") toolbarNavigation=args.NavigationId;
+        }
+        void TrackFinish(object? sender,Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs args)
+        {
+            if (args.NavigationId==toolbarNavigation) toolbarLoaded.TrySetResult(args.IsSuccess);
+        }
+        navigationCore.NavigationStarting+=TrackStart;
+        navigationCore.NavigationCompleted+=TrackFinish;
+        try
+        {
+            upper.Text="https://fixture.test/index.html";
+            InputKeys(upper,new KeyEventArgs(Keys.Enter));
+            if (current.Url != "https://fixture.test/index.html" || editingTop) throw new Exception("Toolbar input handoff");
+            if (!await toolbarLoaded.Task.WaitAsync(TimeSpan.FromSeconds(12))) throw new Exception("Toolbar page failed");
+        }
+        finally
+        {
+            navigationCore.NavigationStarting-=TrackStart;
+            navigationCore.NavigationCompleted-=TrackFinish;
+        }
         if (current.Url != "https://fixture.test/index.html" || editingTop) throw new Exception("Toolbar navigation");
         data.Toolbar=hadToolbar; LayoutFrame();
         await WaitFor(()=>web?.DocumentTitle=="Local test" && !active!.Loading);
+        await VerifyVideoFullscreen();
         var oldTheme=data.Theme;
         data.Theme="Escuro"; Theme();
         var siteTab=current;
@@ -1013,8 +1323,20 @@ partial class Browser
             }
             if(!File.Exists("menu-page.png"))await Task.Delay(2000);
             if(!File.Exists("menu-page.png"))throw new Exception("Missing WebView2 popup");
+            if (testOutsideClick)
+            {
+                var view = active!.View;
+                var target = WindowFromPoint(view.PointToScreen(new Point(view.Width-30,view.Height-40)));
+                if (openPopups == 0 || Control.FromHandle(target) is not PageMenuShield) throw new Exception("Missing page click target");
+                PostMessage(target,0x201,1,0);
+                PostMessage(target,0x202,0,0);
+            }
             await WaitFor(()=>openPopups==0);
         }
+        testOutsideClick = true;
+        await OpenPageMenu();
+        testOutsideClick = false;
+        File.AppendAllText("compatibility.log","Outside left click dismissed WebView2 menu"+Environment.NewLine);
         await OpenPageMenu();
         await WaitFor(()=>extensionWindows.Values.Any(w=>w.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>()
             .Any(v=>v.CoreWebView2?.DocumentTitle is "Missing" or "Verified" or "Options")));
@@ -1022,6 +1344,7 @@ partial class Browser
         if (openedOptions.FormBorderStyle != FormBorderStyle.Sizable) throw new Exception("Wrong extension command");
         openedOptions.Close();
         await OpenPageMenu();
+        bool scopedAvailable = false;
         using (var host = new Form())
         {
             host.Show(this);
@@ -1032,6 +1355,113 @@ partial class Browser
                 await Task.Delay(60);
             }
             File.AppendAllText("compatibility.log","contextMenus.onClicked verified"+Environment.NewLine);
+            var tabSupport = await ExtensionValue(check.CoreWebView2,extension.Id,
+                "return (await chrome.storage.local.get('tabSupport')).tabSupport;");
+            File.AppendAllText("compatibility.log","Context menu tab support "+tabSupport.GetRawText()+Environment.NewLine);
+            var resolved = await ActionTab(check.CoreWebView2,extension.Id,web.Source);
+            File.AppendAllText("compatibility.log","Unique action tab found "+(resolved!=null)+Environment.NewLine);
+            if (resolved!=null && tabSupport.TryGetProperty("changed",out var changed) && changed.GetBoolean())
+            {
+                var scoped = await ExtensionValue(check.CoreWebView2,extension.Id,ReadAction(resolved));
+                if (scoped.GetProperty("popup").GetString()!=pages.Side!.AbsoluteUri) throw new Exception("Wrong scoped popup");
+                // A second live controller in the same profile is deliberately
+                // absent from session.Tabs. Exercise the runtime-side guard.
+                using (var twin = new Microsoft.Web.WebView2.WinForms.WebView2())
+                {
+                    host.Controls.Add(twin);
+                    var env = await Program.Engine.Value;
+                    var opts = env.CreateCoreWebView2ControllerOptions();
+                    opts.ProfileName = web.Profile.ProfileName;
+                    await twin.EnsureCoreWebView2Async(env,opts);
+                    var otherCore = twin.CoreWebView2;
+                    otherCore.SetVirtualHostNameToFolderMapping("fixture.test",site,Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.DenyCors);
+                    otherCore.Navigate(web.Source);
+                    await WaitFor(()=>otherCore.DocumentTitle=="Local test" && otherCore.Source==web.Source);
+                    if (await ActionTab(check.CoreWebView2,extension.Id,web.Source)!=null)
+                        throw new Exception("Ambiguous live WebViews matched a single tab");
+                    otherCore.Navigate("about:blank");
+                    await WaitFor(()=>otherCore.Source=="about:blank");
+                    if (await ActionTab(check.CoreWebView2,extension.Id,web.Source)!=resolved)
+                        throw new Exception("Unique tab did not recover");
+                    File.AppendAllText("compatibility.log","Two live WebViews with equal URLs rejected, unique match recovered OK"+Environment.NewLine);
+                }
+                library.ExtensionPins[extension.Id] = extension.Name;
+                data.Toolbar = true;
+                LayoutFrame();
+                var pin = pinKeys.Single(button=>Equals(button.Tag,extension.Id));
+                await OpenExtensions(pin,extension.Id);
+                var scopedHost = extensionPopup ?? throw new Exception("Scoped action not opened");
+                var panelCore = scopedHost.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+                await WaitFor(()=>panelCore.DocumentTitle=="Side panel");
+                simulatedReadFailures = 1;
+                await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
+                    const tabId={{resolved.Value}};
+                    await chrome.action.setTitle({tabId,title:'Scoped title'});
+                    await chrome.action.setBadgeText({tabId,text:'23'});
+                    await chrome.action.setPopup({tabId,popup:'panel.html'});
+                    return true;
+                    """);
+                await WaitFor(()=>simulatedReadFailures==0 && panelCore.DocumentTitle=="Panel" &&
+                    scopedHost.Text.EndsWith("Scoped title") && pinBadges.GetValueOrDefault(pin)=="23");
+                if (extensionPopup!=scopedHost || tip.GetToolTip(pin)!=scopedHost.Text)
+                    throw new Exception("Scoped action state lost");
+                File.AppendAllText("compatibility.log","Scoped badge and title recovered after interrupted read and panel change OK"+Environment.NewLine);
+                await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
+                    await chrome.action.disable({{resolved.Value}});
+                    return true;
+                    """);
+                await WaitFor(()=>extensionPopup==null);
+                if (!inactiveActions.Contains(pin) || pinBadges.ContainsKey(pin))
+                    throw new Exception("Disabled scoped indicator");
+                await ExtensionValue(check.CoreWebView2,extension.Id,$$"""
+                    const tabId={{resolved.Value}};
+                    await chrome.action.enable(tabId);
+                    await chrome.action.setPopup({tabId,popup:'side.html'});
+                    return true;
+                    """);
+                await OpenExtensions(pin,extension.Id);
+                if (extensionPopup==null || inactiveActions.Contains(pin) || pinBadges.GetValueOrDefault(pin)!="23")
+                    throw new Exception("Scoped indicator did not recover");
+                var exhaustedPanel=extensionPopup;
+                retryBudgetExhausted=false;
+                simulatedReadFailures=5;
+                await WaitFor(()=>retryBudgetExhausted);
+                if (simulatedReadFailures!=1 || extensionPopup!=exhaustedPanel || pinBadges.GetValueOrDefault(pin)!="23")
+                    throw new Exception("Persistent failures lost the last good state or exceeded the retry limit");
+                exhaustedPanel.Close();
+                simulatedReadFailures=2;
+                await OpenExtensions(pin,extension.Id);
+                await WaitFor(()=>simulatedReadFailures==1);
+                extensionPopup!.Close();
+                await Task.Delay(1100);
+                if (simulatedReadFailures!=1 || extensionPopup!=null)
+                    throw new Exception("Retry ran after panel close");
+                simulatedReadFailures=0;
+                File.AppendAllText("compatibility.log","Three retries exhausted with badge intact, pending retry cancelled on close OK"+Environment.NewLine);
+                library.ExtensionPins.Remove(extension.Id);
+                data.Toolbar = false;
+                LayoutFrame();
+                File.AppendAllText("compatibility.log","Scoped disable, clear and enable OK"+Environment.NewLine);
+                scopedAvailable = true;
+                File.AppendAllText("compatibility.log","Scoped panel OK"+Environment.NewLine);
+            }
+        }
+        if (scopedAvailable)
+        {
+            async Task VerifyPanel(string title)
+            {
+                await OpenExtensions(this,extension.Id);
+                var panel = extensionPopup ?? throw new Exception("Missing toolbar panel");
+                var shown = panel.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single().CoreWebView2;
+                await WaitFor(()=>shown.DocumentTitle==title);
+                panel.Close();
+            }
+            await VerifyPanel("Side panel");
+            var duplicate = new Page { Url=current.Url };
+            session.Tabs.Add(duplicate);
+            try { await VerifyPanel("Panel"); }
+            finally { session.Tabs.Remove(duplicate); }
+            File.AppendAllText("compatibility.log","Toolbar scoped action and duplicate fallback OK"+Environment.NewLine);
         }
         await extension.EnableAsync(false);
         using (var disabled = Popup())
@@ -1061,15 +1491,39 @@ partial class Browser
         {
             local.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0));
             string refused = "http://"+local.LocalEndPoint+"/retry?q=44";
-            New(refused);
+            var language = System.Globalization.CultureInfo.CurrentUICulture;
+            // WebView2 callbacks can execute outside the awaiting code's execution context.
+            var defaultLanguage = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture;
+            try
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture =
+                    System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("pt-BR");
+                New(refused);
+                await WaitFor(()=>active?.Failure is { Visible:true });
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = defaultLanguage;
+                System.Globalization.CultureInfo.CurrentUICulture = language;
+            }
             var failureTab=current;
-            await WaitFor(()=>active?.Failure is { Visible:true });
             var failurePanel=active!.Failure!;
             if (web!.Settings.IsBuiltInErrorPageEnabled || current.Url!=refused || library.History.Any(x=>x.Url==refused))
                 throw new Exception("Network failure URL/history");
             var savedTheme=data.Theme;
             data.Theme="Escuro"; Theme();
+            Activate();
+            await Task.Delay(170);
+            var retryPoint = failurePanel.Retry.PointToScreen(new Point(failurePanel.Retry.Width/2,failurePanel.Retry.Height/2));
+            if (active.View.Visible || WindowFromPoint(retryPoint) != failurePanel.Retry.Handle)
+                throw new Exception("Retry button obscured");
             CaptureFrame("panel-connection-dark");
+            using (var actual=new Bitmap(520,300))
+            {
+                var at=failurePanel.PointToScreen(new Point((failurePanel.Width-520)/2,(failurePanel.Height-300)/2));
+                using (var graphics=Graphics.FromImage(actual)) graphics.CopyFromScreen(at,Point.Empty,actual.Size);
+                actual.Save("panel-connection-desktop.png",System.Drawing.Imaging.ImageFormat.Png);
+            }
             SelectPage(first);
             if(failurePanel.Visible)throw new Exception("Failure leaked across tabs");
             SelectPage(failureTab);
@@ -1078,7 +1532,9 @@ partial class Browser
             CaptureFrame("panel-connection-light");
             data.Theme=savedTheme;Theme();
             local.Listen(4);
-            failurePanel.Retry.PerformClick();
+            var center = (failurePanel.Retry.Height/2<<16) | (failurePanel.Retry.Width/2);
+            PostMessage(failurePanel.Retry.Handle,0x201,1,center);
+            PostMessage(failurePanel.Retry.Handle,0x202,0,center);
             using var socket=await local.AcceptAsync().WaitAsync(TimeSpan.FromSeconds(8));
             using var stream=new System.Net.Sockets.NetworkStream(socket);
             using var reader=new StreamReader(stream);
@@ -1092,6 +1548,7 @@ partial class Browser
             ClosePage(failureTab);
             File.AppendAllText("compatibility.log","Search network error, tab isolation and retry OK"+Environment.NewLine);
         }
+        await CheckEdges();
         string md=Path.Combine(Program.Root,"test.md");
         File.WriteAllText(md,"# Markdown test\n\n<script>document.title='fail'</script>");
         Navigate(new Uri(md).AbsoluteUri);
@@ -1111,6 +1568,12 @@ partial class Browser
         await WaitFor(()=>web?.DocumentTitle=="Search test");
         if (!web!.Profile.IsInPrivateModeEnabled || Snapshot().Tabs.Count!=1) throw new Exception("Privacy");
         var privateTab=current;
+        var temporary=Rules(privateTab);
+        if (temporary.DisablePiP) throw new Exception("Unexpected PiP default");
+        temporary.DisablePiP=true;
+        if (DocumentRules(privateTab)==DocumentRules(first) || Rules(first).DisablePiP || library.Sites.Values.Any(site=>site.DisablePiP))
+            throw new Exception("Private PiP leaked");
+        temporary.DisablePiP=false;
         var switchWatch=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<40;i++){ SelectPage(i%2==0?first:privateTab); tabs.Update(); }
         double switchMean=switchWatch.Elapsed.TotalMilliseconds/40;
@@ -1159,6 +1622,7 @@ partial class Browser
         await Task.Delay(200);
         using var screenshot=File.Create("panel-hardware.png");
         await web!.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,screenshot);
+        await CheckOpenFileDialog();
     }
 }
 #endif

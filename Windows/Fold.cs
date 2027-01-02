@@ -15,6 +15,7 @@ partial class Browser
     bool pulling;
     void InstallFold()
     {
+        InstallSpaceHeader();
         chrome.Controls.AddRange([grip, head, foot, railLine, tabs]);
         grip.Paint += (_, e) =>
         {
@@ -38,7 +39,6 @@ partial class Browser
             session.SideWidth = width;
             LayoutFrame(); Program.Dirty = true;
         };
-        chrome.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) DragFrame(); };
         edgeTimer.Tick += (_, _) => TrackEdge();
         FormClosed += (_, _) => edgeTimer.Dispose();
         Activated += (_, _) => { if (trackingFold) edgeTimer.Start(); };

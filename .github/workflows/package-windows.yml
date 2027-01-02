@@ -10,11 +10,8 @@ jobs:
     if: github.repository == 'hc6q/Search-Win'
     runs-on: windows-latest
     timeout-minutes: 12
-    permissions:
-      contents: write
     env:
-      SOURCE_REV: 3e7501e53a40dd3d417a0bdfa7a302e4ec594ee1
-      RELEASE_TAG: windows-v0.1.0-alpha.43
+      SOURCE_REV: d0ee6f0c58354ab587de66a09aedd97742160a27
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,15 +38,22 @@ jobs:
             if ((Test-Path "$dest/coreclr.dll") -ne ($variant -eq 'full')) { throw 'Incorrect runtime' }
             Compress-Archive -Path $dest -DestinationPath "Search-Windows-x64$suffix.zip"
           }
-          ./Windows/installer/Build.ps1 -Alpha 43
+          ./Windows/installer/Build.ps1 -Alpha 63
           Get-ChildItem *.zip, Search-Setup-x64.exe | ForEach-Object {
             (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
           } | Tee-Object -FilePath SHA256SUMS.txt
-      - name: Attach packages to an existing draft only
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $draft = gh release view $env:RELEASE_TAG --json isDraft,targetCommitish,assets | ConvertFrom-Json
-          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:SOURCE_REV -or $draft.assets.Count) { throw 'Expected empty draft on selected revision' }
-          gh release upload $env:RELEASE_TAG Search-Windows-x64.zip Search-Windows-x64-light.zip Search-Setup-x64.exe SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-release-packages
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            Search-Windows-x64.zip
+            Search-Windows-x64-light.zip
+            Search-Setup-x64.exe
+            SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Setup-UI
+          path: progress.png

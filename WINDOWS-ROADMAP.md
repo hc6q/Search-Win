@@ -1,6 +1,418 @@
-# Search para Windows · Alpha 43
+# Search para Windows · Alpha 63
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.43) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.63) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 63 · Zoom por aba
+
+Ao ampliar, reduzir ou voltar a 100% com Ctrl+0, o Search agora registra o zoom na aba assim que aplica o comando. Isso evita perder a escala ao restaurar uma sessão quando o WebView2 não envia a notificação de mudança.
+
+A escala acompanha cada aba salva. Abas privadas continuam fora da restauração.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 63
+
+- A [verificação anterior](https://github.com/hc6q/Search-Win/actions/runs/53241620878) falhou ao comparar o zoom do WebView2 e da aba em 25%. A [suíte corrigida](https://github.com/hc6q/Search-Win/actions/runs/53241977356) passou com 595 asserções de modelo e testes de interface. Os comandos sincronizaram 25%, 200%, 500%, o retorno a 100% e os passos de 10 pontos percentuais.
+- Ao interromper a primeira gravação da sessão, o teste recuperou o zoom de 225% de uma aba fixada. Durante a substituição de uma gravação existente, recuperou os 175% anteriores. A aba ativa permaneceu em 100%. O teste de recuperação examina o estado salvo separadamente dos comandos.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53241981327) atualizou a Alpha 62 e reabriu três painéis com a seleção e os divisores preservados. Reinstalação, arraste, cancelamento e preservação da sessão também passaram. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53242309284) cobrem o instalador e os dois ZIPs.
+- Após o download, os três hashes SHA-256 conferiram e os dois ZIPs passaram na verificação de integridade. O código do atualizador identificou a Alpha 63 no feed público e validou o instalador. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53242464694) passou. Depois da publicação, o [teste de busca](https://github.com/hc6q/Search-Win/actions/runs/53242809144) encontrou duas ocorrências acentuadas, avançou e voltou à inicial com F3. O termo ausente retornou contagem e índice iguais a zero. Essa ampliação de cobertura não alterou o executável.
+
+### Validação posterior à Alpha 63
+
+- [Atualização e recuperação dos painéis](https://github.com/hc6q/Search-Win/actions/runs/53246133312) · Após atualizar da Alpha 62 para a 63, o teste reabriu uma cópia da sessão com dois cancelamentos simulados. Os painéis fizeram 2, 2 e 1 tentativas. A seleção, os divisores, o pin, o áudio silenciado e a aba em segundo plano foram preservados. A causa do E_ABORT espontâneo continua em aberto.
+- [Downloads simultâneos](https://github.com/hc6q/Search-Win/actions/runs/53246203039) · Dois arquivos da mesma URL local chegaram a destinos diferentes. A segunda transferência terminou primeiro. O Search manteve a primeira ativa e registrou cada arquivo uma vez. A suíte de modelo passou com 595 asserções.
+- [Recuperação manual](https://github.com/hc6q/Search-Win/actions/runs/53251888494) · Em outra cópia da sessão atualizada, o painel central recebeu dois E_ABORT simulados. O botão de nova tentativa recuperou a página na terceira tentativa, sem recarregar os vizinhos. O teste preservou a seleção e os divisores.
+- [Seletor do Windows](https://github.com/hc6q/Search-Win/actions/runs/53251943761) · O diálogo aceitou o nome explícito de um CSV em um campo com filtro .txt. A página recebeu o nome e o tamanho corretos sem exposição do caminho real no valor do campo.
+- [Painel de downloads](https://github.com/hc6q/Search-Win/actions/runs/53252016134) · O botão “In progress” abriu o diálogo da aba de origem. Pausa e retomada pela API do WebView2 mantiveram o histórico e os dois arquivos íntegros. A suíte de modelo passou com 595 asserções.
+- Essas mudanças cobrem testes e documentação. A versão distribuída permanece a Alpha 63.
+
+### Próximas etapas
+
+1. P0 · Verificar o fechamento do painel com falha enquanto aguarda ação manual, incluindo foco e redimensionamento dos painéis restantes.
+2. P1 · Validar os botões nativos de pausa e retomada, cookies de terceiros em HTTPS e composição por IME.
+3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste, diálogo de Ctrl+F e atalhos conflitantes.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
+
+## Alpha 62 · Downloads retomados
+
+Corrigimos um caso em que o Search continuava indicando um download em andamento depois de receber o arquivo inteiro. Isso podia provocar um aviso ao fechar a janela e impedir uma atualização. Quando o WebView2 anuncia novamente a mesma transferência durante a retomada, o Search agora registra a conclusão uma única vez.
+
+A retomada depende do servidor e do WebView2. Arquivos interrompidos antes desta versão não são recuperados retroativamente.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 62
+
+- O [diagnóstico](https://github.com/hc6q/Search-Win/actions/runs/53240753159) mostrou dois inícios e uma única conclusão. A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53241108781) passou com 595 asserções de modelo e verificações no WebView2. O servidor local interrompeu o envio após 1 MiB. A segunda requisição retomou desse ponto, sem intervenção. Os 3.145.801 bytes conferiram, com uma entrada no histórico e nenhuma transferência pendente.
+- Os [testes de popup](https://github.com/hc6q/Search-Win/actions/runs/53239968636) confirmaram que o cancelamento durante a abertura não repetiu o pedido nem invalidou a aba de origem. O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53241112371) atualizou a Alpha 61 com três painéis renderizados, uma aba em segundo plano, divisores, seleção, pin e áudio silenciado preservados. Passaram também reinstalação, arraste, cancelamento e preservação da sessão na desinstalação. O perfil era sintético. A origem do E_ABORT no computador do usuário continua indeterminada.
+- Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53241430812) conferiram após download. Os dois ZIPs passaram na verificação de integridade e contêm os quatro pesos da Inter. O atualizador identificou a pré-release e validou o instalador. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- A [suíte da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53241581229) passou. Um [teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53241620878) detectou divergência entre o zoom aplicado e o valor guardado na aba.
+
+## Alpha 61 · Recuperação de abas interrompidas
+
+Quando o WebView2 cancela a inicialização de uma aba comum com E_ABORT, o Search tenta abri-la mais uma vez. Se o cancelamento persistir, a aba oferece **Tentar novamente**. Também é possível pressionar **Ctrl+R** ou digitar outro endereço.
+
+O Search não repete automaticamente uma solicitação de popup cancelada. Falhas de instalação do Runtime e outros erros continuam separados desse tratamento.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 61
+
+- A [suíte do Windows](https://github.com/hc6q/Search-Win/actions/runs/53203593993) passou com 595 asserções e verificações de interface. A injeção de E_ABORT antes de criar o controlador cobriu falha transitória, cancelamento repetido, recuperação manual e fechamento durante a espera.
+- O [teste do instalador](https://github.com/hc6q/Search-Win/actions/runs/53203598313) atualizou a Alpha 60, reabriu o Search com a aba salva e verificou reinstalação, cancelamento, arraste e preservação de sessão após desinstalação. Esse teste e a simulação do cancelamento são independentes. A causa do aviso no computador do usuário permanece indeterminada.
+- A [rodada de rede](https://github.com/hc6q/Search-Win/actions/runs/53203088243) confirmou troca de service worker, remoção do registro e cookies entre origens locais. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+- O [teste de troca rápida](https://github.com/hc6q/Search-Win/actions/runs/53233711921) preservou a aba em primeiro plano e o novo endereço digitado durante a recuperação. Os [hashes dos três pacotes](https://github.com/hc6q/Search-Win/actions/runs/53233723200) conferem após download. O atualizador reconheceu a publicação e validou o instalador.
+- A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53234037358) passou. O [teste posterior](https://github.com/hc6q/Search-Win/actions/runs/53234106864) interrompeu duas abas após a configuração dos controladores, verificou o descarte das instâncias antigas, a recuperação dos scripts e a preservação da aba selecionada.
+
+## Alpha 60 · Domínios nas sugestões de abas
+
+Ao procurar uma aba aberta com domínio internacionalizado, o Search mostra o endereço do host em Punycode ao lado de **Switch to Tab**. Assim, um título escolhido pelo site não esconde o domínio de destino. A seleção continua abrindo a mesma aba.
+
+A validação incluiu navegação pelo histórico de formulários e redirecionamentos HTTP 303, 307 e 308 entre origens locais.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 60
+
+- O [teste de histórico no Windows](https://github.com/hc6q/Search-Win/actions/runs/53202201999) voltou e avançou para uma resposta POST sem novo envio. Na troca de origem, o 303 converteu a requisição em GET e os 307 e 308 preservaram o método e o corpo. O host de destino não recebeu o cookie do host inicial.
+- A [suíte da Alpha 60](https://github.com/hc6q/Search-Win/actions/runs/53202535831) passou com 595 asserções de modelo e os testes de interface. A sugestão de aba mostrou o domínio ASCII para um nome com letras latinas e cirílicas. O teste verifica a apresentação do host, sem classificar o site como seguro.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53202540030) passou na atualização da Alpha 59, restauração da aba, reinstalação, cancelamento, arraste e desinstalação com preservação de sessão.
+- Os [pacotes](https://github.com/hc6q/Search-Win/actions/runs/53202958916) foram verificados após download. A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53203076907) passou nos testes.
+
+## Alpha 59 · Confirmação de reenvio
+
+Ao recarregar uma página que reenviaria um formulário por POST, o Search pede confirmação. **Cancel** mantém a página sem repetir a solicitação. **Continue** permite um novo envio. A verificação usa o método e o endereço de destino, sem copiar os campos do formulário.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 59
+
+- [Antes da correção](https://github.com/hc6q/Search-Win/actions/runs/53199389059), Ctrl+R repetiu o POST automaticamente. [Na execução do Windows](https://github.com/hc6q/Search-Win/actions/runs/53199873986), cancelar preservou a página sem novo POST. Confirmar enviou uma única cópia. Passaram as 579 asserções do modelo e a suíte de interface.
+- Após encerrar o processo durante a gravação, o [teste de reinício](https://github.com/hc6q/Search-Win/actions/runs/53199158994) recuperou a sessão temporária quando ainda não havia arquivo principal e preservou a sessão confirmada quando ela já existia. O teste também verificou a exibição de IDN na barra e a leitura do fim de um arquivo de 256 MiB e 17 bytes.
+- [Rede e isolamento](https://github.com/hc6q/Search-Win/actions/runs/53199303146) passaram com cache 304, transferência truncada, intervalo 206 explícito, CORS e HttpOnly. O [relatório de casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) registra os limites de cada cenário.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53199878476) atualizou a Alpha 58 e reabriu a aba. Reinstalação, desinstalação com preservação de sessão, cancelamento e instalação por arraste passaram.
+- Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53200257748) foram conferidos no GitHub e após download. O atualizador reconheceu o feed público e validou o executável. A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53200415092) também passou.
+- [Após a publicação](https://github.com/hc6q/Search-Win/actions/runs/53200795018), o teste de duas janelas confirmou a seleção de cada aba após a recuperação. HTTP 307 e 308 mantiveram o método POST e o corpo sintético. Só os testes mudaram nessa etapa.
+
+## Alpha 58 · Privacidade na barra de endereço
+
+A barra agora rejeita entradas como `usuário:senha@host` sem protocolo antes que virem uma pesquisa. A correção cobre a resolução de endereços digitados, inclusive com porta ou senha contendo espaços. Endereços HTTP e HTTPS com credenciais explícitas continuam bloqueados.
+
+Se um site entrar em um ciclo de redirecionamentos e atingir o limite do WebView2, o Search mostra uma mensagem de erro com opção de tentar novamente. Uma resposta 204 preserva a página aberta.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+[Resultados e limites dos testes](https://github.com/hc6q/Search-Win/actions/runs/53197650001)
+
+### Evidências da Alpha 58
+
+- [Modelo e interface no Windows](https://github.com/hc6q/Search-Win/actions/runs/53196955469) em `c075be6`. Passaram 579 asserções, incluindo a regressão de credenciais. O teste do WebView2 confirmou a mensagem de erro do loop, a preservação da página após 204 e o isolamento privado de cookies e armazenamento.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53196958808) passou na atualização da Alpha 57 com restauração da aba, reinstalação, desinstalação com sessão preservada, cancelamento e arraste. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53197280066) foram verificados no GitHub e após download. Os dois ZIPs passaram no teste de integridade e incluem os quatro pesos originais da Inter.
+- A [matriz de casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md) separa a cobertura das 12 áreas, as medições e as lacunas.
+- O [teste adicional](https://github.com/hc6q/Search-Win/actions/runs/53197650001) confirmou recarga automática após queda do renderizador, recuperação da rede e bloqueio de dois certificados autoassinados. Como ambos foram classificados como inválidos, falta isolar expiração com uma cadeia confiável. O atualizador reconheceu o feed público e validou o executável.
+- A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53197965921) passou. Na [rodada posterior](https://github.com/hc6q/Search-Win/actions/runs/53198349802), o WebView2 bloqueou redirecionamentos para javascript e data. O último estado de uma rajada de 250 chamadas a pushState foi o de número 200. Com chamadas espaçadas, a aba chegou à 250ª e navegou corretamente pelo fim do histórico.
+
+## Alpha 57 · Duplo clique na barra superior
+
+Dê dois cliques na área livre ao lado das abas para maximizar a janela. Repita para voltar ao tamanho e à posição anteriores. O arraste começa quando o ponteiro ultrapassa a distância definida pelo Windows. Para ocultar as barras e entrar em tela cheia, use **F11**.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 57
+
+- A [execução no Windows](https://github.com/hc6q/Search-Win/actions/runs/53194789973) passou com 501 verificações e testes de interface em `425951b`. O teste enviou mensagens de clique e duplo clique à área livre da faixa de abas com os controles à esquerda e à direita. A janela maximizou e recuperou as dimensões e a posição originais sem entrar no modo F11. Não houve teste físico de toque ou arraste da janela.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53194795718) passou nos testes de atualização da Alpha 56 com restauração da aba, reinstalação, desinstalação com preservação da sessão, cancelamento e instalação por arraste.
+- Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53195130535) conferem no GitHub e após o download. Ambos os ZIPs passaram na verificação de integridade e contêm os quatro pesos originais da Inter. O atualizador reconheceu a Alpha 57 no feed público e validou o instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53195235767) também passou.
+
+### Seleção de vários arquivos
+
+Depois da publicação, o [teste em `8f4297b`](https://github.com/hc6q/Search-Win/actions/runs/53195245735) selecionou dois arquivos pelo diálogo do Windows, incluindo um nome com espaço. Ao reabrir o seletor e cancelar, o WebView2 disparou o evento de cancelamento e manteve os nomes e tamanhos dos dois anexos no formulário local. Nenhum arquivo foi enviado pela rede. A alteração ficou restrita aos testes.
+
+## Alpha 56 · Impressão pelo Windows
+
+Em uma página web, abra **File → Print via Windows…** para escolher a impressora e ajustar as opções no diálogo do sistema. **Ctrl+P** continua abrindo a prévia de impressão do navegador. **Export as PDF…** continua disponível no mesmo menu.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 56
+
+- Os [testes no Windows e WebView2](https://github.com/hc6q/Search-Win/actions/runs/53190907652) passaram com 501 verificações em `db11c0f`. Em um formulário HTTPS local, cancelar a seleção manteve o campo vazio. Ao reabrir o seletor e escolher o arquivo de teste, o formulário recebeu o nome e o tamanho esperados. Nenhum arquivo foi enviado pela rede.
+- O novo comando abriu o diálogo de impressão do Windows. Cancelar preservou a aba e o endereço original. O teste separado de PDF também passou. Não houve impressão física.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53190952025) passou na atualização da Alpha 55 com reabertura e restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- Os [hashes dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53193852609) foram conferidos no GitHub e após download. Os dois ZIPs passaram no teste de integridade e contêm os quatro pesos originais da Inter. O código do atualizador detectou a versão no feed público e validou o instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53194014600) também passou.
+
+### Teclado e vídeo
+
+Após a publicação, o [teste em `8d53a3b`](https://github.com/hc6q/Search-Win/actions/runs/53193970943) usou `SendKeys` no Windows com o player em foco. Esc encerrou a tela cheia do vídeo e preservou o F11 quando o navegador já estava nesse modo. O teste confirmou o retorno às dimensões originais sem chamar diretamente o comando do Search. A entrada foi simulada pelo sistema, sem teclado físico.
+
+## Alpha 55 · Vídeo em tela cheia
+
+- Esc sai do player. Se você já estava em tela cheia com F11, o navegador continua nesse modo.
+- Ao mudar de aba ou fechar a aba do vídeo, o Search restaura o estado anterior da janela. A nova aba não herda a tela cheia do player.
+- Uma solicitação de tela cheia de uma página em segundo plano não toma o controle da janela ativa.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 55
+
+- A [execução no Windows](https://github.com/hc6q/Search-Win/actions/runs/53185555357) passou com 501 verificações em `5440716`. O vídeo local gerado por canvas entrou e saiu duas vezes da tela cheia pela API da página. O comando de Esc do Search encerrou o modo do player e manteve F11 quando o navegador já estava em tela cheia. A troca para Configurações e o retorno à página preservaram o WebView2, a posição e as dimensões da janela e da área web.
+- O teste acionou o comando de Esc pelo código do navegador. Não testou uma tecla física, DRM ou dois monitores. A máquina tinha uma tela a 96 DPI. As verificações de geometria da janela normal e maximizada também passaram.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53185573698) passou na atualização da Alpha 54 com reabertura e restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- [Pacotes e hashes](https://github.com/hc6q/Search-Win/actions/runs/53185866152) conferidos no GitHub e após download. Os ZIPs passaram no teste de integridade e contêm os quatro pesos originais da Inter. O código do atualizador detectou a versão no feed público e validou o SHA-256 do instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53186019020) também passou.
+
+### Seletor nativo de arquivos
+
+Depois da revisão da Alpha 55, o [teste no Windows em `70f46ce`](https://github.com/hc6q/Search-Win/actions/runs/53185814407) executou o comando Ctrl+O. Cancelar preservou o endereço atual. O seletor nativo abriu o arquivo temporário “Seleção de arquivo.html” e o WebView2 exibiu o título e o caminho esperados. O teste usou apenas a janela de diálogo do processo de teste. O seletor de upload de um formulário web é um fluxo separado.
+
+## Alpha 54 · Reinício individual de extensões
+
+Em **Extensions → escolha a extensão → Restart extension…**, você pode reiniciar uma extensão ativa sem fechar o navegador. O comando atua apenas no perfil atual e mantém a instalação, o atalho e a fixação na barra.
+
+Salve suas edições antes de confirmar. O Search fecha os painéis e as opções dessa extensão em todas as janelas do perfil. Se ainda aparecerem valores antigos após importar preferências, use o reinício e reabra o painel.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização do navegador fecha as abas privadas.
+
+### Evidências da Alpha 54
+
+- O [teste no Windows](https://github.com/hc6q/Search-Win/actions/runs/53177238588) passou com 501 verificações em `4900db7`. O Search restaurou o brilho de 105 para 90 e manteve o contraste em 115 no Dark Reader 4.9.138. Após desativar e reativar a extensão, o teste confirmou os valores em `chrome.storage.sync` e leu os controles do painel reaberto, que exibiram `-10` e `+15`. A restauração nativa do uBlock Origin Lite também passou.
+- O teste usou um perfil descartável. Não validou a reinicialização completa do Windows, a sincronização em nuvem ou a compatibilidade universal com outras extensões. Reiniciar é opcional e pode descartar edições ainda abertas.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53177285302) passou na atualização da Alpha 53 com reabertura e restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- Os [pacotes e hashes](https://github.com/hc6q/Search-Win/actions/runs/53177585704) foram conferidos no GitHub e após download. Os dois ZIPs passaram no teste de integridade e incluem os quatro pesos originais da Inter. O atualizador reconheceu a versão no feed público e validou o instalador.
+
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53177760683) também passou.
+
+### Testes adicionais na branch windows
+
+O [teste de falhas persistentes](https://github.com/hc6q/Search-Win/actions/runs/53177360218) confirmou que a leitura da ação para após três novas tentativas, conserva o último contador válido e cancela a nova tentativa pendente ao fechar o painel.
+
+O [teste de vídeo no WebView2](https://github.com/hc6q/Search-Win/actions/runs/53178126301) reproduziu um fluxo local sem áudio gerado por canvas. Após dois ciclos de `requestFullscreen()` e `exitFullscreen()`, a janela recuperou seu estado e a janela e a área web recuperaram suas dimensões e posições. O ambiente tinha uma tela a 96 DPI. O teste não cobre DRM, troca de monitor nem comparação de pixels. A [primeira execução](https://github.com/hc6q/Search-Win/actions/runs/53177852111) tentou inserir o vídeo durante uma navegação ainda em andamento. O teste agora aguarda o evento de conclusão com o identificador correspondente.
+
+## Alpha 53 · Recuperação dos indicadores de extensões
+
+Quando uma troca de página interrompe a leitura de uma extensão, o Search mantém os últimos dados válidos e tenta recuperar o título, o contador e o painel sem exigir que você feche a janela. Há até três novas tentativas com intervalos crescentes. A consulta para ao fechar o painel ou mudar de aba.
+
+O suporte por aba depende das permissões da extensão e das APIs do WebView2. Endereços ambíguos continuam usando a ação geral. O uBlock Origin Lite mantém sua integração específica.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Evidências da Alpha 53
+
+- [Windows e WebView2](https://github.com/hc6q/Search-Win/actions/runs/53169901461) passaram com 501 verificações em `8f37e32`. Uma extensão de teste mudou de painel, definiu o contador em 23 e alterou o título de uma aba. Após uma falha de leitura simulada, a mesma janela exibiu o painel e os indicadores esperados. A desativação fechou o painel e limpou o contador. A reativação permitiu reabrir o painel com o contador correto.
+- A recuperação usa intervalos de 650 ms, 1,3 s e 2,6 s após exceções consecutivas. Uma leitura concluída reinicia a contagem. Uma falha persistente pode exigir a reabertura do painel. A simulação não cobre a queda do processo de renderização.
+- [Instalador](https://github.com/hc6q/Search-Win/actions/runs/53169940762) validado no Windows com atualização da Alpha 52, reabertura, restauração da aba, reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- [Hashes e pacotes](https://github.com/hc6q/Search-Win/actions/runs/53170256695) validados no GitHub e após download. Os dois ZIPs passaram no teste de integridade, incluindo a conferência dos quatro pesos originais da Inter. O código do atualizador encontrou a Alpha 53 no feed público e validou o SHA-256 do instalador.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53170464460) passou.
+
+### Validação adicional com Dark Reader
+
+O [teste em perfil descartável](https://github.com/hc6q/Search-Win/actions/runs/53170538133) usou o pacote assinado do Dark Reader 4.9.138. A extensão gravou duas configurações de tema. O Search restaurou somente o brilho de 103 para 91 e preservou o contraste em 115. A leitura confirmou os valores em `chrome.storage.sync`. O teste não acessou uma conta nem verificou sincronização na nuvem, reinicialização ou a interface após a restauração.
+
+A [primeira execução](https://github.com/hc6q/Search-Win/actions/runs/53170144373) falhou em um teste posterior de navegação porque a ajuda do Dark Reader ficou ativa. O teste agora restaura a aba original e fecha as abas criadas durante a instalação no perfil descartável. Essa mudança de teste é posterior à Alpha 53 e não altera o navegador distribuído.
+
+## Alpha 52 · Ações e preferências de extensões
+
+- Ao abrir uma extensão, o Search consulta o painel, título, contador e disponibilidade para a aba atual quando há uma única correspondência exata entre as páginas visíveis à extensão. Em caso de duplicidade ou falta de permissão, usa a ação geral. O uBlock Origin Lite mantém sua integração própria.
+- Os ícones de extensões fixadas deixam de mostrar contadores, títulos e estados de outra aba ao trocar de página.
+- Em **Extensions → escolha a extensão → Import preferences…**, você pode selecionar as cores de destaque e da barra de rolagem e a aparência dos controles do sistema nos grupos de tema compatíveis. Campos fora da seleção permanecem como estavam no destino.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, salve seu trabalho e abra **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Evidências da Alpha 52
+
+- [Testes do Windows em `34c100f`](https://github.com/hc6q/Search-Win/actions/runs/53163971750) passaram com 501 verificações. A extensão de teste definiu outro painel para a aba que recebeu o clique direito. O comando da barra de ferramentas abriu esse painel. Com outra aba de mesmo endereço na sessão, abriu o padrão. Também passaram o login simulado e a restauração nativa do uBlock Origin Lite.
+- A identificação considera o endereço HTTP ou HTTPS completo, inclusive parâmetros e fragmento. O Search compara localmente as URLs já visíveis à extensão. Os indicadores são consultados ao abrir o painel e enquanto ele permanece aberto. A compatibilidade depende das APIs oferecidas pelo WebView2 e das permissões existentes. Identificar de forma independente duas abas idênticas segue pendente.
+- [Instalador](https://github.com/hc6q/Search-Win/actions/runs/53163975808) validado na atualização da Alpha 51 com reabertura e restauração de aba. Também passaram reinstalação, arraste, cancelamento e preservação da sessão após desinstalação.
+- [SHA-256 e integridade dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53164326013) conferidos no GitHub e após o download. O código do atualizador reconheceu a Alpha 52 no feed público e validou o arquivo do instalador. Os dois ZIPs contêm os quatro pesos originais da Inter.
+- A [execução da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53164474047) passou. Depois da publicação, [o teste adicional em `578635a`](https://github.com/hc6q/Search-Win/actions/runs/53164537471) carregou duas páginas com a mesma URL em dois controles WebView2 do mesmo perfil. O Search recusou a associação ambígua. Quando o segundo controle navegou para outra página, recuperou o ID original. O commit acrescentou apenas o teste.
+
+## Alpha 51 · Painéis de extensões
+
+- Se o conteúdo chegar depois da abertura e ultrapassar a janela em mais de 16 px, o painel pode crescer uma vez por página. Arrastar a borda mantém o tamanho escolhido. Use **Reset panel size** no menu da extensão para voltar ao ajuste automático.
+- Listas com rolagem própria continuam dentro do painel. Ao ajustar a janela, o Search considera a área útil do monitor e mantém as bordas visíveis mesmo em telas à esquerda da principal.
+- O uBlock Origin Lite conserva o ajuste específico dele.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, salve seu trabalho e abra **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Evidências e limites da Alpha 51
+
+- [Windows e WebView2](https://github.com/hc6q/Search-Win/actions/runs/53156294418) passaram em `b9d21e6`. As 490 verificações incluem cálculos de posição em 100%, 125%, 150%, 175% e 200%, com coordenadas negativas e uma área útil reduzida. As escalas foram simuladas. Falta mover a janela entre monitores físicos.
+- Uma lista de 500 itens rolou 800 px sem alterar a altura do painel. Em seguida, o conteúdo externo cresceu para 425 px e o painel se ajustou. O tamanho manual persistiu após a navegação e a reabertura. O backup nativo do uBlock Origin Lite foi restaurado.
+- Após uma [falha de DNS no teste da tag anterior](https://github.com/hc6q/Search-Win/actions/runs/53137873007), o teste registra o domínio local antes de entregar a janela ao WebView2. O retorno direto e via `about:blank` passou com páginas locais. Não houve login com uma conta real.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53156318461) passou na atualização da Alpha 50, na reabertura com restauração de aba, na reinstalação, no arraste e no cancelamento. A sessão persistiu após a desinstalação. A [verificação do pacote](https://github.com/hc6q/Search-Win/actions/runs/53156643135) confere o SHA-256 do arquivo do Actions e dos arquivos anexados.
+- O [teste da tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53156780125) também passou. Os dois ZIPs baixados passaram no teste de integridade, com quatro pesos da Inter conferidos. O código do atualizador encontrou a versão no feed público e validou o instalador.
+
+### Depois da Alpha 51 · branch windows
+
+Em [c64ffe8](https://github.com/hc6q/Search-Win/commit/c64ffe8), a restauração seletiva reconhece `styleSystemControls`, `selectionColor` e `scrollbarColor` dentro de `theme` ou `Theme`. O primeiro aceita apenas booleanos. As duas cores aceitam `#RRGGBB`, `auto` ou uma string vazia. A seleção de campos preserva a cor da barra de rolagem e o CSS do destino quando esses campos ficam de fora. Os [testes no Windows](https://github.com/hc6q/Search-Win/actions/runs/53156451209) passaram com 494 verificações e uma extensão de teste. Ainda falta validar esses campos no Dark Reader real.
+
+O [teste do menu de contexto](https://github.com/hc6q/Search-Win/actions/runs/53156881829) em `ac89461` confirmou que a extensão recebeu um ID de aba, que a URL coincidiu com a página clicada, que `chrome.tabs.get` encontrou a mesma página e que `chrome.action.getPopup` aceitou o ID e retornou o painel padrão. O registro contém apenas quatro booleanos. A extensão de teste tinha permissão para o endereço local. Isso ainda não demonstra que duas abas com o mesmo endereço e painéis diferentes possam ser distinguidas a partir da barra de ferramentas.
+
+## Alpha 50 · Painéis dinâmicos e temas de extensões
+
+- O Search lembra o tamanho do painel por perfil e extensão. Ao trocar de página, o painel se ajusta ao conteúdo até você redimensioná-lo manualmente. Para voltar ao ajuste automático, use **Reset panel size** no menu da extensão.
+- Quando uma extensão compatível troca o painel global, o Search acompanha a mudança na janela aberta. Somente páginas do mesmo ID são aceitas.
+- Se a extensão desativar a ação ou remover o painel, a janela fecha e o ícone fixado fica esmaecido. Clique novamente para consultar o estado atual. O botão direito continua permitindo abrir as opções e gerenciar a extensão.
+- Em **Extensions → escolha a extensão → Import preferences…**, os grupos `theme` e `Theme` aceitam modo claro ou escuro, mecanismos de tema reconhecidos e quatro cores de esquema no formato `#RRGGBB`. A importação genérica não inclui CSS, listas de sites ou predefinições completas.
+
+A consulta de mudanças permanece ativa apenas com o painel aberto. O suporte depende das APIs globais oferecidas pelo WebView2. Ações específicas por aba, extensões sem página de painel declarada e formatos proprietários continuam com limitações. O uBlock Origin Lite mantém sua integração específica.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar em **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Verificações da Alpha 50
+
+As 469 verificações locais incluem leitura de perfis antigos, persistência de tamanhos, isolamento de perfis e validação de modos, cores e mecanismos de tema. No Windows, a extensão de teste trocou o painel sem substituir a janela e passou pelos cenários de desativação, reativação, remoção do painel e recuperação. O texto pendente em Opções foi preservado. O teste também restaurou somente os campos de tema selecionados, preservando o CSS já presente no destino. A estrutura de tema foi simulada, sem validar o Dark Reader real.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53137097734) · [Instalador e atualização da Alpha 49](https://github.com/hc6q/Search-Win/actions/runs/53137416644)
+
+O instalador passou nos testes de arraste, cancelamento, reinstalação, atualização com restauração da aba e preservação da sessão após desinstalar. A [conferência dos pacotes](https://github.com/hc6q/Search-Win/actions/runs/53137743634) validou o SHA-256 do instalador e dos dois ZIPs. O atualizador reconheceu a Alpha 50 no feed público e conferiu o instalador baixado.
+
+### Comparação dos painéis
+
+O [Search original](https://github.com/hc6q/Search-Win/blob/main/Sources/Search/ExtensionPopup.swift) guarda o tamanho por extensão e usa 360 × 240 pontos na primeira abertura. O Windows agora inicia painéis comuns com as mesmas dimensões lógicas e mantém o tratamento específico do uBlock Origin Lite. O limite de 800 × 600 também coincide. O mínimo automático de 260 × 150 no Windows ainda difere. O teste no WebView2 simulou um redimensionamento para 384 × 278 e confirmou que a medida permaneceu após a navegação e a reabertura. Não houve comparação pixel a pixel em monitores físicos.
+
+## Alpha 49 · Restauração da janela
+
+- Ao sair da tela cheia, o Search recupera a posição e o tamanho da janela anterior. Se você começou com a janela maximizada, ela volta maximizada e mantém as dimensões anteriores para quando você clicar em Restaurar.
+- Ao mudar de monitor ou escala, o Search calcula o tamanho pela escala do destino e ajusta a posição à área útil, considerando a barra de tarefas. Se a escala e a área útil permanecem iguais, o cálculo mantém as coordenadas originais. O Windows ainda pode limitar dimensões muito grandes.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Para atualizar, salve seu trabalho e abra **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+### Verificações da Alpha 49
+
+- As 462 verificações locais incluem 26 casos de geometria, com escalas entre 100% e 200%, origens negativas, barra de tarefas deslocada e redução da área útil.
+- No Windows, o teste de integração substituiu o retângulo de restauração pelo tamanho da tela para reproduzir o efeito de trocar de monitor. A janela recuperou as dimensões testadas nos modos normal e maximizado. A página de Configurações voltou sem barras de rolagem indevidas. O executor tem um monitor. A mudança real entre duas telas com escalas diferentes continua pendente.
+- No Chromium local, o teste de vídeo acionou o modo flutuante ao rolar e voltou à página sem pausar a reprodução com hls.js 1.5.18 e dash.js 4.7.4. Os vídeos eram sintéticos. Este resultado não cobre serviços comerciais, DRM nem todas as versões do WebView2.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53129955751) · [Pacotes e atualização da Alpha 48](https://github.com/hc6q/Search-Win/actions/runs/53130004779) · [Teste HLS e DASH](https://github.com/hc6q/Search-Win/blob/windows/Windows/tests/stream_pip.py)
+
+### Investigação após a Alpha 49
+
+No [teste isolado de ações de extensões](https://github.com/hc6q/Search-Win/actions/runs/53130451249), o WebView2 confirmou as mudanças globais de painel por `setPopup` e `getPopup`, além da desativação e reativação por `disable`, `enable` e `isEnabled`. O teste mediu as APIs do motor. A Alpha 49 consulta o endereço do painel na abertura e atualiza título e contador enquanto ele está aberto.
+
+## Alpha 48 · Windows Hello e chaves de acesso
+
+- Em **Settings → Passwords → Windows Hello and security keys…**, consulte se o Windows informa um autenticador integrado disponível. Continue para abrir as opções de entrada do Windows e configurar o Windows Hello ou uma chave de segurança.
+- **Manage passkeys in Windows…** abre o gerenciador de chaves de acesso nas versões compatíveis do Windows 11. As chaves e a autenticação biométrica continuam sob controle do sistema.
+- A exportação para PDF agora informa quando não consegue gravar o arquivo escolhido.
+- Corrigido o vídeo que podia ficar flutuando ao rolar rapidamente de volta durante a abertura. O vídeo aberto manualmente continua flutuando.
+
+Esta versão inclui as mudanças da Alpha 47 em preferências de extensões, atalhos por perfil e contadores. O suporte a chaves de acesso em cada site depende do WebView2 e da configuração do Windows. Os testes de cadastro e autenticação usaram dispositivos virtuais.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar. As abas privadas serão fechadas.
+
+### Verificações da Alpha 48
+
+O WebView2 concluiu o cadastro e a autenticação em uma origem HTTPS local com dois autenticadores virtuais CTAP2, um de plataforma e outro USB. O teste também confirmou foco em um campo dentro de um iframe de extensão, seleção automatizada de um arquivo de teste em formulário dinâmico, mudança da preferência de preenchimento e criação de PDF. A máquina de teste não tinha autenticador de plataforma disponível nem vozes instaladas. O teste de arquivo usa um documento sintético e não percorre o seletor nativo.
+
+O teste local com Chromium reproduziu a abertura atrasada do vídeo flutuante com uma transmissão de teste gerada em canvas. O vídeo voltou à página ao rolar de volta e o modo manual permaneceu aberto.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53123757516) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53123810208)
+
+## Alpha 47 · Preferências e ações de extensões
+
+- Em **Extensions → escolha a extensão → Import preferences…**, abra um JSON simples ou com áreas `local` e `sync`. Confira a extensão e o perfil, marque os campos e clique em **Restore**. Se o arquivo não tiver ID, os campos começam desmarcados. Para vários backups com ID, use **Settings → Extensions → Restore extension preferences…**.
+- O Search reconhece mais preferências de tema, leitura, tipografia e painel. Grupos que armazenam JSON em texto mantêm esse formato. O diálogo mostra quantos campos ou grupos foram ignorados. A configuração nativa do uBlock Origin Lite continua usando a restauração completa da própria extensão.
+- Em **Keyboard shortcut** no menu da extensão, atribua **Ctrl+Shift+1** até **Ctrl+Shift+9** para abrir o painel, a lateral ou as opções. Os atalhos são por perfil, respeitam comandos existentes e ficam indisponíveis em abas privadas.
+- Com o painel de uma extensão compatível aberto, o título e o contador dos ícones fixados acompanham mudanças, inclusive nas cores do texto e do fundo.
+
+O suporte depende do WebView2 e do formato da extensão. O importador genérico aceita arquivos de até 4 MB e filtra preferências conhecidas. Não migra bancos inteiros, credenciais ou sessões. Para formatos próprios, use as opções da extensão.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar. As abas privadas serão fechadas.
+
+### Verificações da Alpha 47
+
+As 436 verificações locais incluem formatos de backup, identificação da extensão, campos incompatíveis e isolamento de perfis. No Windows, o teste com uma extensão local restaurou campos selecionados, preservou os demais, verificou storage.sync e testou o atalho e as cores do contador. O uBlock Origin Lite 2026.1228.1533 restaurou o backup nativo e reconheceu dois sites de teste. A compatibilidade permanece parcial para APIs exclusivas do Chrome e formatos de armazenamento próprios.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53045560204) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53122852669)
+
+## Alpha 46 · Instalação e menus
+
+![Progresso da instalação](docs/windows-alpha46/progress.png)
+
+![Seleção em Settings](docs/windows-alpha46/menu-settings.png)
+
+- Durante a instalação e a atualização, o Search mostra uma janela compacta com a etapa, a porcentagem e uma barra fina. A tela de arrastar continua sendo a confirmação.
+- A seleção azul nos menus tem mais espaço nas bordas, cantos suavizados e atalhos com fundo mais discreto.
+- O clique esquerdo fora do menu de contexto sobre a página fecha o menu. Também é possível continuar usando Esc ou escolher uma ação de extensão.
+
+O instalador manual segue o tema dos aplicativos do Windows. A Alpha 45 ainda não envia a preferência do Search à etapa de progresso, então essa etapa usa o tema do Windows ao atualizar da 45 para a 46. Atualizações iniciadas na 46 já enviam essa preferência.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve o trabalho antes de atualizar pelo menu **Settings → About → Check for updates**. As abas privadas serão fechadas.
+
+[Integração com WebView2](https://github.com/hc6q/Search-Win/actions/runs/53043703072) · [Instalação e atualização](https://github.com/hc6q/Search-Win/actions/runs/53043731537)
+
+## Alpha 45 · Adaptações para Windows e temas da instalação
+
+Referência do port nesta rodada — [72 commits do Search original](https://github.com/driceroland/Search/compare/92ae8df...d769fbd). A comparação inclui correções, testes e documentação. A tabela distingue as mudanças entregues das que continuam dependentes do motor ou do sistema operacional.
+
+### Qual tema a janela usa?
+
+| Como a janela foi aberta | Aparência |
+| --- | --- |
+| Executando Search-Setup-x64.exe diretamente | Tema dos aplicativos do Windows, mesmo se já houver uma instalação |
+| Atualização pelo Search em Claro ou Escuro | Preferência do navegador, mesmo se o Windows estiver no tema oposto |
+| Atualização pelo Search em Sistema | Tema dos aplicativos do Windows |
+
+A janela acompanha mudanças do sistema enquanto aberta. A passagem da Alpha 44 para a 45 pelo atualizador ainda usa a janela da 44. O novo instalador manual já usa o tema do Windows. O progresso continua sendo exibido pelo Inno Setup.
+
+![Instalação no tema claro](docs/windows-alpha45/panel-install-light.png)
+
+![Instalação no tema escuro](docs/windows-alpha45/panel-install-dark.png)
+
+![Atualização no tema escuro](docs/windows-alpha45/panel-update-dark-drag.png)
+
+![Atualização no tema claro](docs/windows-alpha45/panel-update-light.png)
+
+### Mudanças do original
+
+| Área | Adaptação no Windows |
+| --- | --- |
+| Espaços e pins, #2946 | Em **Spaces & Pins**, ative **Space name above the tabs** e **Fold pins under the space’s name**. O nome alterna a exibição de favoritos e pins na lateral expandida. As abas comuns ficam disponíveis. O estado fica no perfil local, separado por espaço. |
+| Arraste, #2911 | Solte um pin em lista no primeiro quarto do cabeçalho para inseri-lo antes da pasta. Soltar no centro continua colocando o pin dentro dela. |
+| Espaços | Exclusão pelas configurações com confirmação e transferência das abas. Renomear o espaço conserva o estado das pastas. |
+| Safe Links, #2931 | A regra do espaço considera o destino do Outlook ou Teams. O navegador abre o link protegido original. Destinos ambíguos não definem o espaço. |
+| Vídeo, #2923 e #2889 | **Media** e informações do site permitem desativar Picture in Picture só na aba privada ou por site no perfil normal. **Browsing** oferece transição gradual nos controles de velocidade do Search e vídeo flutuante ao rolar. O WebView2 pode exigir interação recente. A transição de velocidade usa a API de mídia da página, sem acesso ao buffer privado do WebKit. |
+| Conexão, #2945 | Até três tentativas após 1, 3 e 8 segundos para uma navegação GET iniciada pelo Search que falhou por DNS, desconexão ou conexão redefinida. A tentativa espera a aba estar visível. Formulários e redirecionamentos ficam de fora. |
+| Substituições de texto | Em **Keyboard & Mouse → Text replacements…**, adicione uma palavra de até 40 caracteres e uma frase. Espaço ou Enter aplica a substituição em campos de texto compatíveis com corretor desativado. O navegador registra as regras em um contexto isolado, com limite de dois segundos de inatividade. A função ignora campos de senha, abas privadas e documentos incorporados. As frases ficam no arquivo local de sessão. Evite armazenar dados sensíveis. |
+| Sessão | Rejeição de formato mais novo, recuperação de gravação pendente em caso de dados incompletos e preservação da cópia de recuperação durante gravação. |
+| Tela cheia, #2899 | Recalcula o tamanho ao mudar de monitor ou de escala. Falta validar em monitores físicos diferentes. |
+| Scripts | Evita registrar novamente as mesmas regras do Search no mesmo WebView. O ciclo dos scripts internos de cada extensão pertence ao WebView2. |
+
+![Espaço expandido](docs/windows-alpha45/panel-space-open.png)
+
+![Espaço recolhido](docs/windows-alpha45/panel-space-folded.png)
+
+Algumas funções já estavam presentes no Windows. Entre elas estão a navegação de extensões pelo teclado, os comandos de grupo, o histórico de abas visitadas, os favoritos em modo compacto, as pastas horizontais, os comandos de feedback, as margens de PDF e a preservação de ícones de abas abertas.
+
+O teste da página de opções de uma extensão local confirmou um contexto seguro com as APIs chrome.tts.speak e PublicKeyCredential disponíveis. Esse resultado não garante que uma chave física ou uma voz específica funcione. A validação do tema simula as preferências opostas do Windows e do navegador e captura as quatro janelas.
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53041760376) · [Instalador e atualização da Alpha 44](https://github.com/hc6q/Search-Win/actions/runs/53041851469)
+
+## Alpha 44 · Pastas e falhas de conexão
+
+### Pastas de pins
+
+Arraste o cabeçalho de uma pasta sobre outra pasta, um de seus pins ou um pin em lista. Ao mover para baixo, a pasta fica depois do destino. Ao mover para cima, fica antes. A ordem dos pins dentro dela permanece igual e a aba ativa continua selecionada. O gesto funciona na lateral expandida e na barra horizontal com **Show pin folders in the horizontal tab bar** habilitado.
+
+O Search salva as pastas recolhidas na sessão local de cada janela. Pastas homônimas de outros perfis ou espaços continuam independentes. A gravação exclui pastas sem pins persistentes. No modo compacto os ícones continuam acessíveis.
+
+![Movimento de uma pasta na lateral](docs/windows-alpha44/panel-folder-moving.png)
+
+### Tela de conexão
+
+O Search mostra uma tela nativa em vez da página padrão do WebView2 quando a conexão falha. A tela acompanha o tema, exibe o domínio e mantém o endereço na barra superior. **Tentar novamente** abre o endereço completo, incluindo o caminho e os parâmetros. O botão faz uma nova navegação e não reenvia dados de formulário. As proteções de certificado continuam ativas.
+
+O teste no Windows usa uma porta local sem servidor, troca de aba e volta. Depois inicia o servidor na mesma porta, aciona o botão e verifica o pedido HTTP e o carregamento da página. O teste não acessa a rede particular do usuário.
+
+![Falha de conexão no tema escuro](docs/windows-alpha44/panel-connection-dark.png)
+
+![Falha de conexão no tema claro](docs/windows-alpha44/panel-connection-light.png)
+
+[Integração no Windows](https://github.com/hc6q/Search-Win/actions/runs/53039266577) · [Instalador e atualização da Alpha 43](https://github.com/hc6q/Search-Win/actions/runs/53039314228)
 
 ## Alpha 43 · Instalador e atualização por arraste
 
@@ -17,12 +429,6 @@ No navegador, a janela aparece ao revisar uma nova versão, antes de salvar a se
 ![Arraste em andamento](docs/windows-alpha43/panel-update-drag.png)
 
 [Interface no Windows](https://github.com/hc6q/Search-Win/actions/runs/53006798190) · [Instalação e atualização da Alpha 42](https://github.com/hc6q/Search-Win/actions/runs/53006810449)
-
-### Próximas etapas
-
-1. Permitir arrastar pastas inteiras de pins e recuperar o estado recolhido ao reiniciar.
-2. Ampliar os formatos de preferências de extensões com testes de restauração.
-3. Comparar a interface com o macOS em diferentes escalas. Validar múltiplos monitores, GPU física e conteúdo protegido. A assinatura digital segue pendente.
 
 ## Alpha 42 · Pastas de pins e arraste
 

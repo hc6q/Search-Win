@@ -2,7 +2,16 @@ namespace Search;
 
 sealed record AddressResult(Link Link, Page? Tab, string Icon)
 {
-    public override string ToString() => Link.Title.Length == 0 ? Link.Url : Link.Title;
+    // A tab row uses its secondary label for "Switch to Tab", so a site
+    // title alone could otherwise hide an internationalized hostname.
+    public string Host { get; } = Address.Host(Link.Url);
+    public string Detail => Tab == null ? Host : "Switch to Tab";
+    public override string ToString()
+    {
+        if (Tab!=null && (Host.StartsWith("xn--",StringComparison.OrdinalIgnoreCase) ||
+            Host.Contains(".xn--",StringComparison.OrdinalIgnoreCase))) return Host;
+        return Link.Title.Length == 0 ? Link.Url : Link.Title;
+    }
 
     public static AddressResult[] Find(string query, Session session, Page current, Library library)
     {

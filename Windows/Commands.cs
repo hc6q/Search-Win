@@ -199,7 +199,7 @@ partial class Browser
         Bind(A | Keys.Right, "Próximo painel", () => MovePane(1));
         Bind(Keys.Alt | Keys.Left, "Voltar", () => web?.GoBack());
         Bind(Keys.Alt | Keys.Right, "Avançar", () => web?.GoForward());
-        Bind(C | Keys.R, "Recarregar", () => web?.Reload());
+        Bind(C | Keys.R, "Recarregar", () => { if(!RetryInitialization(current)) web?.Reload(); });
         Bind(A | Keys.R, "Recarregar sem cache", () => web?.CallDevToolsProtocolMethodAsync("Page.reload", "{\"ignoreCache\":true}"));
         Bind(S | Keys.C, "Copiar endereço", () => Copy(current.Url));
         Bind(S | Keys.V, "Colar e abrir", () => Go(Clipboard.GetText()));
@@ -210,11 +210,11 @@ partial class Browser
         Bind(S | Keys.R, "Leitura", Reader);
         Bind(S | Keys.H, "Ocultar elemento", () => StartPicker(false));
         Bind(S | Keys.U, "Elementos ocultos", Hidden);
-        Bind(S | Keys.P, "Vídeo flutuante", () => web?.ExecuteScriptAsync("""
+        Bind(S | Keys.P, "Vídeo flutuante", () => { if (web!=null && !Rules(current).DisablePiP) _=web.ExecuteScriptAsync("""
           (async()=>{const v=[...document.querySelectorAll('video')].find(v=>!v.paused)||document.querySelector('video');
           if(document.pictureInPictureElement)await document.exitPictureInPicture();
           else if(v) await v.requestPictureInPicture()})()
-          """));
+          """); });
         Bind(C | Keys.P, "Imprimir", () => web?.ShowPrintUI());
         Bind(C | Keys.O, "Abrir arquivo", OpenFile);
         Bind(C | Keys.Oemcomma, "Configurações", Settings);
@@ -229,7 +229,12 @@ partial class Browser
     }
     void Zoom(double change)
     {
-        if (active is { } l) l.View.ZoomFactor = change == 0 ? 1 : Math.Clamp(l.View.ZoomFactor + change, .25, 5);
+        var page = current;
+        if (active is not { } l) return;
+        l.View.ZoomFactor = change == 0 ? 1 : Math.Clamp(l.View.ZoomFactor + change, .25, 5);
+        // Programmatic changes do not always raise ZoomFactorChanged.
+        page.Zoom = l.View.ZoomFactor;
+        Program.Dirty = true;
     }
     async void Find()
     {
@@ -242,12 +247,24 @@ partial class Browser
     {
         action = () => { };
         if (current == null) return false;
+        if (key==Keys.Escape && fullscreenDocument is {} owner)
+        {
+            action=()=> { if (fullscreenDocument==owner) LeaveDocumentFullscreen(); };
+            return true;
+        }
         if(key==(Keys.Control|Keys.Z) && undoGroup!=null && !input.Focused && !central.Focused && own==null && active?.View.ContainsFocus!=true)
         { action=UndoGroup;return true; }
         if (commands.TryGetValue(key, out var entry)) { action = entry.action; return true; }
         int digit = (int)(key & Keys.KeyCode) - (int)Keys.D1;
         if (digit is >= 0 and < 9)
         {
+            if (!current.Private && key == ExtensionChord(digit+1) &&
+                library.ExtensionShortcuts.FirstOrDefault(p=>p.Value==digit+1).Key is {} extensionId)
+            {
+                var tab = current;
+                action = () => ExtensionTask(()=>OpenShortcut(tab,extensionId));
+                return true;
+            }
             if ((key & Keys.Modifiers) == Keys.Control && session.Visible.ElementAtOrDefault(digit) is Page p) { action = () => SelectPage(p); return true; }
             if ((key & Keys.Modifiers) == Keys.Alt && SpaceNames().ElementAtOrDefault(digit) is string name) { action = () => Switch(name, session.Profile); return true; }
         }
@@ -267,17 +284,99 @@ partial class Browser
     }
     void MovePane(int d) => SelectPage(panes[(panes.IndexOf(current) + d + panes.Count) % panes.Count]);
     static void Copy(string text) { if (text.Length > 0) Clipboard.SetText(text); }
+    WindowPlacement beforeFullScreen;
+    bool fitting;
+    // WM_GETMINMAXINFO expects a monitor-relative maximize position.
+    static Rectangle MaxArea(Screen screen, bool entire)
+    {
+        var area = entire ? screen.Bounds : screen.WorkingArea;
+        area.Offset(-screen.Bounds.X,-screen.Bounds.Y);
+        return area;
+    }
+    void FitFullScreen()
+    {
+        if (!full || fitting || !IsHandleCreated || WindowState==FormWindowState.Minimized) return;
+        fitting=true;
+        BeginInvoke(() => {
+            try
+            {
+                if (IsDisposed || !full || WindowState!=FormWindowState.Maximized) return;
+                var screen=Screen.FromControl(this);
+                var target=MaxArea(screen,true);
+                if (MaximizedBounds==target && Bounds==screen.Bounds) return;
+                WindowState=FormWindowState.Normal;
+                MaximizedBounds=target;
+                Bounds=screen.Bounds;
+                WindowState=FormWindowState.Maximized;
+                LayoutFrame();
+            }
+            finally { fitting=false; }
+        });
+    }
+    CoreWebView2? fullscreenDocument;
+    bool fullscreenBeforeDocument;
+
+    void DocumentFullscreenChanged(Page page, CoreWebView2 core)
+    {
+        if (!core.ContainsFullScreenElement)
+        {
+            if (fullscreenDocument==core) LeaveDocumentFullscreen(false);
+            return;
+        }
+        if (page!=current || web!=core)
+        {
+            _ = ExitDocument(core);
+            return;
+        }
+        if (fullscreenDocument==core) return;
+        fullscreenBeforeDocument=full;
+        fullscreenDocument=core;
+        if (!full) ToggleWindowFullscreen();
+    }
+
+    static async Task ExitDocument(CoreWebView2 core)
+    {
+        try { await core.ExecuteScriptAsync("if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});"); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        { /* The outgoing WebView may have already closed. */ }
+    }
+
+    void LeaveDocumentFullscreen(bool requestExit=true)
+    {
+        if (fullscreenDocument is not {} core) return;
+        fullscreenDocument=null;
+        if (requestExit) _ = ExitDocument(core);
+        if (!fullscreenBeforeDocument && full) ToggleWindowFullscreen();
+    }
+
     void FullScreen()
     {
-        full = !full;
-        if (full) previous = WindowState;
+        bool wasFull=full;
+        LeaveDocumentFullscreen();
+        if (wasFull==full) ToggleWindowFullscreen();
+    }
+
+    void ToggleWindowFullscreen()
+    {
         var screen = Screen.FromControl(this);
-        var bounds = full ? screen.Bounds : screen.WorkingArea;
-        var target = full ? FormWindowState.Maximized : previous;
-        if (WindowState == FormWindowState.Maximized && MaximizedBounds != bounds)
-            WindowState = FormWindowState.Normal;
-        MaximizedBounds = bounds;
-        WindowState = target;
+        if (!full)
+        {
+            previous = WindowState;
+            var normal = previous==FormWindowState.Normal ? Bounds : RestoreBounds;
+            beforeFullScreen = new(normal,screen.WorkingArea,DeviceDpi);
+        }
+        full = !full;
+        var target = MaxArea(screen,full);
+        if (WindowState==FormWindowState.Maximized && (!full || MaximizedBounds!=target))
+            WindowState=FormWindowState.Normal;
+        MaximizedBounds=target;
+        if (!full)
+        {
+            var normal = beforeFullScreen.Restore(screen.WorkingArea,DeviceDpi,MinimumSize);
+            if (normal.Width>0 && normal.Height>0 && Bounds!=normal) Bounds=normal;
+        }
+        WindowState=full ? FormWindowState.Maximized : previous;
+        RoundWindow();
         LayoutFrame();
         if (own is SettingsHost settings)
         {

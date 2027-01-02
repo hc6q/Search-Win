@@ -17,6 +17,36 @@ namespace Search
         readonly Bitmap logo;
         readonly bool update, portable, pt, motion;
         readonly int alpha;
+        readonly string theme;
+        bool dark;
+        internal static bool UseDark(bool updating,string preference,bool systemDark)
+        {
+            if (updating && preference == "Escuro") return true;
+            if (updating && preference == "Claro") return false;
+            return systemDark;
+        }
+        static bool SystemDark()
+        {
+            try
+            {
+                return (int?)Microsoft.Win32.Registry.GetValue(
+                    @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                    "AppsUseLightTheme",1) == 0;
+            }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (System.Security.SecurityException) { return false; }
+            catch (System.IO.IOException) { return false; }
+        }
+        void ReadTheme()
+        {
+            dark = UseDark(update,theme,SystemDark());
+            Invalidate();
+        }
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == 0x1A || m.Msg == 0x31A) ReadTheme();
+        }
         readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 15 };
         Point pointer, origin, offset, start;
         bool dragging, zoom, selected;
@@ -29,9 +59,10 @@ namespace Search
         float ScaleFactor { get { return ClientSize.Width / (float)W; } }
         Point Logical(Point p) { return new Point((int)(p.X / ScaleFactor),(int)(p.Y / ScaleFactor)); }
 
-        public DropWindow(int version, bool updating, bool zip, bool portuguese, bool animate)
+        public DropWindow(int version, bool updating, bool zip, bool portuguese, bool animate, string preference = "Sistema")
         {
             alpha = version; update = updating; portable = zip; pt = portuguese;
+            theme = preference; ReadTheme();
             motion = animate && SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
             Text = "Search " + (update ? L("Update","Atualização") : L("Installer","Instalador"));
             AccessibleName = Text;
@@ -138,21 +169,23 @@ namespace Search
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;
-            g.Clear(Color.FromArgb(241,241,245));
+            var background=dark ? Color.FromArgb(30,30,33) : Color.FromArgb(241,241,245);
+            var selection=dark ? Color.FromArgb(56,56,61) : Color.FromArgb(220,220,226);
+            g.Clear(background);
             g.ScaleTransform(ScaleFactor,ScaleFactor);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            using (var bar=new SolidBrush(Color.FromArgb(52,52,55))) g.FillRectangle(bar,0,0,W,34);
+            using (var bar=new SolidBrush(dark ? Color.FromArgb(43,43,47) : Color.FromArgb(227,227,231))) g.FillRectangle(bar,0,0,W,34);
             int[] lights={0xff6059,0xffbf40,0x2ac840};
             for(int i=0;i<3;i++)
                 using(var b=new SolidBrush(Color.FromArgb(lights[i] | unchecked((int)0xff000000)))) g.FillEllipse(b,13+i*21,11,12,12);
-            Label(g,Text+"  ·  Alpha "+alpha,17,14,Color.Gainsboro,W/2,true);
-            var ink=Color.FromArgb(34,34,38);
-            var grey=Color.FromArgb(86,87,95);
+            Label(g,Text+"  ·  Alpha "+alpha,17,14,dark ? Color.Gainsboro : Color.FromArgb(54,54,59),W/2,true);
+            var ink=dark ? Color.WhiteSmoke : Color.FromArgb(34,34,38);
+            var grey=dark ? Color.FromArgb(185,185,194) : Color.FromArgb(86,87,95);
             var accent=Color.FromArgb(44,100,213);
             Label(g,Hint(),64,16,ink);
-            if(selected || dragging) Box(g,source,10,Color.FromArgb(220,220,226));
+            if(selected || dragging) Box(g,source,10,selection);
             if(glow>0) Box(g,target,10,Color.FromArgb((int)(50*glow),40,110,215));
             bool hot=dragging && target.Contains(pointer);
             if(hot) Box(g,new Rectangle(405,257,120,24),5,accent);
@@ -173,18 +206,18 @@ namespace Search
             {
                 Box(g,new Rectangle(209,329,15,15),4,DesktopShortcut?accent:Color.FromArgb(173,174,180));
                 if(DesktopShortcut) Stroke(g,Color.White,2,new Point(212,336),new Point(215,340),new Point(221,333));
-                else Box(g,new Rectangle(210,330,13,13),3,Color.White);
+                else Box(g,new Rectangle(210,330,13,13),3,background);
                 Label(g,L("Create a desktop shortcut","Criar atalho na área de trabalho"),336,13,ink,333);
             }
             Label(g,L("Ctrl + Enter to confirm     ·     Esc to cancel","Ctrl + Enter para confirmar     ·     Esc para cancelar"),374,12,grey);
             if(dragging || began!=0)
             {
                 g.DrawImage(logo,125,125,100,100);
-                using(var wash=new SolidBrush(Color.FromArgb(155,220,220,226))) g.FillRectangle(wash,124,124,102,102);
+                using(var wash=new SolidBrush(Color.FromArgb(155,selection))) g.FillRectangle(wash,124,124,102,102);
             }
             g.DrawImage(logo,112+offset.X,112+offset.Y,126,126);
             using(var border=Round(new Rectangle(0,0,W-1,H-1),11))
-            using(var pen=new Pen(Color.FromArgb(65,30,30,39))) g.DrawPath(pen,border);
+            using(var pen=new Pen(Color.FromArgb(65,ink))) g.DrawPath(pen,border);
         }
         void Animate()
         {
@@ -303,7 +336,7 @@ namespace Search
         }
 #endif
 #if SMOKE
-        public void TestDrop(string name)
+        public void TestDrop(string name, bool systemDark)
         {
             Point At(int x,int y) { return new Point((int)(x*ScaleFactor),(int)(y*ScaleFactor)); }
             MouseEventArgs AtMouse(int x,int y) => new MouseEventArgs(MouseButtons.Left,1,At(x,y).X,At(x,y).Y,0);
@@ -312,6 +345,8 @@ namespace Search
                 DrawToBitmap(frame,ClientRectangle);
                 frame.Save("panel-"+name+suffix+".png",ImageFormat.Png);
             }
+            dark=UseDark(update,theme,systemDark);
+            if (dark!=name.EndsWith("-dark")) throw new Exception("Incorrect drop theme");
             Snapshot("");
             OnMouseDown(AtMouse(175,175)); OnMouseUp(AtMouse(340,175));
             if(DialogResult!=DialogResult.None) throw new Exception("Invalid drop accepted");

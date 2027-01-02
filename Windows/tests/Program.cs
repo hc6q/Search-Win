@@ -1,3 +1,4 @@
+using System.Drawing;
 using Search;
 using System.Diagnostics;
 
@@ -6,6 +7,105 @@ void Check(bool ok, string name)
 {
     if (!ok) throw new Exception(name);
     count++;
+}
+{
+    int? MatchActionTab(string json, string url="https://fixture.test/") =>
+        ActionScope.Match(url,System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(json));
+    Check(MatchActionTab("""[[8,"https://other.test/"],[42,"https://fixture.test/"]]""")==42,"exact tab");
+    Check(MatchActionTab("""[[8,"https://fixture.test/"],[42,"https://fixture.test/"]]""")==null,"duplicate addresses");
+    Check(MatchActionTab("""[[8,"https://fixture.test/#other"]]""")==null,"different fragment");
+    Check(MatchActionTab("""[[8,"https://fixture.test/?q=2"]]""")==null,"different query");
+    Check(MatchActionTab("""[[-1,"https://fixture.test/"]]""")==null,"invalid tab id");
+    Check(MatchActionTab("""[[8,"file:///local"]]""","file:///local")==null,"no local files");
+    Check(MatchActionTab("""[[8,null]]""")==null && MatchActionTab("[]")==null,"hidden tabs");
+}
+{
+    var profile = System.Text.Json.JsonSerializer.Deserialize<Library>("{}")!;
+    Check(profile.PopupSizes.Count == 0, "legacy profile has no sizes");
+    profile.PopupSizes["a"] = new PopupSize(384,278,true);
+    profile.PopupSizes["b"] = new PopupSize(360,240,false);
+    var copy = System.Text.Json.JsonSerializer.Deserialize<Library>(System.Text.Json.JsonSerializer.Serialize(profile))!;
+    Check(copy.PopupSizes["a"] == new PopupSize(384,278,true) && !copy.PopupSizes["b"].Manual, "extension sizes round trip");
+    Check(!new Library().PopupSizes.ContainsKey("a"), "profile isolation");
+}
+{
+    var display = new Rectangle(-2560,-200,2560,1400);
+    foreach (int dpi in new[]{96,120,144,168,192})
+    {
+        var client = PopupGeometry.Fit(360,240,display,dpi);
+        Check(client == new Size(360*dpi/96,240*dpi/96), $"popup at {dpi} dpi");
+        var largest = PopupGeometry.Fit(int.MaxValue,int.MaxValue,display,dpi);
+        Check(largest == new Size(800*dpi/96,600*dpi/96), $"popup cap at {dpi} dpi");
+        var outer = largest + new Size(16,44);
+        foreach (var edge in new[]{new Point(-3000,-500), new Point(300,1600)})
+            Check(display.Contains(new Rectangle(PopupGeometry.Anchor(display,outer,edge.X,edge.Y),outer)), $"outer popup {edge} dpi {dpi}");
+    }
+    Check(PopupGeometry.Fit(800,600,new Rectangle(0,0,1024,768),192)==new Size(952,600),"popup on compact high DPI screen");
+}
+{
+    var work = new Rectangle(0,0,1920,1040);
+    var min = new Size(660,420);
+    var centered = new WindowPlacement(new Rectangle(460,220,1000,600),work,96);
+    Check(centered.Restore(work,96,min)==centered.Normal,"unchanged monitor geometry");
+    var left = new Rectangle(-2560,-300,2560,1440);
+    Check(centered.Restore(left,144,min)==new Rectangle(-2030,-30,1500,900),"negative display 150%");
+    var edge = new WindowPlacement(new Rectangle(920,440,1000,600),work,96);
+    Check(edge.Restore(new Rectangle(1920,48,1920,1032),120,min)==new Rectangle(2590,330,1250,750),"125% taskbar and bottom right");
+    var small = new Rectangle(0,40,800,560);
+    Check(centered.Restore(small,144,min)==small,"clamp oversized restore");
+    var spanning = new WindowPlacement(new Rectangle(-360,-50,800,500),work,192);
+    Check(spanning.Restore(work,192,min)==spanning.Normal,"preserve intentional spanning");
+    Check(spanning.Restore(small,96,min)==new Rectangle(0,40,660,420),"detached monitor minimum");
+    foreach (var dpi in new[]{96,120,144,168,192})
+    foreach (var display in new[]{work,left,small,new Rectangle(300,-1200,1600,1160)})
+        Check(display.Contains(edge.Restore(display,dpi,min)),"restored frame within work area");
+}
+{
+    const string id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    System.Text.Json.JsonElement Parse(string text) => System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(text);
+    var raw=Parse("""{"theme":{"brightness":90,"contrast":110,"token":"secret"},"layout":"wide","profile":{"email":"secret"},"popup":{"show_favicon":false},"history":["secret"]}""");
+    var normalized=PortableSettings.Normalize(id,raw,true,out int skipped);
+    Check(skipped==3 && !normalized.GetRawText().Contains("secret"),"skip unknown groups and values");
+    Check(PortableSettings.BackupKeys(normalized).SequenceEqual(["theme.brightness","theme.contrast","layout","popup.show_favicon"]),"native settings");
+    var wrapped=PortableSettings.Normalize(id,Parse("""{"local":{"settings":{"editor":{"highlight-current-line":true}}},"sync":{"theme":"dark","showBadge":false}}"""),true,out _);
+    var chosen=PortableSettings.Select(wrapped,["sync.showBadge","settings.editor.highlight-current-line"]);
+    Check(PortableSettings.BackupKeys(chosen).SequenceEqual(["settings.editor.highlight-current-line","sync.showBadge"]),"select across areas");
+    Check(!PortableSettings.Select(wrapped,["settings.editor.highlight-current-line"]).TryGetProperty("sync",out _),"exclude sync");
+    Check(PortableSettings.Normalize(id,chosen,false,out _).GetRawText()==chosen.GetRawText(),"legacy Search format");
+    Check(PortableSettings.BackupKeys(PortableSettings.Normalize(id,Parse("""{"sync":{"theme":"auto"}}"""),true,out _)).Single()=="sync.theme","sync only");
+    void Reject(string text,bool allow=true)
+    {
+        try { PortableSettings.Normalize(id,Parse(text),allow,out _); }
+        catch(InvalidDataException){Check(true,text);return;}
+        throw new Exception("Unexpected import: "+text);
+    }
+    var theme = PortableSettings.Normalize(id,Parse("""{"theme":{"mode":1,"engine":"dynamicTheme","lightSchemeTextColor":"#ABC123","darkSchemeTextColor":"url(bad)","stylesheet":"private"},"mode":1,"siteList":["private"]}"""),true,out int omissions);
+    Check(omissions==4 && !theme.GetRawText().Contains("private"),"exclude CSS, site list and unrelated mode");
+    Check(PortableSettings.BackupKeys(theme).SequenceEqual(["theme.mode","theme.engine","theme.lightSchemeTextColor"]),"theme-specific names");
+    Reject("""{"theme":{"engine":"unrecognized","mode":2,"darkSchemeBackgroundColor":"#zzzzzz"}}""");
+    var controls = PortableSettings.Normalize(id,Parse("""{"settings":{"Theme":{"styleSystemControls":false,"selectionColor":"auto","scrollbarColor":"#Ab1384"}}}"""),true,out _);
+    Check(PortableSettings.BackupKeys(controls).SequenceEqual(["settings.Theme.styleSystemControls","settings.Theme.selectionColor","settings.Theme.scrollbarColor"]),"nested control colors");
+    Reject("""{"selectionColor":"auto","styleSystemControls":true,"scrollbarColor":"#000000"}""");
+    Reject("""{"theme":{"styleSystemControls":"true","scrollbarColor":"url(bad)","selectionColor":"#xyzxyz"}}""");
+    Reject("""{"theme":{"lightSchemeTextColor":"auto","darkSchemeTextColor":""}}""");
+    var unavailable = PortableSettings.Normalize(id,Parse("""{"extensionId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","preferences":{"theme":"light"},"syncUnavailable":true}"""),false,out _);
+    Check(unavailable.GetProperty("syncUnavailable").GetBoolean(),"retain unavailable sync warning");
+    Reject(raw.GetRawText(),false);
+    Reject("""{"extensionId":"other","preferences":{"theme":"dark"}}""");
+    Reject("""{"local":{"theme":true,"theme":false}}""");
+    Reject("""{"local":{"theme":"light"},"local":{"theme":"dark"}}""");
+    Reject("""{"theme":[1,2],"__proto__":{"theme":true}}""");
+    Reject("""{"sync":[],"local":{"enabled":false}}""");
+    Reject("""{"theme":1e999}""");
+    Reject("""{"layout":{"theme":{"ui":{"options":{"settings":{"theme":"dark"}}}}}}""");
+    var encoded = PortableSettings.Normalize(id,Parse("""{"settings":"{\"theme\":\"dark\",\"private\":\"secret\",\"fontSize\":12}"}"""),true,out _);
+    var filtered = PortableSettings.Select(encoded,["settings.theme"]);
+    Check(!encoded.GetRawText().Contains("secret") && PortableSettings.BackupKeys(filtered).Single()=="settings.theme","encoded group filtered");
+    Check(Parse(filtered.GetProperty("preferences").GetProperty("settings").GetString()!).GetProperty("theme").GetString()=="dark","encoded roundtrip");
+    var lib = new Library();
+    lib.ExtensionShortcuts[id]=4;
+    var copy=System.Text.Json.JsonSerializer.Deserialize<Library>(System.Text.Json.JsonSerializer.Serialize(lib))!;
+    Check(copy.ExtensionShortcuts[id]==4 && new Library().ExtensionShortcuts.Count==0,"shortcut profile isolation");
 }
 {
     string Entry(int v,bool draft=false) => System.Text.Json.JsonSerializer.Serialize(new {
@@ -42,6 +142,7 @@ Check(Webmail.Compose("https://site.invalid","Gmail")==null && Webmail.Compose("
 Check(new Session{Tabs=[new Page{Draft=true}]}.Snapshot(null).Tabs.Count==0,"Draft excluded from restore");
 Check(!Transfer.Spaces([new Page{Draft=true,Url="https://example.org/compose?body=Confidential"}]).Contains("Confidential"),"Draft excluded from export");
 string Resolve(string s) => Address.Resolve(s, Address.Engines[0]);
+AddressEdges.Run(Check);
 foreach(var routePath in new[]{"settings/privacy","bookmarks","history","downloads"}) Check(Address.Internal("search://"+routePath)!=null,"Internal page "+routePath);
 foreach(var routePath in new[]{"https://history","search://external","search://other@settings","search://settings:80/"}) Check(Address.Internal(routePath)==null,"Unrecognized page "+routePath);
 Check(Resolve("example.org") == "https://example.org/", "domain");
@@ -76,6 +177,21 @@ Check(!Session.ValidDividers([.4,.41],3) && !Session.ValidDividers([double.NaN],
 Check(state.Windows[0].Selected == 1 && s1.Snapshot(secret).Selected == 0, "private selection");
 state.Profiles["Default"].For("example.org").Hidden.Add("#banner");
 state.Profiles["Other"] = new();
+{
+    Dictionary<string,string> routes45=new() { ["example.org"]="Office",["docs.example.org"]="Reading" };
+    string? Resolve45(string url) => Address.RouteLink(url,routes45,["Office","Reading"]);
+    const string wrapper="https://nam01.safelinks.protection.outlook.com/?url=";
+    const string inside="https%3A%2F%2Fdocs.example.org%2Fnotes";
+    Check(Resolve45(wrapper+inside)=="Reading","Outlook Safe Links nested route");
+    Check(Resolve45("https://statics.teams.cdn.office.net/path/atp-safelinks.html?url="+inside)=="Reading","Teams wrapper");
+    Check(Resolve45("https://safelinks.protection.outlook.com.fake/?url="+inside)==null,"Reject fake wrapper");
+    foreach(string test in new[]{inside+"&URL="+inside,inside+"&%75rl=", "https://a@example.org", "https://example.org%5C@other.test", "http://%40example.org", "javascript:alert(1)"})
+        Check(Resolve45(wrapper+test)==null,"Unclear destination ignored "+test);
+    var opts=new State{SpaceNameAboveTabs=true,CollapseSpacePins=true,SmoothSpeed=true,FloatOnScroll=true};
+    var loaded45=new State();
+    Transfer.Apply(Transfer.Settings(opts,new Session()),loaded45,new Session());
+    Check(loaded45.SpaceNameAboveTabs && loaded45.CollapseSpacePins && loaded45.SmoothSpeed && loaded45.FloatOnScroll,"Portable video and space settings");
+}
 var path = Path.GetTempFileName();
 try
 {
@@ -106,6 +222,16 @@ try
         win.MovePinFolder(FolderKey.Of(a),loose);
         Check(win.Tabs[5]==a && win.Tabs[6]==b && loose.Group=="","Move past loose listed pin");
     }
+    {
+        var temp=path+".tmp";
+        state.Profiles["Default"].FoldedSpaces.Add("Work");
+        state.Save(temp);
+        File.WriteAllText(path,"{}");
+        Check(State.Load(path).Profiles["Default"].FoldedSpaces.Contains("Work"),"Recover incomplete session");
+        File.WriteAllText(path,"""{"SessionFormat":2,"Windows":[],"Profiles":{}}""");
+        try { State.Load(path); throw new Exception("Read unsupported session"); } catch(NotSupportedException) { Check(true,"Reject newer session"); }
+        File.Delete(temp);
+    }
     state.Windows[0].SideIcons=true;
     var writing=state.SaveAsync(path);
     state.Windows[0].SideIcons=false;
@@ -128,6 +254,24 @@ try
     var watch = Stopwatch.StartNew();
     for (int i = 0; i < 50; i++) Check(State.Load(path).Windows[0].Tabs.Count == 1004, "bulk restore");
     Console.WriteLine($"1004 tabs · mean model load {watch.Elapsed.TotalMilliseconds / 50:F2} ms");
+    foreach(int n in new[]{50,100,500})
+    {
+        var window = new Session();
+        for(int j=0;j<n;j++) window.Tabs.Add(new Page{Url=$"https://example.test/{j}",Pinned=j<2});
+        window.Tabs.Add(new Page{Url="https://private.test/",Private=true});
+        state.Windows=[window.Snapshot(window.Tabs[n-1])];
+        state.Save(path);
+        File.Move(path,path+".tmp");
+        try
+        {
+            var recovered=State.Load(path).Windows.Single().Tabs;
+            Check(recovered.Count==n && recovered[0].Pinned && recovered[1].Pinned,"temporary recovery count");
+            Check(recovered.Select(t=>t.Url).SequenceEqual(window.Tabs.Take(n).Select(t=>t.Url)),"private exclusion and order");
+            File.WriteAllText(path,"{\"Windows\":[");
+            Check(State.Load(path).Windows.Single().Tabs.Count==n,"truncated session fallback");
+        }
+        finally { File.Delete(path+".tmp"); }
+    }
 }
 finally { File.Delete(path); }
 var json = Transfer.Spaces([p1, p2, secret]);
@@ -177,7 +321,7 @@ try
         var (id, bytes) = CrxFixture.Make(ec);
         var package = StorePackage.Prepare(bytes, id, fixtureRoot.FullName);
         Check(package.Name == "Search fixture" && package.Version == "1.0", "verified metadata");
-        Check(package.Permissions.Length == 4 && package.Permissions.Contains("contextMenus") && package.Permissions.Contains("sidePanel") && package.Permissions.Contains("storage"), "permissions");
+        Check(package.Permissions.Length == 5 && package.Permissions.Contains("tts") && package.Permissions.Contains("contextMenus") && package.Permissions.Contains("sidePanel") && package.Permissions.Contains("storage"), "permissions");
         Check(File.Exists(Path.Combine(package.DirectoryPath, "content.js")) && !Directory.Exists(Path.Combine(package.DirectoryPath, "_metadata")), "file layout");
         Refuse(sample, bytes, "wrong id");
         Refuse(id, bytes[..15], "truncated header");
@@ -312,5 +456,32 @@ ImportTests.Run(Check);
     Check(Find("gti").Length==0 && Find("hidden").Length==0 && Find("elsewhere").Length==0,"Short words and isolation");
     activePage.Private=true;
     Check(Find("exact").Length==0 && Find("issues").Length==0 && Find("hidden").Length==1,"Private search");
+}
+{
+    var activePage=new Page();
+    var win=new Session{Tabs=[activePage]};
+    var library=new Library();
+    foreach(var host in new[]{"\u0430pple.test","xn--pple-43d.test","shop.bücher.test"})
+    {
+        string expected=host.StartsWith("shop.")?"shop.xn--bcher-kva.test":"xn--pple-43d.test";
+        var tab=new Page{Title="Trusted brand",Url=$"https://{host}/path?x=1#section"};
+        win.Tabs.Add(tab);
+        AddressResult Result()=>AddressResult.Find("Trusted",win,activePage,library).Single();
+        var hit=Result();
+        Check(hit.ToString()==expected && hit.Detail=="Switch to Tab","IDN visible on tab suggestion");
+        Check(hit.Tab==tab && hit.Link.Url==tab.Url,"IDN destination intact");
+        win.Tabs.Remove(tab);
+        var entry=new Link(tab.Title,tab.Url){Visits=20};
+        library.Bookmarks.Add(entry);
+        Check(Result().Detail==expected,"IDN bookmark detail");
+        library.Bookmarks.Clear();
+        library.History.Add(entry);
+        Check(Result().Detail==expected,"IDN history detail");
+        Check(new FrequentSites().Match(expected[..1],library,false)==null,"No automatic IDN completion");
+        library.History.Clear();
+    }
+    var ascii=new Page{Title="Ordinary tab",Url="https://prefix-xn--label.test/"};
+    win.Tabs.Add(ascii);
+    Check(AddressResult.Find("Ordinary",win,activePage,library).Single().ToString()==ascii.Title,"ASCII title preserved");
 }
 Console.WriteLine($"{count} assertions passed");

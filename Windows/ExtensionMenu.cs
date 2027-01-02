@@ -9,8 +9,21 @@ partial class Browser
     Page? popupTab;
     string? popupAddress;
 
+    Page? actionOwner;
+    string? actionUrl;
     void CheckPopupTab()
     {
+        if (actionOwner != null && (current != actionOwner || current.Url != actionUrl))
+        {
+            actionOwner = null;
+            actionUrl = null;
+            foreach (var button in pinKeys)
+            {
+                inactiveActions.Remove(button);
+                tip.SetToolTip(button,button.AccessibleName);
+                SetPinBadge(button,null,default,default);
+            }
+        }
         if (extensionPopup != null && (current != popupTab || current.Private || current.Url != popupAddress))
             extensionPopup.Close();
     }
@@ -76,7 +89,11 @@ partial class Browser
         }
         var area = Screen.FromControl(anchor).WorkingArea;
         var lite = !settings && id == LiteId && page.AbsolutePath == "/popup.html";
-        var size = new Size(Math.Min(Px(side ? 390 : settings ? 950 : lite ? 280 : 410), area.Width - Px(36)), Math.Min(Px(settings ? 680 : lite ? 300 : 535), area.Height - Px(84)));
+        var owner = library;
+        var saved = settings || side ? null : owner.PopupSizes.GetValueOrDefault(id);
+        var size = settings || side
+            ? new Size(Math.Min(Px(side ? 390 : 950), area.Width - Px(36)), Math.Min(Px(680), area.Height - Px(84)))
+            : PopupGeometry.Fit(saved?.Width ?? (lite ? 280 : 360), saved?.Height ?? (lite ? 300 : 240), area, anchor.DeviceDpi);
         var host = new Form
         {
             Text = extension.Name,
@@ -89,7 +106,7 @@ partial class Browser
         };
         var point = anchor == this ? Cursor.Position : anchor.PointToScreen(new Point(anchor.Width, anchor.Height));
         host.Location = settings ? new Point(area.Left + (area.Width - host.Width) / 2, area.Top + (area.Height - host.Height) / 2) :
-            new Point(Math.Clamp(point.X - host.Width, area.Left, Math.Max(area.Left, area.Right - host.Width)), Math.Clamp(point.Y + Px(4), area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+            PopupGeometry.Anchor(area,host.Size,point.X,point.Y + Px(4));
         if (side)
         {
             host.Height = Math.Min(Height, area.Height);
@@ -112,6 +129,29 @@ partial class Browser
             popupAddress = null;
         };
         host.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) host.Close(); };
+        // Keep the declared panel out of sight until the action has been checked.
+        if (!settings && !lite) host.Opacity=0;
+        bool manual = saved?.Manual == true, dragging = false;
+        int generation = 0;
+        void Remember(PopupSize value)
+        {
+            if (owner.PopupSizes.GetValueOrDefault(id) == value) return;
+            owner.PopupSizes[id] = value;
+            Program.Dirty = true;
+        }
+        if (!settings && !side)
+        {
+            Size before = default;
+            host.ResizeBegin += (_,_) => { dragging = true; before = host.ClientSize; };
+            host.ResizeEnd += (_,_) =>
+            {
+                dragging = false;
+                if (before == host.ClientSize || host.WindowState != FormWindowState.Normal) return;
+                manual = true;
+                int Logical(int n) => (int)Math.Round(n * 96d / host.DeviceDpi);
+                Remember(new PopupSize(Logical(host.ClientSize.Width), Logical(host.ClientSize.Height), true));
+            };
+        }
         host.Show(this);
         try
         {
@@ -134,78 +174,98 @@ partial class Browser
             if (!settings) host.Deactivate += (_, _) => { if (!host.IsDisposed) host.BeginInvoke(() => { if (!host.IsDisposed && !host.ContainsFocus) host.Close(); }); };
             if (!settings)
             {
+                bool measured = false, grew = false;
+                async Task FitOverflow()
+                {
+                    // At most one late adjustment per document. Viewport-relative
+                    // layouts can otherwise keep growing in response to a resize.
+                    if (!measured || manual || dragging || grew) return;
+                    grew = true;
+                    await Measure(true);
+                }
                 if (!lite)
                 {
                     try
                     {
-                        var info = await ExtensionValue(view.CoreWebView2,id,"""
-                            const action = chrome.action ?? chrome.browserAction;
-                            const read = async key => {
-                                try { return (await action?.[key]?.({})) || ''; } catch { return ''; }
-                            };
-                            return {popup:await read('getPopup'), title:await read('getTitle'), badge:await read('getBadgeText'),background:await read('getBadgeBackgroundColor')};
-                            """);
+                        var url = source?.Source;
+                        var unique = url == popupAddress && !session.Tabs.Any(t=>t!=popupTab && !t.Private && t.Url==url) &&
+                            !Program.Open.Any(window => window!=this &&
+                            !window.IsDisposed && window.session.Profile.Equals(name,StringComparison.OrdinalIgnoreCase) &&
+                            window.session.Tabs.Any(t=>t!=popupTab && !t.Private && t.Url==url));
+                        var tabId = unique
+                            ? await ActionTab(view.CoreWebView2,id,url) : null;
+                        if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
+                        var readAction = ReadAction(tabId);
+                        var info = await ExtensionValue(view.CoreWebView2,id,readAction);
                         if (host.IsDisposed || !SameProfile(name)) return;
-                        var title = info.GetProperty("title").GetString()?.Trim();
-                        var badge = info.GetProperty("badge").GetString();
-                        if (title is { Length: >0 and <=128 } && !title.Any(char.IsControl))
-                            host.Text = title == extension.Name ? title : extension.Name+" · "+title;
-                        if (pinKeys.FirstOrDefault(b=>Equals(b.Tag,id)) is {} pin)
+                        actionOwner = current;
+                        actionUrl = current.Url;
+                        if (!ShowAction(host,id,extension.Name,info)) return;
+                        if (info.GetProperty("popup").GetString() is {} path &&
+                            ActionTarget(id,path) is {} updated && updated != page)
                         {
-                            tip.SetToolTip(pin,host.Text);
-                            SetPinBadge(pin,badge,info.GetProperty("background"));
-                        }
-                        var popup = info.GetProperty("popup");
-                        if (!host.IsDisposed && !string.IsNullOrWhiteSpace(popup.GetString()) &&
-                            Uri.TryCreate(new Uri($"chrome-extension://{id}/"),popup.GetString(),out var updated) &&
-                            updated != page && ExtensionPages.Owns(updated,id))
-                        {
-                            var core = view.CoreWebView2;
-                            var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                            void Loaded(object? sender,CoreWebView2NavigationCompletedEventArgs e) => ready.TrySetResult(e.IsSuccess);
-                            core.NavigationCompleted += Loaded;
-                            try
+                            if (!await NavigateAction(host,view.CoreWebView2,updated))
                             {
-                                core.Navigate(updated.AbsoluteUri);
-                                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(8)) || host.IsDisposed) return;
+                                if (!host.IsDisposed) host.Close();
+                                return;
                             }
-                            finally { if (!host.IsDisposed) core.NavigationCompleted -= Loaded; }
                         }
+                        if (host.IsDisposed || extensionPopup!=host || !SameProfile(name)) return;
+                        WatchAction(host,view.CoreWebView2,name,id,extension.Name,info,FitOverflow,readAction);
                     }
                     catch (Exception) when (!host.IsDisposed) { /* Keep the declared popup on older runtimes. */ }
                 }
+                if (host.IsDisposed) return;
+                if (!lite) host.Opacity=1;
                 if (lite) await LitePanel(view.CoreWebView2, page, source);
                 if (host.IsDisposed) return;
-                var resized = false;
-                host.ResizeBegin += (_, _) => resized = true;
-                for (int attempt = 0; attempt < (lite ? 12 : 1); attempt++)
+                async Task Measure(bool growOnly = false)
                 {
-                    if (attempt > 0) await Task.Delay(120);
-                    if (host.IsDisposed || resized) return;
-                    // Keep the popup inside its monitor. Measure only layout dimensions
-                    // and leave a resizable window for asynchronous content.
-                    var raw = await view.CoreWebView2.ExecuteScriptAsync("""
-                        (()=>{const body=document.body;if(!body)return null;
-                        const main=body.querySelector(':scope > main:only-of-type');
-                        if (main && location.hostname==='ddkjiahejlhfcafbddmgiahcphecmpfh') {
-                            if (body.classList.contains('loading') || (body.classList.contains('nodata') && !document.getElementById('search-site'))) return null;
-                            const rect=main.getBoundingClientRect();
-                            return [Math.ceil(rect.right),Math.ceil(rect.bottom)];
-                        }
-                        const r=body.getBoundingClientRect();
-                        return [Math.ceil(Math.max(body.scrollWidth,r.width)+2*r.left),
-                                Math.ceil(Math.max(body.scrollHeight,r.height)+2*r.top)]})()
-                        """);
-                    if (host.IsDisposed) return;
-                    if (System.Text.Json.JsonSerializer.Deserialize<int[]>(raw) is [var w, var h] && w > 0 && h > 0)
+                    if (!growOnly) { measured = false; grew = false; }
+                    int ticket = ++generation;
+                    for (int attempt = 0; attempt < (lite ? 12 : 1); attempt++)
                     {
-                        var edge = host.Right;
-                        host.ClientSize = new Size(Math.Min(area.Width - Px(36), Px(Math.Clamp(w, 260, 800))),
-                            Math.Min(area.Height - Px(84), Px(Math.Clamp(h, 150, 600))));
-                        host.Location = new Point(Math.Max(area.Left, edge - host.Width), Math.Max(area.Top, Math.Min(host.Top, area.Bottom - host.Height)));
+                        if (attempt > 0) await Task.Delay(120);
+                        if (host.IsDisposed || manual || dragging || ticket != generation) return;
+                        // Keep the popup inside its monitor. Measure only layout dimensions
+                        // and leave a resizable window for asynchronous content.
+                        var raw = await view.CoreWebView2.ExecuteScriptAsync("""
+                            (()=>{const body=document.body;if(!body)return null;
+                            const main=body.querySelector(':scope > main:only-of-type');
+                            if (main && location.hostname==='ddkjiahejlhfcafbddmgiahcphecmpfh') {
+                                if (body.classList.contains('loading') || (body.classList.contains('nodata') && !document.getElementById('search-site'))) return null;
+                                const rect=main.getBoundingClientRect();
+                                return [Math.ceil(rect.right),Math.ceil(rect.bottom)];
+                            }
+                            const r=body.getBoundingClientRect();
+                            return [Math.ceil(Math.max(body.scrollWidth,r.width)+2*r.left),
+                                    Math.ceil(Math.max(body.scrollHeight,r.height)+2*r.top)]})()
+                            """);
+                        if (host.IsDisposed || manual || dragging || ticket != generation) return;
+                        if (System.Text.Json.JsonSerializer.Deserialize<int[]>(raw) is [var w, var h] && w > 0 && h > 0)
+                        {
+                            if (growOnly)
+                            {
+                                w = Math.Max(w,(int)Math.Round(host.ClientSize.Width * 96d / host.DeviceDpi));
+                                h = Math.Max(h,(int)Math.Round(host.ClientSize.Height * 96d / host.DeviceDpi));
+                            }
+                            measured = true;
+                            var edge = host.Right;
+                            var bounds = Screen.FromControl(host).WorkingArea;
+                            host.ClientSize = PopupGeometry.Fit(w,h,bounds,host.DeviceDpi);
+                            host.Location = PopupGeometry.Anchor(bounds,host.Size,edge,host.Top);
+                            Remember(new PopupSize(Math.Clamp(w,260,800), Math.Clamp(h,150,600), false));
+                        }
+                        if (raw != "null") break;
                     }
-                    if (raw != "null") break;
                 }
+                if (!lite) view.NavigationCompleted += async (_,e) =>
+                {
+                    if (!e.IsSuccess || host.IsDisposed) return;
+                    try { await Measure(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+                };
+                await Measure();
             }
         }
         catch (Exception) { if (!host.IsDisposed) { host.Close(); throw; } }
@@ -280,6 +340,10 @@ partial class Browser
             if (pages.Popup == null && pages.Options == null && pages.Side == null) Entry(sub, "No declared panel or options", enabled: false);
             Rule(sub);
             var owner = library;
+            if (owner.PopupSizes.GetValueOrDefault(id)?.Manual == true)
+                Entry(sub, "Reset panel size", () => { owner.PopupSizes.Remove(id); Program.Dirty = true; });
+            if ((pages.Popup ?? pages.Side ?? pages.Options) != null)
+                ExtensionShortcuts(sub,owner,id,enabled);
             bool pinned = owner.ExtensionPins.ContainsKey(id);
             Entry(sub, pinned ? "Unpin from Toolbar" : "Pin to Toolbar", () =>
             {
@@ -293,15 +357,22 @@ partial class Browser
                 Entry(sub, "Move right", () => MoveExtensionPin(owner, id, 1), enabled: owner.ExtensionPins.Keys.Last() != id);
             }
             Rule(sub);
+            if (enabled) Entry(sub, "Restart extension…", () => ExtensionTask(async () =>
+            {
+                if (!SameProfile(name) || !ext.IsEnabled) return;
+                if (!Confirm($"Restart {ext.Name} in this profile? Its panels and options will close in all windows of this profile. Save any edits first.")) return;
+                if (SameProfile(name)) await RestartExtension(profile,ext);
+            }));
             Entry(sub, enabled ? "Disable in this profile" : "Enable in this profile", () => ExtensionTask(async () =>
             {
                 await ext.EnableAsync(!enabled); ClosePanels(name, id);
+                if (enabled) { owner.ExtensionShortcuts.Remove(id); Program.Dirty=true; }
             }));
             Entry(sub, "Remove…", () => ExtensionTask(async () =>
             {
                 if (await RemoveExtension(profile, ext))
                 {
-                    owner.ExtensionFolders.Remove(id); owner.ExtensionPins.Remove(id);
+                    owner.PopupSizes.Remove(id); owner.ExtensionFolders.Remove(id); owner.ExtensionPins.Remove(id); owner.ExtensionShortcuts.Remove(id);
                     ClosePanels(name, id); RefreshExtensionBars();
                 }
             }));
@@ -328,10 +399,40 @@ partial class Browser
         else menu.Show(anchor, new Point(anchor.Width, anchor.Height), ToolStripDropDownDirection.BelowLeft);
         return menu;
     }
+    static readonly HashSet<(string Profile,string Id)> restartingExtensions = [];
+    static async Task RestartExtension(CoreWebView2Profile profile, CoreWebView2BrowserExtension extension)
+    {
+        var key = (profile.ProfileName,extension.Id);
+        if (!extension.IsEnabled || !restartingExtensions.Add(key)) return;
+        try
+        {
+            ClosePanels(key.ProfileName,key.Id);
+            await extension.EnableAsync(false);
+            try { await extension.EnableAsync(true); }
+            catch (Exception error)
+            {
+                var current = (await profile.GetBrowserExtensionsAsync()).FirstOrDefault(e=>e.Id==key.Id);
+                if (current==null) throw;
+                if (!current.IsEnabled)
+                {
+                    try { await current.EnableAsync(true); }
+                    catch { throw new IOException("Restart failed. Open Extensions and choose Enable in this profile.",error); }
+                }
+            }
+        }
+        finally { restartingExtensions.Remove(key); }
+    }
+
     static void ClosePanels(string name, string id)
     {
         foreach (var browser in Program.Open.ToArray())
         {
+            if (browser.SameProfile(name) && browser.pinKeys.FirstOrDefault(pin=>Equals(pin.Tag,id)) is {} button)
+            {
+                browser.inactiveActions.Remove(button);
+                browser.SetPinBadge(button,null,default,default);
+                browser.tip.SetToolTip(button,button.AccessibleName);
+            }
             if (browser.extensionWindows.TryGetValue((name, id, false, false), out var panel)) panel.Close();
             if (browser.extensionWindows.TryGetValue((name, id, true, false), out var options)) options.Close();
             if (browser.extensionWindows.TryGetValue((name, id, true, true), out var side)) side.Close();

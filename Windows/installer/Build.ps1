@@ -28,23 +28,83 @@ function Invoke-SetupTest([string]$File) {
 }
 # Pin the published baseline and verify it before invoking it on the disposable runner.
 $old = "$PWD\baseline.exe"
-Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.43/Search-Setup-x64.exe' -OutFile $old
-if ((Get-FileHash $old).Hash -ne 'e24128f8d00965d1756b9dafcf526ad8b4c67c1ec95c78c7ef144f7d5e877be6') { throw 'Unexpected baseline' }
+Invoke-WebRequest -Uri 'https://github.com/hc6q/Search-Win/releases/download/windows-v0.1.0-alpha.62/Search-Setup-x64.exe' -OutFile $old
+if ((Get-FileHash $old).Hash -ne '46090965db21e21fdd51d43603741f263c3ee6639b3a5295435b11c043e38751') { throw 'Unexpected baseline' }
 Invoke-SetupTest $old
-$previous = Start-Process "$dest\Search.exe" -ArgumentList 'https://example.org/' -PassThru
-if (!$previous.WaitForInputIdle(15000)) { throw 'Baseline launch failed' }
-Start-Sleep -Seconds 4
-$previous.Refresh()
-if (!$previous.CloseMainWindow() -or !$previous.WaitForExit(15000)) { throw 'Baseline close failed' }
+# Seed only the clean, disposable profile checked above. A changed title proves
+# the renderer actually loaded the document after the upgrade.
 $state = "$profileDir\session.json"
-if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Baseline tab missing' }
+$pages = 0..2 | ForEach-Object { Join-Path $profileDir "pane-$_.html" }
+function Write-Panes([string]$phase) {
+    foreach ($i in 0..2) {
+        Set-Content $pages[$i] "<title>loading</title><script>document.title='$phase-$i'</script>" -Encoding utf8
+    }
+}
+function Assert-Panes([Diagnostics.Process]$app, [string]$phase) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        Start-Sleep -Milliseconds 350
+        $app.Refresh()
+        if ($app.HasExited) { throw "Process exited during $phase" }
+        $window = (Get-Content $state -Raw | ConvertFrom-Json -AsHashtable).Windows[0]
+        if (($window.Tabs.Title -join ',') -eq "$phase-0,$phase-1,$phase-2,Background") { break }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (($window.Tabs.Title -join ',') -ne "$phase-0,$phase-1,$phase-2,Background") {
+        throw "Pane titles during $phase were $($window.Tabs.Title -join ',')"
+    }
+    if ($window.Selected -ne 1 -or ($window.SplitTabs -join ',') -ne '0,1,2' -or
+        $window.Dividers.Count -ne 2 -or [Math]::Abs($window.Dividers[0] - 0.3) -gt 0.001 -or
+        [Math]::Abs($window.Dividers[1] - 0.7) -gt 0.001 -or !$window.Tabs[0].Pinned -or
+        !$window.Tabs[2].Muted -or $window.Tabs[3].Url -ne 'https://example.org/') {
+        throw "Split state changed during $phase"
+    }
+    Write-Host "Three rendered panes, active tab, dividers, pin, mute and background tab OK ($phase)"
+}
+Write-Panes 'before'
+$tabs = @(foreach ($i in 0..2) {
+    @{ Url=([Uri]$pages[$i]).AbsoluteUri; Pinned=($i -eq 0); Muted=($i -eq 2) }
+})
+$tabs += @{ Url='https://example.org/'; Title='Background' }
+@{ SessionFormat=1; Profiles=@{Default=@{}}; Windows=@(@{
+    Tabs=$tabs; Selected=1; SplitTabs=@(0,1,2); Dividers=@(0.3,0.7)
+}) } | ConvertTo-Json -Depth 10 | Set-Content $state -Encoding utf8
+$previous = Start-Process "$dest\Search.exe" -PassThru
+if (!$previous.WaitForInputIdle(15000)) { throw 'Baseline launch failed' }
+Assert-Panes $previous 'before'
+if (!$previous.CloseMainWindow() -or !$previous.WaitForExit(15000)) { throw 'Baseline close failed' }
+Write-Panes 'after'
 $setup = Start-Process "$PWD\Search-Setup-x64.exe" -ArgumentList '/SILENT /NORESTART /SP- /SEARCHUPDATE=1' -PassThru
 if (!$setup.WaitForExit(90000) -or $setup.ExitCode) { throw 'Update failed' }
 Start-Sleep -Seconds 5
 $updated = Get-Process Search | Where-Object { $_.Path -eq "$dest\Search.exe" }
+Assert-Panes $updated 'after'
 if (!$updated.MainWindowHandle -or !$updated.CloseMainWindow() -or !$updated.WaitForExit(15000)) { throw 'Automatic relaunch failed' }
 if (!(Select-String -Path $state -SimpleMatch 'example.org' -Quiet)) { throw 'Updated tab missing' }
-Write-Host 'Upgrade from Alpha 43, automatic relaunch and restored tab OK'
+Write-Host 'Upgrade from Alpha 62, automatic relaunch and restored tab OK'
+# Use only the disposable fixture. Never package the fault-injection build.
+dotnet build "$PSScriptRoot/../Search.csproj" -c Debug -p:DefineConstants=SMOKE
+if ($LASTEXITCODE) { throw 'Recovery test build failed' }
+foreach ($mode in 'upgrade','upgrade-manual') {
+    $env:SEARCH_RECOVERY_TEST = [guid]::NewGuid().ToString('N')
+    try {
+        $root = Join-Path ([IO.Path]::GetTempPath()) "SearchTest-$env:SEARCH_RECOVERY_TEST"
+        New-Item $root -ItemType Directory | Out-Null
+        Copy-Item $state "$root/session.json"
+        Write-Panes 'retry'
+        $test = Start-Process "$PSScriptRoot/../bin/Debug/net8.0-windows/win-x64/Search.exe" -ArgumentList $mode -PassThru
+        if (!$test.WaitForExit(45000) -or $test.ExitCode -ne 0 -or (Get-Content "$root/verified") -ne $mode) {
+            if (Test-Path failure.log) { Get-Content failure.log }
+            throw 'Upgraded split recovery failed'
+        }
+        if ($mode -eq 'upgrade') {
+            Write-Host 'Upgraded snapshot E_ABORT before controller and after scripts, attempts 2/2/1, selection and layout OK'
+        } else {
+            Write-Host 'Upgraded snapshot repeated E_ABORT, manual retry 1/3/1, both neighbor documents preserved OK'
+        }
+    } finally {
+        Remove-Item Env:SEARCH_RECOVERY_TEST
+    }
+}
 foreach ($phase in @('Reinstall')) {
     Invoke-SetupTest "$PWD\Search-Setup-x64.exe"
     if (!(Test-Path $link)) { throw 'Start menu shortcut not found' }
@@ -71,6 +131,9 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public class DropInput {
+    [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, IntPtr title);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out System.Drawing.Rectangle bounds);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, int msg, int key, int point);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out System.Drawing.Rectangle rect);
 }
@@ -108,6 +171,25 @@ function Test-InteractivePrompt([bool]$Confirm) {
     }
     if (!$prompt.WaitForExit(10000)) { throw 'Prompt timeout' }
     Write-Host "Drop returned $($prompt.ExitCode)"
+    if ($Confirm) {
+        Add-Type -AssemblyName System.Drawing
+        for ($i=0; $i -lt 100 -and !$process.HasExited; $i++) {
+            Start-Sleep -Milliseconds 40
+            $wizard = [DropInput]::FindWindow('TWizardForm',[IntPtr]::Zero)
+            if (![DropInput]::IsWindowVisible($wizard)) { continue }
+            $bounds = [Drawing.Rectangle]::Empty
+            if (![DropInput]::GetWindowRect($wizard,[ref]$bounds)) { continue }
+            # Native RECT stores right and bottom in the last two fields.
+            $image = [Drawing.Bitmap]::new(($bounds.Width-$bounds.X),($bounds.Height-$bounds.Y))
+            $g = [Drawing.Graphics]::FromImage($image)
+            Start-Sleep -Milliseconds 280
+            $g.CopyFromScreen($bounds.Location,[Drawing.Point]::Empty,$image.Size)
+            $image.Save("$PWD/progress.png",[Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose()
+            $image.Dispose()
+            break
+        }
+    }
     if (!$process.WaitForExit(45000)) {
         Get-Content $log -Tail 22
         Get-Process | Where-Object MainWindowTitle | Select-Object ProcessName, MainWindowTitle | Out-Host

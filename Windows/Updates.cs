@@ -115,7 +115,7 @@ static class Updates
             if(!manual || ready is not { } update || Program.Open.Count==0) return;
             bool installed=File.Exists(Path.Combine(AppContext.BaseDirectory,"unins000.exe"));
             bool pt=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="pt";
-            using var prompt=new DropWindow(update.Release.Alpha,true,!installed,pt,Program.MotionEnabled);
+            using var prompt=new DropWindow(update.Release.Alpha,true,!installed,pt,Program.MotionEnabled,Program.Data.Theme);
             if(prompt.ShowDialog(Program.Open[0])!=DialogResult.OK) return;
             var file=Open(update.Path);
             try
@@ -150,7 +150,7 @@ static class Updates
         {
             try
             {
-                Process.Start(new ProcessStartInfo(locked.Name,"/SILENT /NORESTART /SP- /SEARCHUPDATE=1")
+                Process.Start(new ProcessStartInfo(locked.Name,"/SILENT /NORESTART /SP- /SEARCHUPDATE=1 /SEARCHTHEME="+(Program.Data.Theme=="Escuro" ? "dark" : Program.Data.Theme=="Claro" ? "light" : "system"))
                     {UseShellExecute=false,WorkingDirectory=Folder});
             }
             catch(Exception ex){MessageBox.Show(ex.Message,"Search · Could not launch installer");}

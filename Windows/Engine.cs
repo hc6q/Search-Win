@@ -36,17 +36,28 @@ partial class Browser
         }
     }
 
-    async Task ShowPage(Page p, Page? opener = null, CoreWebView2NewWindowRequestedEventArgs? popup = null)
+    async Task ShowPage(Page p, Page? opener = null, CoreWebView2NewWindowRequestedEventArgs? popup = null, bool canRetry=true)
     {
         if (live.TryGetValue(p, out var old)) { old.View.Focus(); return; }
         var view = new WebView2 { DefaultBackgroundColor = paper, AllowExternalDrop = false };
         var l = live[p] = new Live { View = view, Opener = opener };
         stage.Controls.Add(view);
         Arrange();
+        var engine=Program.Engine;
+        bool handedOff=false;
         try
         {
-            var env = await Program.Engine.Value;
+            var env = await engine.Value;
             if (view.IsDisposed) return;
+            if(opener!=null && live.GetValueOrDefault(opener)?.Core==null)
+            {
+                live.Remove(p);
+                view.Dispose();
+                return;
+            }
+#if SMOKE
+            TestInitialization?.Invoke(p);
+#endif
             var options = env.CreateCoreWebView2ControllerOptions();
             options.ProfileName = opener != null ? live[opener].Core!.Profile.ProfileName : p.Private ? "Private" + Guid.NewGuid().ToString("N") : p.Profile;
             options.IsInPrivateModeEnabled = p.Private;
@@ -66,11 +77,14 @@ partial class Browser
             };
             c.Settings.AreHostObjectsAllowed = false;
             c.Settings.IsBuiltInErrorPageEnabled = false;
+            GuardResubmission(p,l,c,env);
             string requested = "";
+            bool plainGet = false;
+            int redirects = 0;
             view.ZoomFactorChanged += (_, _) => { p.Zoom = view.ZoomFactor; Program.Dirty = true; };
             view.GotFocus += (_, _) =>
             {
-                if (panes.Contains(p) && p != current) { current = p; DismissAddress(); Arrange(); Changed(); }
+                if (panes.Contains(p) && p != current) { LeaveDocumentFullscreen(); current = p; DismissAddress(); Arrange(); Changed(); }
             };
             view.KeyDown += (_, e) =>
             {
@@ -120,8 +134,18 @@ partial class Browser
                     return;
                 }
                 if (!Allowed(e.Uri)) { e.Cancel = true; return; }
+                // Consume the exact browser-issued GET once. Redirects, form
+                // submissions and page-initiated navigations never inherit it.
+                redirects = e.IsRedirected && e.NavigationId==l.Navigation ? redirects+1 : 0;
+                plainGet=!e.IsRedirected && l.PendingGet==e.Uri;
+                l.PendingGet=null;
                 requested = e.Uri;
-                l.Failure?.Dispose(); l.Failure = null;
+                if (l.Failure is { } failed)
+                {
+                    l.Failure = null;
+                    Arrange();
+                    failed.Dispose();
+                }
                 restoreY = e.Uri == p.Url ? p.ScrollY : 0;
                 if (p == picking) picking = null;
                 l.Navigation = e.NavigationId; l.Loading = true; l.Reading = false; tabs.RedrawPage(p);
@@ -195,12 +219,24 @@ partial class Browser
                 if (l.Navigation == e.NavigationId && !view.IsDisposed)
                 {
                     l.Loading = false; tabs.RedrawPage(p);
-                    if (!e.IsSuccess && !l.Preview && Address.Web(requested) && e.HttpStatusCode == 0 &&
+                    // Chromium stops at 20 hops. WebView2 can report this as an
+                    // abort, just like a download or a 204 with no new document.
+                    if (!e.IsSuccess && !l.Preview && Address.Web(requested) &&
+                        (e.WebErrorStatus == CoreWebView2WebErrorStatus.RedirectFailed ||
+                        (redirects >= 19 && e.WebErrorStatus == CoreWebView2WebErrorStatus.ConnectionAborted &&
+                         c.Source == requested)))
+                        ShowConnectionError(p,l,requested,CoreWebView2WebErrorStatus.RedirectFailed);
+                    else if (!e.IsSuccess && !l.Preview && Address.Web(requested) && e.HttpStatusCode == 0 &&
                         // WebView2 also reports ConnectionAborted for a superseded URL or download.
                         e.WebErrorStatus is not (CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted or
                             CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired or
                             CoreWebView2WebErrorStatus.ValidProxyAuthenticationRequired))
+                    {
                         ShowConnectionError(p,l,requested,e.WebErrorStatus);
+                        if (plainGet && e.WebErrorStatus is CoreWebView2WebErrorStatus.HostNameNotResolved
+                            or CoreWebView2WebErrorStatus.ConnectionReset or CoreWebView2WebErrorStatus.Disconnected)
+                            ScheduleRetry(l,requested);
+                    }
                 }
                 if (e.IsSuccess && !p.Private && !p.Draft && Address.Web(c.Source))
                 {
@@ -290,30 +326,41 @@ partial class Browser
                     e.ResultFilePath = pick.FileName;
                     if (remember && Path.GetDirectoryName(pick.FileName) is string destination) { folders[p.Space] = destination; Program.Dirty = true; }
                 }
-                l.Downloads++;
-                bool running = true;
                 var op = e.DownloadOperation;
-                op.StateChanged += (_, _) =>
+                if (!l.Transfers.Add(op)) return;
+                op.StateChanged += ChangedDownload;
+                void ChangedDownload(object? sender,object args)
                 {
-                    bool downloading = op.State == CoreWebView2DownloadState.InProgress;
-                    if (running != downloading) l.Downloads += downloading ? 1 : -1;
-                    running = downloading;
-                };
-                if (!p.Private)
-                {
-                    op.StateChanged += (_, _) =>
+                    var state=op.State;
+                    if (state==CoreWebView2DownloadState.InProgress)
                     {
-                        if (op.State == CoreWebView2DownloadState.Completed)
-                        {
-                            data.Profiles[p.Profile].Downloads.Insert(0, new(Path.GetFileName(op.ResultFilePath), op.ResultFilePath));
-                            Program.Dirty = true;
-                        }
-                    };
+                        l.Transfers.Add(op);
+                        return;
+                    }
+                    if (state==CoreWebView2DownloadState.Interrupted)
+                    {
+                        l.Transfers.Remove(op);
+                        return;
+                    }
+                    op.StateChanged-=ChangedDownload;
+                    if (!l.Transfers.Remove(op)) return;
+                    // WebView2 can issue a second DownloadStarting on resume
+                    // and only a single completion. Compare final paths here:
+                    // concurrent downloads of the same URL can be renamed.
+                    string target=op.ResultFilePath;
+                    if (target.Length!=0)
+                        l.Transfers.RemoveWhere(other=>other.Uri==op.Uri &&
+                            string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase));
+                    if (!p.Private)
+                    {
+                        data.Profiles[p.Profile].Downloads.Insert(0,new(Path.GetFileName(target),target));
+                        Program.Dirty=true;
+                    }
                 }
             };
             c.ContainsFullScreenElementChanged += (_, _) =>
             {
-                if (current == p && full != c.ContainsFullScreenElement) FullScreen();
+                DocumentFullscreenChanged(p,c);
             };
             c.ProcessFailed += (_, e) =>
             {
@@ -357,7 +404,11 @@ partial class Browser
             if (popup == null) InstallShield(p, c, env);
             if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
+            if (!view.IsDisposed) await InstallReplacements(p,l);
             if (view.IsDisposed) return;
+#if SMOKE
+            TestAfterScripts?.Invoke(p);
+#endif
             if (popup != null && opener != null)
             {
                 if (!live.ContainsKey(opener) || !session.Tabs.Contains(p))
@@ -365,11 +416,13 @@ partial class Browser
                     ClosePage(p,false);
                     return;
                 }
-                popup.NewWindow = c;
-                InstallShield(p,c,env);
 #if SMOKE
+                // Register the local test origin before assigning the pending navigation.
                 c.SetVirtualHostNameToFolderMapping("identity.test",Path.Combine(Program.Root,"fixture"),CoreWebView2HostResourceAccessKind.DenyCors);
 #endif
+                popup.NewWindow = c;
+                handedOff=true;
+                InstallShield(p,c,env);
                 c.WindowCloseRequested += (_,_) => BeginInvoke(() =>
                 {
                     if (!live.ContainsKey(p)) return;
@@ -378,8 +431,26 @@ partial class Browser
                 });
                 if (current == opener) SelectPage(p);
             }
-            else LoadDocument(c, l, p.Url);
+            else
+            {
+                LoadDocument(c, l, p.Url);
+                handedOff=true;
+            }
             if (current == p) view.Focus();
+        }
+        catch(Exception error) when(InitializationAborted(error))
+        {
+            Program.ResetAbortedEngine(engine);
+            if(IsDisposed || Disposing || view.IsDisposed || live.GetValueOrDefault(p)!=l || handedOff) return;
+            if(popup!=null || !session.Tabs.Contains(p))
+            {
+                // Never replay a pending window.open (it may carry a POST).
+                live.Remove(p);
+                scripts.Remove(p);
+                view.Dispose();
+                return;
+            }
+            await RecoverInitialization(p,l,canRetry && l.Navigation==0);
         }
         catch (Exception e)
         {
@@ -405,6 +476,7 @@ partial class Browser
         if (current.Url != url) current.ScrollY = 0;
         current.Url = url; DismissAddress();
         if (storeButton.Visible) Arrange();
+        if(RetryInitialization(current)) { Changed(); return; }
         if (web is { } c) { active!.View.Focus(); LoadDocument(c, active, url); }
         else _ = ShowPage(current);
         Changed();
@@ -431,10 +503,14 @@ partial class Browser
         try
         {
             if (tab.Core != c) return;
-            var id = await c.AddScriptToExecuteOnDocumentCreatedAsync(DocumentRules(p));
+            var rules=DocumentRules(p);
+            var fingerprint=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(rules));
+            if (tab.InstalledRules!=null && fingerprint.AsSpan().SequenceEqual(tab.InstalledRules) && scripts.ContainsKey(p)) return;
+            var id = await c.AddScriptToExecuteOnDocumentCreatedAsync(rules);
             if (tab.Core != c) return;
             if (scripts.Remove(p,out var old)) c.RemoveScriptToExecuteOnDocumentCreated(old);
             scripts[p] = id;
+            tab.InstalledRules=fingerprint;
         }
         catch (Exception) when (tab.View.IsDisposed) { }
         finally { tab.ScriptLock.Release(); }
@@ -482,6 +558,10 @@ partial class Browser
             };
             code.Append(";").Append(Resource("fingerprint.js")).Append("(").Append(JsonSerializer.Serialize(exceptions)).Append(");");
         }
+        string[] blocked = sites.Where(pair=>pair.Value.DisablePiP).Select(pair=>pair.Key).ToArray();
+        if (blocked.Length>0 || data.FloatOnScroll)
+            code.Append(";").Append(Resource("video.js")).Append("(").Append(JsonSerializer.Serialize(blocked))
+                .Append(".includes(location.hostname),").Append(JsonSerializer.Serialize(data.FloatOnScroll)).Append(");");
         return code.ToString();
     }
     async void UpdateRules(bool reloadPage = true)

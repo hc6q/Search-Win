@@ -12,7 +12,7 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
     readonly Color outline = Surface.Gray(dark ? 80 : 204);
     readonly Color text = Surface.Gray(dark ? 241 : 28);
     readonly Color subtle = Surface.Gray(dark ? 174 : 119);
-    readonly Color focus = dark ? Color.FromArgb(28, 105, 202) : Color.FromArgb(0, 112, 233);
+    readonly Color focus = dark ? Color.FromArgb(41, 100, 186) : Color.FromArgb(24, 102, 206);
     static int U(ToolStrip? strip, int value) => (int)Math.Round(value * (strip?.DeviceDpi ?? 96) / 96d);
     static bool Lit(ToolStripItem? i) => i is { Enabled: true, Selected: true } || i is ToolStripMenuItem { Pressed: true };
     Color Ink(ToolStripItem? item) => Lit(item) ? Color.White : item?.Enabled == false ? Surface.Gray(dark ? 119 : 169) : text;
@@ -64,9 +64,13 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         var r = new Rectangle(Point.Empty, e.Item.Size);
         if (e.ToolStrip is ToolStripDropDown drop) r.Width = Math.Min(r.Width, drop.ClientSize.Width - e.Item.Bounds.Left);
-        r.Inflate(-U(e.ToolStrip, 4), 0);
+        // Keep the antialiased outline within the per-item paint clip.
+        r.Inflate(-U(e.ToolStrip, 5), -U(e.ToolStrip, 1));
         bool animate = e.ToolStrip is ToolStripDropDown && Program.MotionEnabled;
-        if (r.Width > 1) Surface.Fill(g, r, U(e.ToolStrip, 5), animate ? Highlight(e.Item) : focus);
+        if (r.Width < 2 || r.Height < 2) return;
+        using var shape = Surface.Round(new RectangleF(r.X + .5f, r.Y + .5f, r.Width - 1, r.Height - 1), U(e.ToolStrip, 7));
+        using var brush = new SolidBrush(animate ? Highlight(e.Item) : focus);
+        g.FillPath(brush, shape);
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
@@ -87,6 +91,10 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
             int size = U(e.ToolStrip, 16);
             Symbols.Draw(e.Graphics, symbol, new Rectangle(U(e.ToolStrip, 9), (e.Item.Height - size) / 2, size, size), Ink(e.Item));
         }
+        // WinForms positions the text in the unpadded content box. Align
+        // the label with the icon and keycap using the whole row instead.
+        if (e.ToolStrip is ToolStripDropDown && !shortcut)
+            e.TextRectangle = new Rectangle(e.TextRectangle.X, 0, e.TextRectangle.Width, e.Item.Height);
         e.TextColor = shortcut && !Lit(e.Item) && e.Item.Enabled ? subtle : Ink(e.Item);
         if (e.TextFont == null || e.TextDirection != ToolStripTextDirection.Horizontal || (e.Text?.Replace("&&", "").Contains('&') ?? false))
         {
@@ -96,10 +104,10 @@ sealed class MenuSurface(bool dark) : ToolStripRenderer
         {
             int pad = U(e.ToolStrip,4);
             int width = InterfaceText.Width(e.Graphics,e.Text,e.TextFont);
-            var cap = new Rectangle(e.TextRectangle.Right - width - pad, U(e.ToolStrip,3),
-                width + 2 * pad, e.Item.Height - U(e.ToolStrip,6));
+            var cap = new Rectangle(e.TextRectangle.Right - width - pad, U(e.ToolStrip,5),
+                width + 2 * pad, e.Item.Height - U(e.ToolStrip,10));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Surface.Fill(e.Graphics,cap,pad,Lit(e.Item) ? Color.FromArgb(42,Color.White) : Surface.Gray(dark ? 28 : 231));
+            Surface.Fill(e.Graphics,cap,pad,Lit(e.Item) ? Color.FromArgb(32,Color.White) : Surface.Gray(dark ? 28 : 231));
             InterfaceText.Draw(e.Graphics,e.Text,e.TextFont,cap,e.TextColor,TextFormatFlags.HorizontalCenter |
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             return;
@@ -140,7 +148,7 @@ partial class Browser
         menu.ShowItemToolTips = false;
         if (SystemInformation.HighContrast) return;
         menu.Renderer = new MenuSurface(paper.GetBrightness() < .5);
-        menu.Padding = new Padding(0, Px(5), 0, Px(5));
+        menu.Opening += (_, _) => menu.Padding = new Padding(0, Px(6), 0, Px(6));
         menu.BackColor = Surface.Gray(paper.GetBrightness() < .5 ? 43 : 248);
         Corners.Popup(menu, 11);
     }
@@ -183,7 +191,7 @@ partial class Browser
             Enabled = enabled,
             Checked = check,
             ShortcutKeyDisplayString = shortcut,
-            Padding = new Padding(Px(2), Px(3), Px(8), Px(3))
+            Padding = new Padding(Px(2), Px(4), Px(8), Px(4))
         };
         if (run != null) item.Click += (_, _) => run();
         menu.Items.Add(item);
@@ -329,6 +337,7 @@ partial class Browser
         Entry(file, "Capture Full Page…", CaptureWhole, enabled: web != null);
         Entry(file, "Export as PDF…", Pdf, enabled: web != null);
         CommandItem(file, "Print…", "Imprimir", web != null);
+        Entry(file, "Print via Windows…", PrintViaWindows, enabled: web != null);
         Rule(menu);
         if (!current.Private && web is { } storeView && StorePackage.ParseId(storeView.Source) != null)
         {
@@ -481,12 +490,18 @@ partial class Browser
         var tab = current;
         string address = tab.Url;
         Action? afterClose = null;
+        PageMenuShield? shield = null;
         bool done = false;
         bool SameTab() => !IsDisposed && !view.IsDisposed && view.Visible && current == tab &&
             tab.Url == address && active?.View == view;
         void Finish()
         {
             if (done) return; done = true; view.Disposed -= Cancel;
+            view.SizeChanged -= Cancel;
+            view.VisibleChanged -= Cancel;
+            Deactivate -= Cancel;
+            LocationChanged -= Cancel;
+            shield?.Dispose();
             try { hold.Complete(); } catch (System.Runtime.InteropServices.COMException) { }
             if (afterClose != null && SameTab()) afterClose();
         }
@@ -497,6 +512,7 @@ partial class Browser
             using var shot=new Bitmap(menu.Width,menu.Height);
             menu.DrawToBitmap(shot,menu.ClientRectangle);
             shot.Save("menu-page.png",System.Drawing.Imaging.ImageFormat.Png);
+            if (testOutsideClick) return;
             BeginInvoke(new Action(async () =>
             {
                 var extension = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Search fixture");
@@ -541,6 +557,11 @@ partial class Browser
                     Finish();
                     return;
                 }
+                shield = new PageMenuShield(view, menu);
+                view.SizeChanged += Cancel;
+                view.VisibleChanged += Cancel;
+                Deactivate += Cancel;
+                LocationChanged += Cancel;
                 menu.Show(location);
                 if (!menu.Visible) Finish();
             }

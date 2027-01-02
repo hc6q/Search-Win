@@ -1,0 +1,44 @@
+name: Verify and stage Windows packages
+on:
+  push:
+    branches: [windows]
+    paths: [.github/workflows/attach-windows.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'hc6q/Search-Win'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check pinned Actions artifact and release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: hc6q/Search-Win
+        run: |
+          set -euo pipefail
+          tag=windows-v0.1.0-alpha.63
+          draft=repos/hc6q/Search-Win/releases/507194445
+          verify_target() {
+            gh api "$draft" | jq -e --arg tag "$tag" '.draft and .tag_name==$tag and .target_commitish=="2b5068597ed8a40daf261bc77390adc7a71c4170"'
+          }
+          verify_target
+          gh api repos/hc6q/Search-Win/actions/artifacts/18443182264/zip > archive.zip
+          echo "2e55dca150fcccca1daae99fb8b1c25b7c0e7c20b84780a5244fd52320a08310  archive.zip" | sha256sum -c -
+          unzip archive.zip
+          tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
+          for z in Search-Windows-x64*.zip; do
+            unzip -tq "$z"
+            unzip -Z1 "$z" | grep -E 'Search.exe|WebView2Loader.dll|coreclr.dll|Fonts/Inter'
+          done
+          for f in Search-Setup-x64.exe Search-Windows-x64.zip Search-Windows-x64-light.zip SHA256SUMS.txt; do
+            hash=$(sha256sum "$f" | cut -d' ' -f1)
+            matches() { gh api "$draft" | jq -e --arg name "$f" --arg digest "sha256:$hash" 'any(.assets[]; .name==$name and .digest==$digest and .state=="uploaded")'; }
+            if ! matches; then
+              verify_target
+              gh release upload "$tag" "$f"
+            fi
+            matches
+            echo "Verified $f $hash"
+          done

@@ -89,11 +89,6 @@ sealed class FrameBar : BufferedPanel
         if (hot != hover) { hover = hot; Invalidate(); }
     }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; Invalidate(); }
-    protected override void OnMouseDown(MouseEventArgs e)
-    {
-        base.OnMouseDown(e);
-        if (e.Button == MouseButtons.Left && At(e.X, e.Y) < 0) Press?.Invoke(e.Clicks == 2 ? 2 : -1);
-    }
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
@@ -208,21 +203,43 @@ partial class Browser
     bool editing;
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int msg, IntPtr w, IntPtr l);
-    void DragFrame()
+    void BindCaption(Control surface, Func<Point, bool> isFree)
     {
-        ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0);
+        Rectangle? pending = null;
+        surface.MouseDown += (_, e) =>
+        {
+            pending = null;
+            if (e.Button != MouseButtons.Left || !isFree(e.Location)) return;
+            if (e.Clicks == 2)
+            {
+                WindowAction(2);
+                return;
+            }
+            // Preserve the first click for Windows double-click detection.
+            var size = SystemInformation.DragSize;
+            pending = new Rectangle(e.X - size.Width / 2, e.Y - size.Height / 2, size.Width, size.Height);
+        };
+        surface.MouseUp += (_, _) => pending = null;
+        surface.MouseCaptureChanged += (_, _) => pending = null;
+        surface.MouseMove += (_, e) =>
+        {
+            if (pending is not Rectangle box || box.Contains(e.Location) || e.Button != MouseButtons.Left) return;
+            pending = null;
+            var screen = surface.PointToScreen(e.Location);
+            ReleaseCapture();
+            SendMessage(Handle, 0xA1, 2, (screen.Y << 16) | (screen.X & 0xffff)); // WM_NCLBUTTONDOWN, HTCAPTION
+        };
     }
     void WindowAction(int n)
     {
         switch (n)
         {
-            case -1: DragFrame(); break;
             case 0: Close(); break;
             case 1: WindowState = FormWindowState.Minimized; break;
             case 2: WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
             case 3: if (web?.CanGoBack == true) web.GoBack(); break;
             case 4: if (web?.CanGoForward == true) web.GoForward(); break;
-            case 5: if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
+            case 5: if(RetryInitialization(current)) break; if (active?.Loading == true) web?.Stop(); else web?.Reload(); break;
             case 6: MenuList(); break;
             case 7: Spaces(); break;
             case 9: Bookmarks(); break;
@@ -237,7 +254,10 @@ partial class Browser
         rightLights.Press += WindowAction;
         head.Press += WindowAction; foot.Press += WindowAction;
         tabs.AddPage += () => { if (IsEmpty(current)) FocusAddress(); else New(); };
-        tabs.DragFrame += DragFrame;
+        BindCaption(chrome, _ => true);
+        foreach (var bar in new[] { head, foot, rightLights })
+            BindCaption(bar, p => bar.At(p.X, p.Y) < 0);
+        BindCaption(tabs, tabs.IsEmptyAt);
         tabs.EmptyMenu += () => ColumnMenu().Show(Cursor.Position);
         tabs.IsPlaying = p => live.GetValueOrDefault(p)?.Audible == true;
         tabs.IsLoading = p => live.GetValueOrDefault(p)?.Loading == true;
@@ -263,7 +283,7 @@ partial class Browser
             var muted=Surface.Gray(paper.GetBrightness()<.5?169:108);
             Symbols.Draw(e.Graphics,hit?.Icon??"search",new Rectangle(Px(14),e.Bounds.Top+Px(10),Px(16),Px(16)),muted);
             const TextFormatFlags flags=TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter;
-            string detail=hit==null?"":hit.Tab!=null?"Switch to Tab":Address.Host(hit.Link.Url);
+            string detail=hit?.Detail??"";
             int width=detail==""?0:Math.Min(e.Bounds.Width/3,InterfaceText.Width(e.Graphics,detail,Font)+Px(5));
             var line=new Rectangle(Px(41),e.Bounds.Top,e.Bounds.Width-Px(67)-width,e.Bounds.Height);
             InterfaceText.Draw(e.Graphics,item?.ToString(),Font,line,ink,flags);
