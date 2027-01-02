@@ -1023,6 +1023,32 @@ partial class Browser
         keysBar[3].PerformClick();
         await Task.Delay(100);
         if (!upper.Focused || !address.Visible || upperSurface.Bounds != keysBar[3].Bounds) throw new Exception("Toolbar focus");
+        // Inject committed WM_IME_CHAR messages into the Win32 edit control.
+        // This does not exercise an installed IME's candidate window.
+        bool savedSuggestions=data.Suggestions;
+        data.Suggestions=false;
+        try
+        {
+            var beforeIme=current;
+            var beforeUrl=current.Url;
+            upper.Text="A😀B";
+            upper.Select(3,0);
+            foreach(char c in "日本中文한") SendMessage(upper.Handle,0x0286,c,1);
+            await Task.Delay(100);
+            if(upper.Text!="A😀日本中文한B" || upper.SelectionStart!=8 || upper.SelectionLength!=0 ||
+                current!=beforeIme || current.Url!=beforeUrl)
+                throw new Exception($"Committed IME input mismatch: length={upper.TextLength} caret={upper.SelectionStart}");
+            InputKeys(upper,new KeyEventArgs(Keys.Escape));
+            FocusToolbar();
+            if(upper.Text!="A😀日本中文한B" || matches.Visible || current.Url!=beforeUrl)
+                throw new Exception("Toolbar lost committed IME draft on Escape");
+            upper.Select(3,5);
+            SendMessage(upper.Handle,0x0286,'語',1);
+            if(upper.Text!="A😀語B" || upper.SelectionStart!=4 || current.AddressDraft!=upper.Text)
+                throw new Exception("IME replacement split the emoji or lost the draft");
+            File.AppendAllText("compatibility.log","EDGE toolbar WM_IME_CHAR CJK commit, Escape draft and replacement beside emoji OK"+Environment.NewLine);
+        }
+        finally { data.Suggestions=savedSuggestions; }
         upper.Text="loacl";
         if (!matches.Visible || matches.Left != toolbar.Left+upperSurface.Left || matches.Top <= toolbar.Bottom)
             throw new Exception("Toolbar suggestions");
