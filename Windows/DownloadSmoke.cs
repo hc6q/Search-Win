@@ -1,5 +1,6 @@
 #if SMOKE
 using System.Text;
+using System.Net.Sockets;
 using Microsoft.Web.WebView2.Core;
 
 namespace Search;
@@ -10,7 +11,9 @@ partial class Browser
         const int Total=3*1024*1024+73;
         readonly byte[] payload=new byte[Total];
         int requests;
+        const int Chunk=1024*1024;
         long resumedAt=-1;
+        readonly List<int> resumeOffsets=[];
 
         async Task Transfer(Stream stream,Dictionary<string,string> headers,CancellationToken token)
         {
@@ -23,6 +26,7 @@ partial class Browser
                     !int.TryParse(range[6..^1],out offset) || offset<0 || offset>=Total)
                     throw new Exception("Unexpected Range in disposable transfer");
                 Interlocked.Exchange(ref resumedAt,offset);
+                resumeOffsets.Add(offset);
             }
             string status=partial?"206 Partial Content":"200 OK";
             string header=$"HTTP/1.1 {status}\r\nContent-Type: text/plain\r\nConnection: close\r\n"+
@@ -31,8 +35,16 @@ partial class Browser
                 (partial?$"Content-Range: bytes {offset}-{Total-1}/{Total}\r\n":"")+
                 $"Content-Length: {Total-offset}\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(header),token);
-            await stream.WriteAsync(payload.AsMemory(offset,attempt==1?1024*1024:Total-offset),token);
-            if(attempt==1) await Task.Delay(400,token);
+            // First truncate the response, then reset the resumed loopback
+            // connection. The next Range must include the second chunk.
+            await stream.WriteAsync(payload.AsMemory(offset,attempt<=2?Math.Min(Chunk,Total-offset):Total-offset),token);
+            if(attempt<=2) await Task.Delay(400,token);
+            if(attempt==2)
+            {
+                var socket=((NetworkStream)stream).Socket;
+                socket.LingerState=new LingerOption(true,0);
+                socket.Close();
+            }
         }
 
         internal async Task CheckDownload(Browser owner,CoreWebView2 core)
@@ -76,10 +88,12 @@ partial class Browser
                 }
                 while(owner.Downloading || !File.Exists(file) || !history.Any(x=>x.Url==file))
                     await Task.Delay(50,timeout.Token);
-                if(requests<2 || !File.ReadAllBytes(file).SequenceEqual(payload) ||
+                if(requests<3 || !resumeOffsets.SequenceEqual(new[]{Chunk,2*Chunk}))
+                    throw new Exception($"Unexpected resume offsets {string.Join(",",resumeOffsets)} over {requests} requests");
+                if(!File.ReadAllBytes(file).SequenceEqual(payload) ||
                     history.Count(x=>x.Url==file)!=1 || core.Source!=url || owner.active?.Failure!=null)
                     throw new Exception("Transfer content, history or source mismatch");
-                File.AppendAllText("compatibility.log",$"EDGE download bytes={Total} requests={requests} rangeOffset={resumedAt} manualResume={manual} exact bytes and single entry OK"+Environment.NewLine);
+                File.AppendAllText("compatibility.log",$"EDGE download bytes={Total} requests={requests} rangeOffsets={string.Join(",",resumeOffsets)} manualResume={manual} exact bytes and single entry OK"+Environment.NewLine);
             }
             catch(OperationCanceledException)
             {
