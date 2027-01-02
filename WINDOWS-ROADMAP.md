@@ -22,12 +22,15 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 
 - [Atualização e recuperação dos painéis](https://github.com/hc6q/Search-Win/actions/runs/53246133312) · Após atualizar da Alpha 62 para a 63, o teste reabriu uma cópia da sessão com dois cancelamentos simulados. Os painéis fizeram 2, 2 e 1 tentativas. A seleção, os divisores, o pin, o áudio silenciado e a aba em segundo plano foram preservados. A causa do E_ABORT espontâneo continua em aberto.
 - [Downloads simultâneos](https://github.com/hc6q/Search-Win/actions/runs/53246203039) · Dois arquivos da mesma URL local chegaram a destinos diferentes. A segunda transferência terminou primeiro. O Search manteve a primeira ativa e registrou cada arquivo uma vez. A suíte de modelo passou com 595 asserções.
+- [Recuperação manual](https://github.com/hc6q/Search-Win/actions/runs/53251888494) · Em outra cópia da sessão atualizada, o painel central recebeu dois E_ABORT simulados. O botão de nova tentativa recuperou a página na terceira tentativa, sem recarregar os vizinhos. O teste preservou a seleção e os divisores.
+- [Seletor do Windows](https://github.com/hc6q/Search-Win/actions/runs/53251943761) · O diálogo aceitou o nome explícito de um CSV em um campo com filtro .txt. A página recebeu o nome e o tamanho corretos sem exposição do caminho real no valor do campo.
+- [Painel de downloads](https://github.com/hc6q/Search-Win/actions/runs/53252016134) · O botão “In progress” abriu o diálogo da aba de origem. Pausa e retomada pela API do WebView2 mantiveram o histórico e os dois arquivos íntegros. A suíte de modelo passou com 595 asserções.
 - Essas mudanças cobrem testes e documentação. A versão distribuída permanece a Alpha 63.
 
 ### Próximas etapas
 
-1. P0 · Testar cancelamento persistente em apenas um painel, seguido de recuperação manual com os outros dois em uso.
-2. P1 · Validar retomada pelo painel de downloads, cookies de terceiros em HTTPS, composição por IME e arquivos fora do filtro do seletor.
+1. P0 · Verificar o fechamento do painel com falha enquanto aguarda ação manual, incluindo foco e redimensionamento dos painéis restantes.
+2. P1 · Validar os botões nativos de pausa e retomada, cookies de terceiros em HTTPS e composição por IME.
 3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste, diálogo de Ctrl+F e atalhos conflitantes.
 4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
