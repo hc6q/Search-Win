@@ -235,6 +235,9 @@ partial class Browser
                 BeginInvoke(new Action(async () =>
                 {
                     await Task.Delay(150);
+#if SMOKE
+                    if (beforeDownloadOpen!=null) await beforeDownloadOpen();
+#endif
                     if (IsDisposed || Disposing || !ContainsFocus || current!=page ||
                         active!=owner || owner.View.IsDisposed || !owner.View.ContainsFocus ||
                         owner.Downloads==0 || owner.Core!=core) return;

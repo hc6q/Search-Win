@@ -7,6 +7,8 @@ using Microsoft.Web.WebView2.Core;
 namespace Search;
 partial class Browser
 {
+    Func<Task>? beforeDownloadOpen;
+
     async Task CheckConcurrentDownloads(CoreWebView2 core)
     {
         using var listener=new TcpListener(IPAddress.Loopback,0);
@@ -64,8 +66,28 @@ partial class Browser
             if(core.IsDefaultDownloadDialogOpen) core.CloseDefaultDownloadDialog();
             Downloads();
             var panel=current;
-            own!.Controls.OfType<SettingButton>().Single(b=>b.Text=="In progress").PerformClick();
-            if(current!=source || web!=core) throw new Exception("Download panel selected another tab");
+            void RequestPanel()
+            {
+                own!.Controls.OfType<SettingButton>().Single(b=>b.Text=="In progress").PerformClick();
+                if(current!=source || web!=core) throw new Exception("Download panel selected another tab");
+            }
+            int opens=0;
+            void Observe(object? sender,object args)
+            {
+                if(core.IsDefaultDownloadDialogOpen) opens++;
+            }
+            core.IsDefaultDownloadDialogOpenChanged+=Observe;
+            try
+            {
+                RequestPanel();
+                SelectPage(panel);
+                await Task.Delay(500,token);
+                if(current!=panel || opens!=0 || core.IsDefaultDownloadDialogOpen || !Downloading)
+                    throw new Exception("Stale download request survived tab switch");
+                File.AppendAllText("compatibility.log","EDGE switching away cancelled pending downloads panel OK"+Environment.NewLine);
+            }
+            finally { core.IsDefaultDownloadDialogOpenChanged-=Observe; }
+            RequestPanel();
             while(!core.IsDefaultDownloadDialogOpen) await Task.Delay(50,token);
             try
             {
@@ -91,12 +113,40 @@ partial class Browser
             finally
             {
                 core.CloseDefaultDownloadDialog();
-                if(!hadDownloads && panel!=source) ClosePage(panel,false);
             }
             File.AppendAllText("compatibility.log","EDGE In progress opened source dialog, native pause and resume OK"+Environment.NewLine);
-            release.SetResult();
-            await first;
-            while(Downloading || Entries(0)==0) await Task.Delay(50,token);
+            while(core.IsDefaultDownloadDialogOpen) await Task.Delay(30,token);
+            // Hold the delayed callback until the real transfer finishes, even
+            // on a slow runner. The production eligibility checks still run.
+            var pending=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var completed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            beforeDownloadOpen=()=>{
+                pending.TrySetResult();
+                return completed.Task;
+            };
+            core.IsDefaultDownloadDialogOpenChanged+=Observe;
+            try
+            {
+                Downloads();
+                RequestPanel();
+                await pending.Task.WaitAsync(token);
+                release.SetResult();
+                await first;
+                while(Downloading || Entries(0)==0) await Task.Delay(50,token);
+                if(active?.View.ContainsFocus!=true) throw new Exception("Missing focus at completion");
+                completed.SetResult();
+                await Task.Delay(400,token);
+                if(current!=source || opens!=0 || core.IsDefaultDownloadDialogOpen)
+                    throw new Exception("Download panel opened after final completion");
+                File.AppendAllText("compatibility.log","EDGE completed transfer cancelled pending downloads panel OK"+Environment.NewLine);
+            }
+            finally
+            {
+                beforeDownloadOpen=null;
+                completed.TrySetResult();
+                core.IsDefaultDownloadDialogOpenChanged-=Observe;
+                if(!hadDownloads && panel!=source) ClosePage(panel,false);
+            }
             for(int i=0;i<2;i++)
                 if(Entries(i)!=1 || !File.ReadAllBytes(paths[i]).SequenceEqual(Enumerable.Repeat((byte)('A'+i),65536)))
                     throw new Exception("Concurrent download history or content mismatch");
