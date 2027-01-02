@@ -59,6 +59,30 @@ partial class Browser
             if(!Downloading || active?.Downloads!=1 || Entries(0)!=0 ||
                 operations[0].State!=CoreWebView2DownloadState.InProgress)
                 throw new Exception("Completion lost an unrelated transfer");
+            var source=current;
+            bool hadDownloads=session.Visible.Any(p=>p.Url=="search://downloads" && p.Private==source.Private);
+            Downloads();
+            var panel=current;
+            own!.Controls.OfType<SettingButton>().Single(b=>b.Text=="In progress").PerformClick();
+            if(current!=source || web!=core) throw new Exception("Download panel selected another tab");
+            while(!core.IsDefaultDownloadDialogOpen) await Task.Delay(50,token);
+            try
+            {
+                var transfer=operations[0];
+                transfer.Pause();
+                while(transfer.State!=CoreWebView2DownloadState.Interrupted || !transfer.CanResume || Downloading)
+                    await Task.Delay(50,token);
+                if(Entries(0)!=0) throw new Exception("Paused download entered history");
+                transfer.Resume();
+                while(transfer.State!=CoreWebView2DownloadState.InProgress || !Downloading)
+                    await Task.Delay(50,token);
+            }
+            finally
+            {
+                core.CloseDefaultDownloadDialog();
+                if(!hadDownloads && panel!=source) ClosePage(panel,false);
+            }
+            File.AppendAllText("compatibility.log","EDGE In progress opened source dialog, API pause and resume OK"+Environment.NewLine);
             release.SetResult();
             await first;
             while(Downloading || Entries(0)==0) await Task.Delay(50,token);
