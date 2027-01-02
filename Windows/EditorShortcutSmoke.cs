@@ -19,9 +19,10 @@ partial class Browser
                 box.id='shortcut-test';
                 box.innerHTML='<input><textarea></textarea><div contenteditable="true"></div><button>Done</button>';
                 box.addEventListener('keydown', e=>{
-                    if(e.ctrlKey && ['KeyB','KeyY','KeyV'].includes(e.code)){
+                    const letter=e.key.toUpperCase();
+                    if(e.ctrlKey && ['B','Y','V'].includes(letter)){
                         e.preventDefault();
-                        box.dataset.last=e.code+(e.shiftKey?'Shift':'');
+                        box.dataset.last='Key'+letter+(e.shiftKey?'Shift':'');
                     }
                 });
                 document.body.append(box);
@@ -38,10 +39,14 @@ partial class Browser
                     await core.ExecuteScriptAsync("document.getElementById('shortcut-test').dataset.last=''");
                     if(!tab.View.ContainsFocus || Form.ActiveForm!=this) throw new Exception("Editor focus lost");
                     SendKeys.SendWait(keys);
-                    await Task.Delay(80);
+                    for(int n=0;n<20 && current==source;n++)
+                    {
+                        await Task.Delay(30);
+                        if(await core.ExecuteScriptAsync("!!document.getElementById('shortcut-test')?.dataset.last")=="true") break;
+                    }
                     var value=await core.ExecuteScriptAsync("document.getElementById('shortcut-test').dataset.last");
                     if(value!=$"\"{code}\"" || current!=source || session.Tabs.Count!=count || core.Source!=url)
-                        throw new Exception($"Editor {i} expected {code}, received {value}");
+                        throw new Exception($"Editor {i} expected {code}, received {value} sameTab={current==source} editing={tab.EditorFocused} webFocus={tab.View.ContainsFocus}");
                 }
             }
             SendKeys.SendWait("^l");
