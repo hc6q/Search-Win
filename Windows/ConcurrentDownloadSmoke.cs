@@ -17,6 +17,34 @@ partial class Browser
             throw new Exception($"Download control expected {name}, received {accessible.Role} {accessible.Name}");
     }
 
+    void VerifyLibraryContrast()
+    {
+        static double Luminance(Color c)
+        {
+            static double Linear(double channel) => channel<=0.04045 ? channel/12.92 : Math.Pow((channel+0.055)/1.055,2.4);
+            return .2126*Linear(c.R/255d)+.7152*Linear(c.G/255d)+.0722*Linear(c.B/255d);
+        }
+        var original=data.Theme;
+        try
+        {
+            foreach(string theme in new[]{"Claro","Escuro"})
+            {
+                data.Theme=theme;
+                Theme();
+                var label=own!.Controls.OfType<InterfaceLabel>().Single(l=>l.Visible && l.AutoEllipsis);
+                var foreground=Luminance(label.ForeColor);
+                foreach(var bg in new[]{paper,selected})
+                {
+                    var background=Luminance(bg);
+                    var ratio=(Math.Max(foreground,background)+.05)/(Math.Min(foreground,background)+.05);
+                    if(ratio<4.5) throw new Exception("Insufficient secondary contrast "+ratio);
+                    File.AppendAllText("compatibility.log",$"EDGE Library {theme} background {bg.R} contrast {ratio:F2} OK"+Environment.NewLine);
+                }
+            }
+        }
+        finally { data.Theme=original; Theme(); }
+    }
+
     async Task CheckConcurrentDownloads(CoreWebView2 core)
     {
         using var listener=new TcpListener(IPAddress.Loopback,0);
@@ -74,6 +102,18 @@ partial class Browser
             if(core.IsDefaultDownloadDialogOpen) core.CloseDefaultDownloadDialog();
             Downloads();
             var panel=current;
+            VerifyLibraryContrast();
+            var items=(ListBox)own!.Controls.Find("LibraryItems",true).Single();
+            items.SelectedIndex=0;
+            var file=items.SelectedItem;
+            Activate();
+            if(!items.Focus()) throw new Exception("Cannot focus Downloads list");
+            RefreshDownloads(source);
+            while(!items.IsDisposed) await Task.Delay(25,token);
+            var replaced=(ListBox)own!.Controls.Find("LibraryItems",true).Single();
+            if(!replaced.Focused || !ReferenceEquals(file,replaced.SelectedItem))
+                throw new Exception("Refresh lost selected download or keyboard focus");
+            File.AppendAllText("compatibility.log","EDGE Downloads list focus and selected item retained OK"+Environment.NewLine);
             void RequestPanel()
             {
                 own!.Controls.OfType<SettingButton>().Single(b=>b.Text=="In progress").PerformClick();

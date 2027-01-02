@@ -15,7 +15,24 @@ partial class Browser
         BeginInvoke(new Action(()=>
         {
             downloadRefreshPending=false;
-            if(!Disposing && !IsDisposed && current.Url=="search://downloads") RenderOwn();
+            if(Disposing || IsDisposed || current.Url!="search://downloads" || own==null) return;
+            // Rebuilding replaces the controls. Restore only the same action or
+            // the same file, never move focus to a destructive fallback.
+            var action=own.Controls.OfType<SettingButton>().FirstOrDefault(b=>b.Focused)?.Text;
+            var list=own.Controls.Find("LibraryItems",true).OfType<ListBox>().FirstOrDefault();
+            var selectedFile=list?.SelectedItem;
+            bool focused=list?.Focused==true;
+            RenderOwn();
+            if(own==null) return;
+            if(selectedFile!=null && own.Controls.Find("LibraryItems",true).FirstOrDefault() is ListBox next)
+            {
+                int index=next.Items.Cast<object>().ToList().FindIndex(item=>ReferenceEquals(item,selectedFile));
+                if(index>=0) next.SelectedIndex=index;
+                if(focused && next.CanFocus) next.Focus();
+            }
+            if(action!=null)
+                own.Controls.OfType<SettingButton>().FirstOrDefault(b=>b.Text==action ||
+                    (action is "Resume" or "Resume…" && b.Text is "Resume" or "Resume…"))?.Focus();
         }));
     }
 

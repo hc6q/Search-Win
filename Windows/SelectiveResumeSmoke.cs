@@ -126,7 +126,7 @@ partial class Browser
                 throw new Exception($"Unselected download state={first.State} changed={leftPause} canResume={first.CanResume} bytes={pausedAt}/{first.BytesReceived} paused={live[source].Resumable.Count}");
             var single=ControlsForDownloads().Single(b=>b.Text=="Resume");
             VerifyDownloadButton(single,"Resume first.txt");
-            if(!single.Focus() || Form.ActiveForm!=this) throw new Exception("Single resume focus unavailable");
+            if(!single.Focused || Form.ActiveForm!=this) throw new Exception("Single resume focus unavailable");
             SendKeys.SendWait("{ENTER}");
             File.AppendAllText("compatibility.log","EDGE Resume keyboard Enter Escape Space Down Enter, filename accessibility and single resume OK"+Environment.NewLine);
             await Until(()=>transfers[0]!.State==CoreWebView2DownloadState.InProgress,"resume first");

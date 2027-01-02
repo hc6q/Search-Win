@@ -82,7 +82,7 @@ partial class Browser
     {
         bool downloads = title == "Downloads", bookmarks = title == "Bookmarks";
         var source = downloads ? library.Downloads : bookmarks ? library.Bookmarks : library.History;
-        Color muted = Surface.Gray(paper.GetBrightness() < .5 ? 148 : 140);
+        Color muted = Surface.Gray(paper.GetBrightness() < .5 ? 148 : 105);
         var line = Surface.Gray(paper.GetBrightness() < .5 ? 51 : 232);
         var heading = new InterfaceLabel { Text = title, Font = PageFont(host, 22, true), AutoSize = true };
         var field = new Panel { BackColor = selected, Visible = !downloads };
@@ -99,7 +99,7 @@ partial class Browser
         Corners.Finish(field, 10);
         var card = new AddressSurface { BackColor = paper, Radius = 11 };
         var empty = new InterfaceLabel { ForeColor = muted, TextAlign = ContentAlignment.MiddleLeft };
-        var list = new ListBox { BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
+        var list = new ListBox { Name = "LibraryItems", BackColor = paper, ForeColor = ink, BorderStyle = BorderStyle.None, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Px(46), AccessibleName = title };
         var rule = new Panel { BackColor = line };
         var count = new InterfaceLabel { ForeColor = muted, Font = PageFont(host, 12), TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
         var buttons = new List<Button>();
@@ -253,6 +253,12 @@ partial class Browser
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var bg = new SolidBrush(paper); e.Graphics.FillRectangle(bg, e.Bounds);
             if (e.State.HasFlag(DrawItemState.Selected)) Surface.Fill(e.Graphics, e.Bounds, Px(8), selected);
+            if(e.State.HasFlag(DrawItemState.Focus) && list.Focused)
+            {
+                using var focus=Surface.Round(Rectangle.Inflate(e.Bounds,-2,-2),Px(7));
+                using var pen=new Pen(SystemInformation.HighContrast ? SystemColors.Highlight : muted,Px(2));
+                e.Graphics.DrawPath(pen,focus);
+            }
             const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
             var box = e.Bounds; box.Inflate(-Px(10), 0); box.Height = Px(21); box.Y += Px(2);
             if (EmptyFolder(link))
