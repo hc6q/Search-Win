@@ -152,6 +152,14 @@ partial class Browser
                         if(++interrupted>=30 && !manual && operation.CanResume)
                         {
                             manual=true;
+                            owner.New("search://downloads",true);
+                            var secret=owner.current;
+                            if(!secret.Private || source.Private || owner.own==null ||
+                               owner.own.Controls.OfType<SettingButton>().Any(b=>b.Text.StartsWith("Resume") || b.Text=="In progress"))
+                                throw new Exception("Normal transfer control exposed in private Downloads");
+                            owner.SelectPage(source);
+                            owner.ClosePage(secret,false);
+                            File.AppendAllText("compatibility.log","EDGE normal interrupted transfer controls absent in private Downloads OK"+Environment.NewLine);
                             owner.Downloads();
                             panel=owner.current;
                             var buttons=owner.own!.Controls.OfType<SettingButton>().ToArray();
