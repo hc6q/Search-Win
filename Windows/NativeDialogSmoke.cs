@@ -51,40 +51,58 @@ partial class Browser
                     if (available.Count!=1) continue;
                     target=available.Single();
                     if (file==null) { PostMessage(target,0x10,0,0); break; }
-                    var field=GetDlgItem(target,1148);
-                    var ok=GetDlgItem(target,1);
-                    if (field==IntPtr.Zero || ok==IntPtr.Zero) continue;
-                    var edit=GetDlgItem(field,1001);
-                    if (SetDialogText(edit!=IntPtr.Zero?edit:field,0x0c,0,file,2,1500,out var accepted)==0 || accepted==0)
-                        throw new IOException("Could not populate file name");
-                    PostMessage(ok,0xf5,0,0);
-                    if(declineOverwrite)
+                    if(!declineOverwrite)
                     {
-                        stage="waiting for confirmation";
-                        // Wait for a new confirmation and select IDNO only.
-                        while(true)
-                        {
-                            await Task.Delay(100,timeout.Token);
-                            var confirmations=TestDialogs(browser);
-                            confirmations.ExceptWith(before);
-                            confirmations.Remove(target);
-                            if(confirmations.Count!=1) continue;
-                            var confirm=confirmations.Single();
-                            var dialog=AutomationElement.FromHandle(confirm);
-                            var buttons=dialog.FindAll(TreeScope.Descendants,
-                                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))
-                                .Cast<AutomationElement>().ToArray();
-                            stage="confirmation buttons "+string.Join(",",buttons.Select(b=>b.Current.Name));
-                            var no=buttons.FirstOrDefault(b=>b.Current.Name.Replace("&","")=="No" && b.Current.IsEnabled);
-                            if(no==null || !no.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)) continue;
-                            ((InvokePattern)invoke).Invoke();
-                            stage="dismiss confirmation";
-                            while(TestDialogs(browser).Contains(confirm)) await Task.Delay(100,timeout.Token);
-                            if(!TestDialogs(browser).Contains(target)) throw new Exception("Save As closed after No");
-                            stage="cancel picker";
-                            PostMessage(target,0x10,0,0);
-                            break;
-                        }
+                        var field=GetDlgItem(target,1148);
+                        var ok=GetDlgItem(target,1);
+                        if (field==IntPtr.Zero || ok==IntPtr.Zero) continue;
+                        var edit=GetDlgItem(field,1001);
+                        if (SetDialogText(edit!=IntPtr.Zero?edit:field,0x0c,0,file,2,1500,out var accepted)==0 || accepted==0)
+                            throw new IOException("Could not populate file name");
+                        PostMessage(ok,0xf5,0,0);
+                        break;
+                    }
+                    // WinForms SaveFileDialog uses IFileDialog. Its filename
+                    // edit is nested under the shell's DirectUI container.
+                    var picker=AutomationElement.FromHandle(target);
+                    var controls=picker.FindAll(TreeScope.Descendants,new OrCondition(
+                        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)))
+                        .Cast<AutomationElement>().Where(c=>c.Current.IsEnabled && !c.Current.IsOffscreen).ToArray();
+                    stage="picker controls "+string.Join(",",controls.Select(c=>c.Current.AutomationId));
+                    var name=controls.FirstOrDefault(c=>c.Current.ControlType==ControlType.Edit &&
+                        (c.Current.AutomationId=="1001" || c.Current.Name.StartsWith("File name")));
+                    var save=controls.FirstOrDefault(c=>c.Current.ControlType==ControlType.Button &&
+                        c.Current.AutomationId=="1");
+                    if(name==null || save==null || !name.TryGetCurrentPattern(ValuePattern.Pattern,out var value) ||
+                        !save.TryGetCurrentPattern(InvokePattern.Pattern,out var submit)) continue;
+                    ((ValuePattern)value).SetValue(file);
+                    if(((ValuePattern)value).Current.Value!=file) throw new IOException("Unexpected Save As destination");
+                    ((InvokePattern)submit).Invoke();
+                    stage="waiting for confirmation";
+                    // Wait for a new confirmation and select IDNO only.
+                    while(true)
+                    {
+                        await Task.Delay(100,timeout.Token);
+                        var confirmations=TestDialogs(browser);
+                        confirmations.ExceptWith(before);
+                        confirmations.Remove(target);
+                        if(confirmations.Count!=1) continue;
+                        var confirm=confirmations.Single();
+                        var dialog=AutomationElement.FromHandle(confirm);
+                        var buttons=dialog.FindAll(TreeScope.Descendants,
+                            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))
+                            .Cast<AutomationElement>().ToArray();
+                        stage="confirmation buttons "+string.Join(",",buttons.Select(b=>b.Current.Name));
+                        var no=buttons.FirstOrDefault(b=>b.Current.Name.Replace("&","")=="No" && b.Current.IsEnabled);
+                        if(no==null || !no.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)) continue;
+                        ((InvokePattern)invoke).Invoke();
+                        stage="dismiss confirmation";
+                        while(TestDialogs(browser).Contains(confirm)) await Task.Delay(100,timeout.Token);
+                        if(!TestDialogs(browser).Contains(target)) throw new Exception("Save As closed after No");
+                        stage="cancel picker";
+                        PostMessage(target,0x10,0,0);
+                        break;
                     }
                     break;
                 }
