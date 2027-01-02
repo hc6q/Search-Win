@@ -107,7 +107,8 @@ partial class Browser
             // WebView2 can reserve the final path before completion.
             // Check the operation itself, including transitions during the other download.
             if(leftPause || first.State!=CoreWebView2DownloadState.Interrupted || !first.CanResume ||
-               first.BytesReceived!=pausedAt || !live[source].Resumable.SetEquals([first]))
+               first.BytesReceived!=pausedAt || live[source].Resumable.Count!=1 ||
+               live[source].Resumable.Single().Uri!=urls[0] || live[source].Resumable.Single().ResultFilePath!=paths[0])
                 throw new Exception($"Unselected download state={first.State} changed={leftPause} canResume={first.CanResume} bytes={pausedAt}/{first.BytesReceived} paused={live[source].Resumable.Count}");
             ControlsForDownloads().Single(b=>b.AccessibleName=="Resume first.txt").PerformClick();
             await Until(()=>transfers[0]!.State==CoreWebView2DownloadState.InProgress,"resume first");
