@@ -2,6 +2,7 @@
 using Microsoft.Web.WebView2.Core;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Automation;
 using System.Text.Json;
 namespace Search;
 
@@ -39,6 +40,7 @@ partial class Browser
         var driver=Task.Run(async ()=>{
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
             IntPtr target=IntPtr.Zero;
+            string stage="picker";
             try
             {
                 while (true)
@@ -58,6 +60,7 @@ partial class Browser
                     PostMessage(ok,0xf5,0,0);
                     if(declineOverwrite)
                     {
+                        stage="waiting for confirmation";
                         // Wait for a new confirmation and select IDNO only.
                         while(true)
                         {
@@ -67,11 +70,18 @@ partial class Browser
                             confirmations.Remove(target);
                             if(confirmations.Count!=1) continue;
                             var confirm=confirmations.Single();
-                            var no=GetDlgItem(confirm,7);
-                            if(no==0) continue;
-                            PostMessage(no,0xf5,0,0);
+                            var dialog=AutomationElement.FromHandle(confirm);
+                            var buttons=dialog.FindAll(TreeScope.Descendants,
+                                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))
+                                .Cast<AutomationElement>().ToArray();
+                            stage="confirmation buttons "+string.Join(",",buttons.Select(b=>b.Current.Name));
+                            var no=buttons.FirstOrDefault(b=>b.Current.Name.Replace("&","")=="No" && b.Current.IsEnabled);
+                            if(no==null || !no.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)) continue;
+                            ((InvokePattern)invoke).Invoke();
+                            stage="dismiss confirmation";
                             while(TestDialogs(browser).Contains(confirm)) await Task.Delay(100,timeout.Token);
                             if(!TestDialogs(browser).Contains(target)) throw new Exception("Save As closed after No");
+                            stage="cancel picker";
                             PostMessage(target,0x10,0,0);
                             break;
                         }
@@ -82,7 +92,7 @@ partial class Browser
             }
             catch (OperationCanceledException)
             {
-                throw new TimeoutException($"Native dialog timeout, found={target!=0}, selecting={file!=null}");
+                throw new TimeoutException($"Native dialog timeout at {stage}, found={target!=0}, selecting={file!=null}");
             }
             finally
             {
