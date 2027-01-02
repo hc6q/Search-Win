@@ -129,6 +129,7 @@ static class Program
             {
                 if (Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST")!=null)
                     await Open[0].RecoverySmoke(args.Single());
+                else if(args is ["contrast-test"]) { await Open[0].ContrastSmoke(); Open[0].Close(); }
                 else { await Open[0].Smoke(); Open[0].Close(); }
             }
             catch (Exception ex) { File.WriteAllText("failure.log",ex.ToString()); Environment.Exit(1); }

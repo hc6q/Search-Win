@@ -58,6 +58,10 @@ jobs:
           }
           if (Test-Path compatibility.log) { Get-Content compatibility.log }
           Get-Content timings.log
+      - name: Verify Windows high contrast in a disposable desktop
+        if: github.repository == 'hc6q/Search-Win' && github.ref == 'refs/heads/windows' && contains(github.event.head_commit.message, '[test-contrast]')
+        shell: pwsh
+        run: ./tests/Contrast.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
