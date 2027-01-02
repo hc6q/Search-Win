@@ -4,6 +4,28 @@ using System.Windows.Automation;
 namespace Search;
 partial class Browser
 {
+    // Query from a worker so the WinForms UI thread can serve UIA requests.
+    static Task CheckFocusedDownloadButton(string expected) => Task.Run(async ()=>
+    {
+        for(int attempt=0;attempt<15;attempt++)
+        {
+            await Task.Delay(80);
+            try
+            {
+                var node=AutomationElement.FocusedElement;
+                if(node==null || node.Current.ProcessId!=Environment.ProcessId ||
+                   node.Current.ControlType!=ControlType.Button || node.Current.Name!=expected ||
+                   !node.Current.IsKeyboardFocusable || !node.Current.HasKeyboardFocus ||
+                   !node.Current.IsEnabled || node.Current.IsOffscreen ||
+                   !node.TryGetCurrentPattern(InvokePattern.Pattern,out _)) continue;
+                File.AppendAllText("compatibility.log",$"EDGE UIA focused enabled button {expected} with Invoke OK"+Environment.NewLine);
+                return;
+            }
+            catch(ElementNotAvailableException) { } // The panel was refreshed.
+        }
+        throw new Exception("Missing focused UIA button "+expected);
+    }).WaitAsync(TimeSpan.FromSeconds(5));
+
     // The WebView2 flyout can be a separate top-level window. Limit UIA to
     // this test host and its disposable WebView2 browser process.
     static Task InvokeTransferButton(uint browser,string action,CancellationToken token) => Task.Run(async ()=>

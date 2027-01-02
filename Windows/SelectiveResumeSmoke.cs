@@ -103,6 +103,7 @@ partial class Browser
             SendKeys.SendWait("{ESC}");
             if(cancelled.Visible || !resume.Focused || live[source].Resumable.Count!=2 || Downloading)
                 throw new Exception("Escape lost focus or resumed a download");
+            await CheckFocusedDownloadButton("Resume…");
             SendKeys.SendWait(" ");
             var menu=resumeMenu ?? throw new Exception("No resume menu");
             if(menu.Items.Count!=2 || !menu.Visible || menu==cancelled) throw new Exception("Missing choices");
@@ -127,6 +128,7 @@ partial class Browser
             var single=ControlsForDownloads().Single(b=>b.Text=="Resume");
             VerifyDownloadButton(single,"Resume first.txt");
             if(!single.Focused || Form.ActiveForm!=this) throw new Exception("Single resume focus unavailable");
+            await CheckFocusedDownloadButton("Resume first.txt");
             SendKeys.SendWait("{ENTER}");
             File.AppendAllText("compatibility.log","EDGE Resume keyboard Enter Escape Space Down Enter, filename accessibility and single resume OK"+Environment.NewLine);
             await Until(()=>transfers[0]!.State==CoreWebView2DownloadState.InProgress,"resume first");

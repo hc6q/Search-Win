@@ -143,8 +143,10 @@ partial class Browser
             if(!clear.Focus() || Form.ActiveForm!=this) throw new Exception("Downloads focus unavailable");
             SendKeys.SendWait("{TAB}");
             if(!progress.Focused) throw new Exception("Tab skipped In progress");
+            await CheckFocusedDownloadButton("In progress");
             SendKeys.SendWait("+{TAB}");
             if(!clear.Focused) throw new Exception("Shift+Tab skipped Clear list");
+            await CheckFocusedDownloadButton("Clear list");
             SendKeys.SendWait("{TAB}");
             if(!progress.Focused) throw new Exception("Lost download button focus");
             SendKeys.SendWait("{ENTER}");
