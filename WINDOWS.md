@@ -106,6 +106,8 @@ Em campos de texto e editores, o Search deixa **Ctrl+B**, **Ctrl+Y** e **Ctrl+Sh
 
 ### Páginas do navegador e menus
 
+Com o alto contraste do Windows ativo, as listas de Downloads, Histórico e Favoritos usam as cores do sistema para as linhas e o texto selecionado. Se mudar o tema com uma dessas páginas aberta, volte a abri-la para aplicar as cores.
+
 Digite `search://settings/privacy`, `search://history`, `search://bookmarks` ou `search://downloads` no campo de endereço. Cada página reutiliza a aba correspondente no espaço e perfil atuais. A página é desenhada pelo aplicativo. Os endereços internos não são enviados para o mecanismo de pesquisa. Use Ctrl+W para fechar a aba.
 
 Use o **botão de barra lateral com uma seta** na parte superior para alternar os títulos. Em barras estreitas ou sem cartões, o botão fica no centro do rodapé. Também há a opção **Icons Only** em **View** e **Settings → Tabs**. No modo compacto, a coluna tem 52 pontos e o botão de expandir fica abaixo dos controles circulares. O aplicativo lembra a largura anterior, o lado da barra e o modo escolhido por janela.

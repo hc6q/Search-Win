@@ -1,6 +1,26 @@
-# Search para Windows · Alpha 68
+# Search para Windows · Alpha 69
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.68) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.69) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 69 · Alto contraste nas listas
+
+Com o alto contraste do Windows ativo, **Downloads, Favoritos e Histórico** passam a usar as cores do sistema para o fundo, o texto e a seleção. O título e o endereço da linha selecionada usam a cor de texto do destaque. As buscas de Favoritos e Histórico também têm nomes acessíveis.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 69
+
+- No [teste entre origens](https://github.com/hc6q/Search-Win/actions/runs/53322131534), Tab levou o foco da página ao editor incorporado e de volta aos controles principais. O editor recebeu Ctrl+B, Ctrl+Y e Ctrl+Shift+V. A troca de atalhos funcionou novamente após Voltar e Avançar. A página com quadro informou pageshow.persisted=false.
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53322684573) passou com 609 asserções de modelo. O teste acionou o código de alto contraste com as cores do sistema, verificou as três listas e os nomes dos campos de busca e conferiu os pixels de uma linha selecionada em Downloads. A máquina permaneceu com o tema original. Falta validar a troca de temas no Windows e a leitura pelo Narrador.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53322689965) atualizou a Alpha 68, reabriu a aba e passou nas verificações de cancelamento, arraste, reinstalação e preservação da sessão após desinstalar. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53323098016) dos três pacotes conferiram após o download. Os ZIPs passaram no teste de integridade. O atualizador reconheceu a versão pública e validou o instalador.
+- A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53323270463) passou. Depois da publicação, o [teste sem quadro](https://github.com/hc6q/Search-Win/actions/runs/53323318142) confirmou que o foco voltou ao corpo da página e que Ctrl+B chegou ao campo após focá-lo novamente. A navegação recriou o documento. A restauração pelo cache de navegação continua pendente. Veja os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
+
+### Próximas etapas
+
+1. P1 · Verificar composição parcial e janela de candidatos na barra com um IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
+2. P2 · Verificar edição e foco em componentes com Shadow DOM, incluindo a troca entre um campo e um botão dentro do mesmo componente.
+3. P2 · Testar Narrador e alto contraste com temas reais do Windows, inclusive a mudança de tema durante o uso.
+4. Em equipamento físico, verificar uso prolongado de mídia, GPU, bateria, duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 68 · Atalhos nos editores
 
@@ -15,13 +35,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53315606579) passou com 609 asserções de modelo. Cada um dos três atalhos chegou a um input, uma textarea e um editor contenteditable, sem trocar a aba ou navegar. Ctrl+L levou à barra de endereço. Ao focar um botão da página, o Search voltou a reconhecer seus comandos.
 - O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53315610093) atualizou a Alpha 67 e restaurou a aba. Arraste, cancelamento, reinstalação e preservação da sessão após desinstalar passaram no Windows. Os [hashes](https://github.com/hc6q/Search-Win/actions/runs/53315980836) dos três pacotes conferiram após baixar o rascunho. Os dois ZIPs passaram no teste de integridade e o atualizador reconheceu a versão publicada e validou o instalador.
 - A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53316101334) passou. Depois da publicação, o [teste em aba privada](https://github.com/hc6q/Search-Win/actions/runs/53316147752) aplicou, desfez e refez negrito pelo teclado e conferiu a barra de endereço. Veja os [limites dos testes](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
-
-### Próximas etapas
-
-1. P1 · Exercitar a composição parcial e a janela de candidatos da barra em uma máquina com IME japonês, chinês ou coreano instalado. O laboratório disponibilizou apenas en-US.
-2. P2 · Verificar o retorno dos atalhos após navegar, restaurar o histórico e alternar entre editores em quadros de outra origem e na página principal.
-3. P2 · Testar a leitura com Narrador e os temas de alto contraste do Windows.
-4. Em equipamento físico, verificar uso prolongado de mídia, GPU, bateria, duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 67 · Teclado e contraste
 
