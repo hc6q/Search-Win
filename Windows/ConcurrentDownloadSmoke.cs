@@ -69,7 +69,16 @@ partial class Browser
             while(!core.IsDefaultDownloadDialogOpen) await Task.Delay(50,token);
             try
             {
-                await Task.Delay(600,token);
+                await Task.Delay(500,token);
+                File.AppendAllText("trace.log",$"Download open after focus transition={core.IsDefaultDownloadDialogOpen} foreground={Form.ActiveForm==this}\n");
+                if(!core.IsDefaultDownloadDialogOpen)
+                {
+                    Activate();
+                    active!.View.Focus();
+                    await Task.Delay(200,token);
+                    core.OpenDefaultDownloadDialog();
+                    await Task.Delay(650,token);
+                }
                 using(var shot=new Bitmap(Width,Height))
                 {
                     using(var g=Graphics.FromImage(shot)) g.CopyFromScreen(Location,Point.Empty,Size);

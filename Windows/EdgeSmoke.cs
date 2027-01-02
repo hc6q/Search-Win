@@ -148,6 +148,11 @@ partial class Browser
             await AssertJs("window.inlineRan===true","script control");
             await http.Verify(core);
             await http.CheckDownload(this,core);
+            New(root+"/start");
+            await Loaded("/start");
+            await CheckHttpsCookieHeaders(web!);
+            ClosePage(current,false);
+            SelectPage(page);
             await CheckConcurrentDownloads(core);
             await core.ExecuteScriptAsync("""
                 const fixture=document.createElement("div");
@@ -558,7 +563,6 @@ partial class Browser
             Navigate(root+"/worker/page");
             await Loaded("/worker/page");
             await http.CheckWorker(isolated);
-            await CheckHttpsCookieHeaders(isolated);
             await CheckLocalTls();
             ClosePage(current,false);
         }
