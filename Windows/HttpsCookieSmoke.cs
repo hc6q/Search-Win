@@ -100,7 +100,6 @@ partial class Browser
                         await core.ExecuteScriptAsync($"void fetch('{origin}{path}',{{mode:'no-cors',credentials:'{credentials}'}})");
                         while(!observed.ContainsKey(path)) await Task.Delay(40,token);
                         var flags=observed[path];
-                        File.AppendAllText("trace.log",$"EDGE TLS headers {level} third={third} {credentials} Strict/Lax/None/HttpOnly={flags}"+Environment.NewLine);
                         File.AppendAllText("compatibility.log",$"EDGE TLS headers {level} third={third} {credentials} Strict/Lax/None/HttpOnly={flags}"+Environment.NewLine);
                         if(credentials=="omit"?flags!="0000":third?flags is not ("0011" or "0000"):flags!="1111")
                             throw new Exception("Unexpected cookie header "+path+" "+flags);

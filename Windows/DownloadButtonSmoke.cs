@@ -12,7 +12,6 @@ partial class Browser
             new PropertyCondition(AutomationElement.ProcessIdProperty,Environment.ProcessId),
             new PropertyCondition(AutomationElement.ProcessIdProperty,(int)browser));
         var buttons=Condition.TrueCondition;
-        var seen=new HashSet<string>();
         for(int attempt=0;attempt<12;attempt++)
         {
             await Task.Delay(200,token);
@@ -23,7 +22,6 @@ partial class Browser
                 var roots=new List<AutomationElement>();
                 for(int i=0;i<7 && hover!=null;i++)
                 {
-                    seen.Add("hover "+hover.Current.ProcessId+" "+hover.Current.Name);
                     if(hover.Current.ProcessId==(int)browser || hover.Current.ProcessId==Environment.ProcessId) roots.Add(hover);
                     hover=walker.GetParent(hover);
                 }
@@ -34,7 +32,6 @@ partial class Browser
                     {
                         var name=button.Current.Name;
                         if(name.Length==0 || name.Length>80) continue;
-                        seen.Add(button.Current.ControlType.ProgrammaticName+"="+name);
                         if(!(name.Equals(action,StringComparison.OrdinalIgnoreCase) ||
                             name.StartsWith(action+" ",StringComparison.OrdinalIgnoreCase)) ||
                            !button.Current.IsEnabled || button.Current.IsOffscreen) continue;
@@ -47,7 +44,7 @@ partial class Browser
             }
             catch(ElementNotAvailableException) { } // Flyout rebuilt during enumeration.
         }
-        throw new Exception("Download button missing: "+action+" candidates="+string.Join("|",seen.Take(130)));
+        throw new Exception("Download button missing: "+action);
     },token);
 }
 #endif
