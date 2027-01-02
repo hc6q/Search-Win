@@ -1,6 +1,14 @@
-# Search para Windows · Casos de borda das Alphas 58 a 63
+# Search para Windows · Casos de borda das Alphas 58 a 64
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
+
+## Alpha 64 · Seleção, restauração e entrada de texto
+
+O [teste do menu de seleção](https://github.com/hc6q/Search-Win/actions/runs/53255105294) selecionou uma frase e depois uma URL em uma página local. O teste abriu o menu real do WebView2 e conferiu as ações, os buscadores e a mudança de estado de “Ir ao endereço da web”. Os testes de modelo validaram também a codificação de consultas e fragmentos. A impressão de uma seleção, a entrega de pesquisas a serviços externos e a resolução de destaques em páginas dinâmicas não foram verificadas de ponta a ponta.
+
+No [teste de recuperação](https://github.com/hc6q/Search-Win/actions/runs/53270156491), a cópia de sessão da atualização da Alpha 63 para a 64 recebeu E_ABORT duas vezes no painel central. Depois de fechar esse painel, o teste acionou o comando de Ctrl+Shift+T. A contagem por página foi 1/3/1. As páginas laterais conservaram as instâncias e os valores JavaScript. O teste verificou a seleção e a ausência de duplicatas no arquivo salvo. Ele não exige restaurar automaticamente o arranjo de três painéis.
+
+Na [simulação de IME](https://github.com/hc6q/Search-Win/actions/runs/53270213402), o teste enviou as composições にほん, zhong e 하 ao WebView2 e confirmou 日本, 中 e 한. O campo preservou o emoji e o texto adjacente. O teste verificou início, atualização e um único encerramento por composição. O método usa o protocolo de depuração em uma página descartável e não cobre a interface física do IME nem o campo nativo do navegador.
 
 ## Fechamento de painel e busca na página
 

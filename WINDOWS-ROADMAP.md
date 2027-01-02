@@ -1,6 +1,33 @@
-# Search para Windows · Alpha 63
+# Search para Windows · Alpha 64
 
-[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.63) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+[Baixar a versão](https://github.com/hc6q/Search-Win/releases/tag/windows-v0.1.0-alpha.64) · [Guia do Windows](WINDOWS.md) · [Medições de suspensão](SESSION-TESTS.md)
+
+## Alpha 64 · Menu de texto selecionado
+
+Selecione texto em uma página e clique com o botão direito. **Pesquisar** usa o buscador padrão. **Pesquisar com** permite escolher outro buscador sem alterar a preferência. O resultado abre em uma nova aba e preserva o modo privado.
+
+O menu inclui **Copiar**, **Ir ao endereço da web**, **Copiar link para destacar**, **Imprimir…** e **Inspecionar elemento**. A ação de abrir endereço só fica disponível para endereços web reconhecidos. O destaque depende do conteúdo e do WebView2. As opções de extensões variam conforme a instalação e o perfil. Campos editáveis e o modo de alto contraste mantêm seus menus anteriores.
+
+Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalho antes de atualizar em **Settings → About → Check for updates**. A atualização fecha as abas privadas.
+
+### Evidências da Alpha 64
+
+- A [suíte Windows](https://github.com/hc6q/Search-Win/actions/runs/53255105294) passou com 609 asserções de modelo e testes no WebView2. O menu abriu sobre uma frase e uma URL. A ação de abrir endereço ficou desabilitada na frase e habilitada na URL. O teste verificou também as opções de busca, cópia, destaque, impressão e inspeção. O [artefato de interface](https://github.com/hc6q/Search-Win/actions/runs/53255105294/artifacts/18447794787) inclui a captura menu-selection.png.
+- Os testes de modelo cobrem IPv6, endereços com credenciais, esquemas bloqueados, caracteres reservados nas consultas e links de destaque. A suíte não enviou consultas para buscadores públicos nem imprimiu documentos. A disponibilidade de destaque e a resolução do trecho na página de destino dependem do site e do runtime.
+- O [instalador](https://github.com/hc6q/Search-Win/actions/runs/53255108293) atualizou a Alpha 63 e recuperou a sessão. Passaram também reinstalação, arraste, cancelamento e recuperação dos painéis após E_ABORT simulado.
+- Os [hashes SHA-256](https://github.com/hc6q/Search-Win/actions/runs/53255449383) conferiram após o download do instalador e dos dois ZIPs. O atualizador reconheceu a publicação e validou o instalador. A [suíte da tag](https://github.com/hc6q/Search-Win/actions/runs/53270085457) também passou.
+
+### Validação após a publicação
+
+- [Reabertura com Ctrl+Shift+T](https://github.com/hc6q/Search-Win/actions/runs/53270156491) · Após dois cancelamentos simulados e o fechamento do painel central, a aba reabriu sem recarregar as vizinhas. A sessão salva contém uma única ocorrência da aba restaurada, selecionada.
+- [Composição de texto](https://github.com/hc6q/Search-Win/actions/runs/53270213402) · O WebView2 recebeu e confirmou texto em japonês, chinês e coreano junto a um emoji. A simulação cobre o campo da página. A janela de candidatos do Windows e a barra de endereço exigem testes próprios.
+
+### Próximas etapas
+
+1. P1 · Verificar cookies de terceiros em HTTPS e os botões nativos de pausa e retomada de downloads.
+2. P1 · Testar composição por IME na barra de endereço e cancelamento durante a digitação, incluindo o seletor de candidatos do Windows.
+3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
+4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 63 · Zoom por aba
 
@@ -33,13 +60,6 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - [Busca no Windows](https://github.com/hc6q/Search-Win/actions/runs/53252893195) · O comando de Ctrl+F abriu o diálogo com foco no campo. Cancelar preservou a aba. Confirmar “órbita42” com espaços nas extremidades encontrou duas ocorrências. F3 avançou e voltou à inicial. O termo ausente retornou zero resultados. A suíte de modelo passou com 595 asserções.
 
 Os testes usam dados sintéticos e acionam comandos por código. A causa do E_ABORT espontâneo e os conflitos de teclado físico com páginas continuam em aberto. As mudanças se limitam aos testes e à documentação.
-
-### Próximas etapas
-
-1. P0 · Testar a reabertura da aba fechada após falha com Ctrl+Shift+T e conferir se o estado dos vizinhos permanece intacto.
-2. P1 · Validar os botões nativos de pausa e retomada, cookies de terceiros em HTTPS e composição por IME.
-3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
-4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 62 · Downloads retomados
 
