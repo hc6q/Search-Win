@@ -17,8 +17,27 @@ partial class Browser
                 if(pixel==SystemColors.HighlightText.ToArgb()) letters++;
             }
         if(background<row.Width*row.Height/3 || letters<5)
-            throw new Exception($"Contrast pixels {list.AccessibleName} {background}/{letters}");
+            throw new InvalidDataException($"Contrast pixels {list.AccessibleName} {background}/{letters}");
         return (background,letters);
+    }
+
+    static async Task<(int,int)> WaitForContrastPixels(ListBox list)
+    {
+        // CopyFromScreen can see the OS transition overlay after the settings
+        // API returns. Require two consecutive samples of the selected row.
+        int matches=0;
+        for(int i=0;i<40;i++)
+        {
+            await Task.Delay(125);
+            list.Refresh();
+            try
+            {
+                var pixels=SelectedPixels(list);
+                if(++matches==2) return pixels;
+            }
+            catch(InvalidDataException) when(i<39) { matches=0; }
+        }
+        throw new Exception("Selection did not stabilize "+list.AccessibleName);
     }
 
     public async Task ContrastSmoke()
@@ -47,7 +66,7 @@ partial class Browser
             list.SelectedIndex=0;
             if(!list.Focus()) throw new Exception("Missing list focus");
             list.Refresh();
-            var (background,letters)=SelectedPixels(list);
+            var (background,letters)=await WaitForContrastPixels(list);
             File.AppendAllText("contrast.log",$"EDGE Windows high contrast {address} selected pixels {background}/{letters} OK"+Environment.NewLine);
             var item=list.SelectedItem;
             var query=search.Text;
@@ -77,6 +96,7 @@ partial class Browser
                    (search.Visible ? !search.Focused || search.SelectionStart!=1 || search.SelectionLength!=3 ||
                         search.BackColor!=(enabled ? bg : selected) || search.ForeColor!=fg : !list.Focused))
                     throw new Exception($"Contrast transition {address} enabled={enabled} system={SystemInformation.HighContrast} bg={list.BackColor} inactive={inactive} active={ActiveControl?.GetType().Name} form={Form.ActiveForm==this} same={ReferenceEquals(item,list.SelectedItem)} focus={search.Focused}/{list.Focused} caret={search.SelectionStart}/{search.SelectionLength}");
+                if(enabled) await WaitForContrastPixels(list);
                 File.AppendAllText("contrast.log",$"EDGE live contrast {address} enabled={enabled} reactivated={inactive} focus, selection and filter OK"+Environment.NewLine);
             }
         }

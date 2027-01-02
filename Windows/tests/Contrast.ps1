@@ -47,6 +47,7 @@ try {
     }
     if (!$app.WaitForExit(30000)) { throw 'High contrast test timeout' }
     if ($app.ExitCode -ne 0) {
+        if (Test-Path contrast.log) { Get-Content contrast.log }
         if (Test-Path failure.log) { Get-Content failure.log }
         throw 'High contrast test failed'
     }
