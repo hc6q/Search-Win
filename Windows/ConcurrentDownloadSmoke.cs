@@ -9,6 +9,14 @@ partial class Browser
 {
     Func<Task>? beforeDownloadOpen;
 
+    static void VerifyDownloadButton(SettingButton button,string name)
+    {
+        var accessible=button.AccessibilityObject;
+        if(!button.Visible || !button.Enabled || !button.TabStop ||
+           accessible.Role!=AccessibleRole.PushButton || accessible.Name!=name)
+            throw new Exception($"Download control expected {name}, received {accessible.Role} {accessible.Name}");
+    }
+
     async Task CheckConcurrentDownloads(CoreWebView2 core)
     {
         using var listener=new TcpListener(IPAddress.Loopback,0);
@@ -87,7 +95,21 @@ partial class Browser
                 File.AppendAllText("compatibility.log","EDGE switching away cancelled pending downloads panel OK"+Environment.NewLine);
             }
             finally { core.IsDefaultDownloadDialogOpenChanged-=Observe; }
-            RequestPanel();
+            Activate();
+            var clear=own!.Controls.OfType<SettingButton>().Single(b=>b.Text=="Clear list");
+            var progress=own.Controls.OfType<SettingButton>().Single(b=>b.Text=="In progress");
+            VerifyDownloadButton(clear,"Clear list");
+            VerifyDownloadButton(progress,"In progress");
+            if(!clear.Focus() || Form.ActiveForm!=this) throw new Exception("Downloads focus unavailable");
+            SendKeys.SendWait("{TAB}");
+            if(!progress.Focused) throw new Exception("Tab skipped In progress");
+            SendKeys.SendWait("+{TAB}");
+            if(!clear.Focused) throw new Exception("Shift+Tab skipped Clear list");
+            SendKeys.SendWait("{TAB}");
+            if(!progress.Focused) throw new Exception("Lost download button focus");
+            SendKeys.SendWait("{ENTER}");
+            if(current!=source || web!=core) throw new Exception("Keyboard selected wrong source");
+            File.AppendAllText("compatibility.log","EDGE Downloads accessible button roles and names, Tab Shift+Tab Enter to source OK"+Environment.NewLine);
             while(!core.IsDefaultDownloadDialogOpen) await Task.Delay(50,token);
             try
             {

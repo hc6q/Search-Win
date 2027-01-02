@@ -94,11 +94,25 @@ partial class Browser
             first.StateChanged+=ObserveFirst;
             New("search://downloads",true);
             panel=current;
-            ControlsForDownloads().Single(b=>b.Text=="Resume…").PerformClick();
+            Activate();
+            var resume=ControlsForDownloads().Single(b=>b.Text=="Resume…");
+            VerifyDownloadButton(resume,"Resume…");
+            if(!resume.Focus() || Form.ActiveForm!=this) throw new Exception("Resume picker focus unavailable");
+            SendKeys.SendWait("{ENTER}");
+            if(resumeMenu is not {Visible:true} cancelled) throw new Exception("Enter did not open Resume menu");
+            SendKeys.SendWait("{ESC}");
+            if(cancelled.Visible || !resume.Focused || live[source].Resumable.Count!=2 || Downloading)
+                throw new Exception("Escape lost focus or resumed a download");
+            SendKeys.SendWait(" ");
             var menu=resumeMenu ?? throw new Exception("No resume menu");
-            if(menu.Items.Count!=2 || !menu.Visible) throw new Exception("Missing choices");
-            menu.Items.OfType<ToolStripMenuItem>().Single(item=>item.Text=="second.txt").PerformClick();
-            if(menu.Visible) menu.Close();
+            if(menu.Items.Count!=2 || !menu.Visible || menu==cancelled) throw new Exception("Missing choices");
+            var choice=menu.Items.OfType<ToolStripMenuItem>().Single(item=>item.Text=="second.txt");
+            if(choice.AccessibilityObject.Name!="second.txt" || choice.AccessibilityObject.Role!=AccessibleRole.MenuItem)
+                throw new Exception("Missing accessible filename");
+            for(int step=0;step<2 && !choice.Selected;step++) SendKeys.SendWait("{DOWN}");
+            if(!choice.Selected) throw new Exception("Arrow key did not select second.txt");
+            SendKeys.SendWait("{ENTER}");
+            if(menu.Visible) throw new Exception("Selection left Resume menu open");
             await Until(()=>transfers[1]!.State==CoreWebView2DownloadState.InProgress,"resume second");
             gates[1].SetResult();
             await sends[1];
@@ -110,7 +124,11 @@ partial class Browser
                first.BytesReceived!=pausedAt || live[source].Resumable.Count!=1 ||
                live[source].Resumable.Single().Uri!=urls[0] || live[source].Resumable.Single().ResultFilePath!=paths[0])
                 throw new Exception($"Unselected download state={first.State} changed={leftPause} canResume={first.CanResume} bytes={pausedAt}/{first.BytesReceived} paused={live[source].Resumable.Count}");
-            ControlsForDownloads().Single(b=>b.AccessibleName=="Resume first.txt").PerformClick();
+            var single=ControlsForDownloads().Single(b=>b.Text=="Resume");
+            VerifyDownloadButton(single,"Resume first.txt");
+            if(!single.Focus() || Form.ActiveForm!=this) throw new Exception("Single resume focus unavailable");
+            SendKeys.SendWait("{ENTER}");
+            File.AppendAllText("compatibility.log","EDGE Resume keyboard Enter Escape Space Down Enter, filename accessibility and single resume OK"+Environment.NewLine);
             await Until(()=>transfers[0]!.State==CoreWebView2DownloadState.InProgress,"resume first");
             gates[0].SetResult();
             await sends[0];
