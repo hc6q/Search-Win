@@ -55,7 +55,7 @@ partial class Browser
             owner.data.AskDownload=false;
             try
             {
-                await core.ExecuteScriptAsync("const transfer=document.createElement('a');transfer.href='/edge-transfer';transfer.download='edge-transfer.txt';transfer.click()");
+                core.Navigate(root+"/edge-transfer");
                 using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(25));
                 while(operation==null) await Task.Delay(50,timeout.Token);
                 bool manual=false;
@@ -79,6 +79,10 @@ partial class Browser
                     history.Count(x=>x.Url==file)!=1 || core.Source!=url || owner.active?.Failure!=null)
                     throw new Exception("Transfer content, history or source mismatch");
                 File.AppendAllText("compatibility.log",$"EDGE download bytes={Total} requests={requests} rangeOffset={resumedAt} manualResume={manual} exact bytes and single entry OK"+Environment.NewLine);
+            }
+            catch(OperationCanceledException)
+            {
+                throw new TimeoutException($"Transfer requests={requests}, offset={resumedAt}, state={operation?.State}, reason={operation?.InterruptReason}, bytes={operation?.BytesReceived}, file={File.Exists(file)}, busy={owner.Downloading}, history={history.Count}, matched={history.Count(x=>x.Url==file)}");
             }
             finally
             {
