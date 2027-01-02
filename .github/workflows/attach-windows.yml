@@ -18,14 +18,14 @@ jobs:
           GH_REPO: hc6q/Search-Win
         run: |
           set -euo pipefail
-          tag=windows-v0.1.0-alpha.67
-          draft=repos/hc6q/Search-Win/releases/507688819
+          tag=windows-v0.1.0-alpha.68
+          draft=repos/hc6q/Search-Win/releases/507741660
           verify_target() {
-            gh api "$draft" | jq -e --arg tag "$tag" '.draft and .tag_name==$tag and .target_commitish=="876335cf440aac97ed76f1bddf4a7e7aee14e07b"'
+            gh api "$draft" | jq -e --arg tag "$tag" '.draft and .tag_name==$tag and .target_commitish=="6ae2cf1363fbdb49665650c6b36d02a59a3f1d99"'
           }
           verify_target
-          gh api repos/hc6q/Search-Win/actions/artifacts/18468824727/zip > archive.zip
-          echo "b1281117cd046eb2a77881cf54c051155582679a5fc1b9e3b8aad881011bb97d  archive.zip" | sha256sum -c -
+          gh api repos/hc6q/Search-Win/actions/artifacts/18471454456/zip > archive.zip
+          echo "a7d67c861e1e2164ed3adffa270c121f91319f80d3f81e9fdbb0abfb14d83280  archive.zip" | sha256sum -c -
           unzip archive.zip
           tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
           for z in Search-Windows-x64*.zip; do
