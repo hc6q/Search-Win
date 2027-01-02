@@ -33,7 +33,7 @@ partial class Browser
         return windows;
     }
 
-    static async Task DriveDialog(uint browser,Func<Task> show,string? file=null)
+    static async Task DriveDialog(uint browser,Func<Task> show,string? file=null,bool declineOverwrite=false)
     {
         var before=TestDialogs(browser);
         var driver=Task.Run(async ()=>{
@@ -56,6 +56,26 @@ partial class Browser
                     if (SetDialogText(edit!=IntPtr.Zero?edit:field,0x0c,0,file,2,1500,out var accepted)==0 || accepted==0)
                         throw new IOException("Could not populate file name");
                     PostMessage(ok,0xf5,0,0);
+                    if(declineOverwrite)
+                    {
+                        // Wait for a new confirmation and select IDNO only.
+                        while(true)
+                        {
+                            await Task.Delay(100,timeout.Token);
+                            var confirmations=TestDialogs(browser);
+                            confirmations.ExceptWith(before);
+                            confirmations.Remove(target);
+                            if(confirmations.Count!=1) continue;
+                            var confirm=confirmations.Single();
+                            var no=GetDlgItem(confirm,7);
+                            if(no==0) continue;
+                            PostMessage(no,0xf5,0,0);
+                            while(TestDialogs(browser).Contains(confirm)) await Task.Delay(100,timeout.Token);
+                            if(!TestDialogs(browser).Contains(target)) throw new Exception("Save As closed after No");
+                            PostMessage(target,0x10,0,0);
+                            break;
+                        }
+                    }
                     break;
                 }
                 while (TestDialogs(browser).Contains(target)) await Task.Delay(100,timeout.Token);

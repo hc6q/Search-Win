@@ -55,11 +55,18 @@ partial class Browser
             var history=owner.library.Downloads;
             var directory=Directory.CreateTempSubdirectory("SearchCollision-").FullName;
             var original=Path.Combine(directory,"fixture.txt");
+            var cancelled=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var url=core.Source;
             CoreWebView2DownloadOperation? op=null;
             void Started(object? sender,CoreWebView2DownloadStartingEventArgs args)
             {
                 if(args.DownloadOperation.Uri!=root+"/collision") return;
+                if(owner.data.AskDownload)
+                {
+                    cancelled.TrySetResult(args.Cancel);
+                    args.Cancel=true;
+                    return;
+                }
                 op=args.DownloadOperation;
                 args.Handled=true;
                 // Never redirect a collision by hand. Verify the runtime's own
@@ -84,6 +91,18 @@ partial class Browser
                    history.Count(x=>x.Url==destination)!=1 || history.Any(x=>x.Url==original) || core.Source!=url)
                     throw new Exception($"Download collision state={op.State} result={Path.GetFileName(destination)}");
                 File.AppendAllText("compatibility.log",$"EDGE existing file unchanged, distinct download={Path.GetFileName(destination)}, single entry OK"+Environment.NewLine);
+
+                owner.data.AskDownload=true;
+                var previous=history.ToArray();
+                await DriveDialog(core.BrowserProcessId,()=>{
+                    core.Navigate(root+"/collision");
+                    return cancelled.Task;
+                },original,declineOverwrite:true);
+                if(!await cancelled.Task || owner.Downloading || !history.SequenceEqual(previous) ||
+                   File.ReadAllText(original)!="keep this file" || File.ReadAllText(destination)!="new contents" ||
+                   Directory.GetFiles(directory).Length!=2 || core.Source!=url)
+                    throw new Exception("Declining overwrite changed downloads or did not cancel");
+                File.AppendAllText("compatibility.log","EDGE Save As overwrite declined and picker cancelled, both files and history unchanged OK"+Environment.NewLine);
             }
             finally
             {
