@@ -9,6 +9,7 @@ partial class Browser
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr WindowFromPoint(Point point);
     bool testOutsideClick;
+    bool? selectionMenuAllowsUrl;
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool IsChild(IntPtr parent,IntPtr child);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -1345,6 +1346,11 @@ partial class Browser
             """);
         testOutsideClick=true;
         await OpenPageMenu();
+        if(selectionMenuAllowsUrl!=false) throw new Exception("Expected plain text selection menu");
+        await web.ExecuteScriptAsync("(()=>{const el=document.getElementById('selection-probe');el.textContent='https://example.org/test';getSelection().selectAllChildren(el)})()");
+        await OpenPageMenu();
+        if(selectionMenuAllowsUrl!=true) throw new Exception("Expected URL selection menu");
+        File.AppendAllText("compatibility.log","Selection menu text and URL, providers, copy, highlight, print and inspect OK"+Environment.NewLine);
         await web.ExecuteScriptAsync("getSelection().removeAllRanges();document.getElementById('selection-probe').remove()");
         testOutsideClick = true;
         await OpenPageMenu();

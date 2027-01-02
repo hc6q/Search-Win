@@ -352,6 +352,37 @@ public static class Address
         "https://kagi.com/search?q=%s",
         "https://search.brave.com/search?q=%s",
         "https://www.qwant.com/?q=%s"];
+    public static string SelectedAddress(string text)
+    {
+        var value=text.Trim();
+        if(value.Length is 0 or >8192 || value.Any(c=>char.IsControl(c) || char.IsWhiteSpace(c)) ||
+           value.Contains('\\') || value.StartsWith("//")) return "";
+        try
+        {
+            var url=Resolve(value,"");
+            return Web(url) ? url : "";
+        }
+        catch(UriFormatException) { return ""; }
+    }
+
+    public static string SelectionSearch(string text,string engine)
+    {
+        var term=text.Trim();
+        if(term.Length is 0 or >8192 || !engine.Contains("%s")) return "";
+        var url=engine.Replace("%s",Uri.EscapeDataString(term));
+        return url.StartsWith("https://",StringComparison.OrdinalIgnoreCase) && Web(url) ? url : "";
+    }
+
+    public static string HighlightLink(string source,string text)
+    {
+        var term=text.Trim();
+        if(!Web(source) || term.Length is 0 or >1024 || term.Any(char.IsControl)) return "";
+        var fragment=source.IndexOf('#');
+        var baseUrl=fragment<0?source:source[..fragment];
+        var anchor=fragment<0?"":source[(fragment+1)..].Split(":~:",2)[0];
+        return baseUrl+"#"+anchor+":~:text="+Uri.EscapeDataString(term).Replace("-","%2D");
+    }
+
     public static string? Internal(string url)
     {
         if (!url.StartsWith("search://", StringComparison.OrdinalIgnoreCase) ||
