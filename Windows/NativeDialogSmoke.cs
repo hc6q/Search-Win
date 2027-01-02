@@ -69,11 +69,11 @@ partial class Browser
                         new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
                         new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)))
                         .Cast<AutomationElement>().Where(c=>c.Current.IsEnabled && !c.Current.IsOffscreen).ToArray();
-                    stage="picker controls "+string.Join(",",controls.Select(c=>c.Current.AutomationId));
+                    stage="picker controls "+string.Join(",",controls.Select(c=>c.Current.Name));
                     var name=controls.FirstOrDefault(c=>c.Current.ControlType==ControlType.Edit &&
                         (c.Current.AutomationId=="1001" || c.Current.Name.StartsWith("File name")));
                     var save=controls.FirstOrDefault(c=>c.Current.ControlType==ControlType.Button &&
-                        c.Current.AutomationId=="1");
+                        c.Current.Name.Replace("&","")=="Save");
                     if(name==null || save==null || !name.TryGetCurrentPattern(ValuePattern.Pattern,out var value) ||
                         !save.TryGetCurrentPattern(InvokePattern.Pattern,out var submit)) continue;
                     ((ValuePattern)value).SetValue(file);
@@ -86,19 +86,22 @@ partial class Browser
                         await Task.Delay(100,timeout.Token);
                         var confirmations=TestDialogs(browser);
                         confirmations.ExceptWith(before);
+                        if(!confirmations.Contains(target)) throw new Exception("Save As ended before confirmation");
                         confirmations.Remove(target);
-                        if(confirmations.Count!=1) continue;
-                        var confirm=confirmations.Single();
-                        var dialog=AutomationElement.FromHandle(confirm);
+                        if(confirmations.Count>1) continue;
+                        // A shell confirmation may be a child of the picker.
+                        var confirm=confirmations.SingleOrDefault();
+                        var dialog=confirm==0 ? picker : AutomationElement.FromHandle(confirm);
                         var buttons=dialog.FindAll(TreeScope.Descendants,
                             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button))
                             .Cast<AutomationElement>().ToArray();
                         stage="confirmation buttons "+string.Join(",",buttons.Select(b=>b.Current.Name));
+                        if(!buttons.Any(b=>b.Current.Name.Replace("&","")=="Yes")) continue;
                         var no=buttons.FirstOrDefault(b=>b.Current.Name.Replace("&","")=="No" && b.Current.IsEnabled);
                         if(no==null || !no.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)) continue;
                         ((InvokePattern)invoke).Invoke();
                         stage="dismiss confirmation";
-                        while(TestDialogs(browser).Contains(confirm)) await Task.Delay(100,timeout.Token);
+                        while(confirm!=0 ? TestDialogs(browser).Contains(confirm) : !save.Current.IsEnabled) await Task.Delay(100,timeout.Token);
                         if(!TestDialogs(browser).Contains(target)) throw new Exception("Save As closed after No");
                         stage="cancel picker";
                         PostMessage(target,0x10,0,0);
