@@ -380,6 +380,7 @@ partial class Browser
             await AssertJs("document.cookie.includes('edge57=regular') && localStorage.edge57==='regular'","storage control");
             New(root+"/private",true);
             await Loaded("/private");
+            await CheckPrivateFormatting(web!,Wait);
             await CheckSelectiveResume(web!);
             await AssertJs("!document.cookie.includes('edge57=') && !localStorage.edge57","private isolation");
             ClosePage(current);
