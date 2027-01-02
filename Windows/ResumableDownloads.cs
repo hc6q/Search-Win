@@ -67,6 +67,9 @@ partial class Browser
                     Entry(menu,Path.GetFileName(op.ResultFilePath),()=>Resume(page,op));
             if(menu.Items.Count==0) menu.Dispose();
             else menu.Show(picker,new Point(0,picker.Height));
+#if SMOKE
+            if(menu.Visible) resumeMenu=menu;
+#endif
         });
     }
 }
