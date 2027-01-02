@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 12
     env:
-      SOURCE_REV: 57fd23fec1266f13c0f995f10fd912d2b483e946
+      SOURCE_REV: d0ee6f0c58354ab587de66a09aedd97742160a27
     steps:
       - uses: actions/checkout@v4
         with:
