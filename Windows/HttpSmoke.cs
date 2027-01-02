@@ -35,6 +35,9 @@ partial class Browser
                         });
                         ""","Cache-Control: no-store\r\n",mime:"application/javascript");
                     break;
+                case "/collision":
+                    await Write("200 OK","new contents","Content-Disposition: attachment; filename=fixture.txt\r\n");
+                    return true;
                 case "/edge-transfer":
                     await Transfer(stream,fields,token);
                     return true;

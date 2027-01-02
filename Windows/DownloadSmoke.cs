@@ -47,6 +47,56 @@ partial class Browser
             }
         }
 
+        internal async Task CheckExistingDestination(Browser owner,CoreWebView2 core)
+        {
+            var profile=core.Profile;
+            var folder=profile.DefaultDownloadFolderPath;
+            var ask=owner.data.AskDownload;
+            var history=owner.library.Downloads;
+            var directory=Directory.CreateTempSubdirectory("SearchCollision-").FullName;
+            var original=Path.Combine(directory,"fixture.txt");
+            var url=core.Source;
+            CoreWebView2DownloadOperation? op=null;
+            void Started(object? sender,CoreWebView2DownloadStartingEventArgs args)
+            {
+                if(args.DownloadOperation.Uri!=root+"/collision") return;
+                op=args.DownloadOperation;
+                args.Handled=true;
+                // Never redirect a collision by hand. Verify the runtime's own
+                // choice, and cancel if it strays outside the isolated directory.
+                if(!string.Equals(Path.GetDirectoryName(args.ResultFilePath),directory,StringComparison.OrdinalIgnoreCase))
+                    args.Cancel=true;
+            }
+            core.DownloadStarting+=Started;
+            try
+            {
+                File.WriteAllText(original,"keep this file");
+                profile.DefaultDownloadFolderPath=directory;
+                owner.data.AskDownload=false;
+                core.Navigate(root+"/collision");
+                using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(12));
+                while(op==null || op.State==CoreWebView2DownloadState.InProgress || owner.Downloading)
+                    await Task.Delay(50,limit.Token);
+                var destination=op.ResultFilePath;
+                if(op.State!=CoreWebView2DownloadState.Completed || File.ReadAllText(original)!="keep this file" ||
+                   string.Equals(original,destination,StringComparison.OrdinalIgnoreCase) ||
+                   File.ReadAllText(destination)!="new contents" || Directory.GetFiles(directory).Length!=2 ||
+                   history.Count(x=>x.Url==destination)!=1 || history.Any(x=>x.Url==original) || core.Source!=url)
+                    throw new Exception($"Download collision state={op.State} result={Path.GetFileName(destination)}");
+                File.AppendAllText("compatibility.log",$"EDGE existing file unchanged, distinct download={Path.GetFileName(destination)}, single entry OK"+Environment.NewLine);
+            }
+            finally
+            {
+                core.DownloadStarting-=Started;
+                owner.data.AskDownload=ask;
+                profile.DefaultDownloadFolderPath=folder;
+                if(op?.State==CoreWebView2DownloadState.InProgress) op.Cancel();
+                history.RemoveAll(x=>Path.GetDirectoryName(x.Url)==directory);
+                foreach(var file in Directory.GetFiles(directory)) File.Delete(file);
+                Directory.Delete(directory);
+            }
+        }
+
         internal async Task CheckDownload(Browser owner,CoreWebView2 core)
         {
             var random=new Random(75);

@@ -154,6 +154,7 @@ partial class Browser
             ClosePage(current,false);
             SelectPage(page);
             await CheckConcurrentDownloads(core);
+            await http.CheckExistingDestination(this,core);
             await core.ExecuteScriptAsync("""
                 const fixture=document.createElement("div");
                 fixture.id="find-fixture";
