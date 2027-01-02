@@ -102,7 +102,7 @@ Digite um endereço, uma busca ou um comando como `favoritos`, `histórico`, `do
 | Ctrl+O, Ctrl+P, F11, F12 | Arquivo local, imprimir, tela cheia, DevTools |
 | Ctrl+Alt+Espaço | Abrir aba a partir de outro programa, se ativado |
 
-Em campos de texto e editores, o Search deixa **Ctrl+B**, **Ctrl+Y** e **Ctrl+Shift+V** para o controle em foco. O editor determina se oferece negrito, refazer ou colagem sem formatação. Isso também se aplica quando o foco está em um quadro incorporado. Para usar Favoritos, Histórico ou Colar e abrir com os atalhos padrão, primeiro tire o foco do campo ou do quadro. **Ctrl+L** continua abrindo a barra de endereço.
+Em campos de texto e editores, o Search deixa **Ctrl+B**, **Ctrl+Y** e **Ctrl+Shift+V** para o controle em foco. O editor determina se oferece negrito, refazer ou colagem sem formatação. Isso também se aplica quando o foco está em um quadro incorporado. Em componentes com Shadow DOM aberto, o Search acompanha o foco entre campos e botões internos. Em componentes fechados, pode não ser possível identificar o controle em foco. Para usar Favoritos, Histórico ou Colar e abrir com os atalhos padrão, primeiro tire o foco do campo ou do quadro. **Ctrl+L** continua abrindo a barra de endereço.
 
 ### Páginas do navegador e menus
 
