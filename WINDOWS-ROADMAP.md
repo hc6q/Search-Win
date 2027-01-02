@@ -22,9 +22,14 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - [Reabertura com Ctrl+Shift+T](https://github.com/hc6q/Search-Win/actions/runs/53270156491) · Após dois cancelamentos simulados e o fechamento do painel central, a aba reabriu sem recarregar as vizinhas. A sessão salva contém uma única ocorrência da aba restaurada, selecionada.
 - [Composição de texto](https://github.com/hc6q/Search-Win/actions/runs/53270213402) · O WebView2 recebeu e confirmou texto em japonês, chinês e coreano junto a um emoji. A simulação cobre o campo da página. A janela de candidatos do Windows e a barra de endereço exigem testes próprios.
 
+### Cookies e cancelamento de composição
+
+- [Cookies em origens HTTPS virtuais](https://github.com/hc6q/Search-Win/actions/runs/53276306659) · No perfil descartável, o iframe de terceiros só leu o cookie SameSite=None com Secure. Strict e Lax ficaram visíveis apenas na mesma origem. HttpOnly ficou oculto nos dois casos. Essa medição cobre document.cookie, sem tráfego TLS externo.
+- [Cancelamento de composição](https://github.com/hc6q/Search-Win/actions/runs/53276348616) · Cancelar a digitação simulada em japonês, chinês e coreano preservou o emoji e restaurou o cursor. A composição seguinte foi confirmada nos três casos. A suíte do Windows passou com 609 asserções de modelo.
+
 ### Próximas etapas
 
-1. P1 · Verificar cookies de terceiros em HTTPS e os botões nativos de pausa e retomada de downloads.
+1. P1 · Validar os botões nativos de pausa e retomada de downloads e comparar o envio de cookies em requisições HTTPS entre sites com diferentes políticas de privacidade.
 2. P1 · Testar composição por IME na barra de endereço e cancelamento durante a digitação, incluindo o seletor de candidatos do Windows.
 3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
 4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
