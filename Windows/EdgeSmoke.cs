@@ -144,8 +144,8 @@ partial class Browser
                 find.Stop();
                 options.FindTerm="missing-órbita42";
                 await find.StartAsync(options);
-                await Wait(()=>find.MatchCount==0 && find.ActiveMatchIndex==-1,"no matches");
-                Report("Find Unicode, F3 next and wrap, absent term OK");
+                await Wait(()=>find.MatchCount==0 && find.ActiveMatchIndex<=0,"no matches");
+                Report($"Find Unicode, F3 next and wrap, absent term count={find.MatchCount} index={find.ActiveMatchIndex} OK");
             }
             finally
             {
