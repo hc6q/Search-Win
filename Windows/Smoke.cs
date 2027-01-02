@@ -1036,7 +1036,8 @@ partial class Browser
             upper.Text="A😀B";
             upper.Select(3,0);
             foreach(char c in "日本中文한") SendMessageW(upper.Handle,0x0286,c,1);
-            await Task.Delay(100);
+            // DefWindowProc posts WM_CHAR after WM_IME_CHAR.
+            await WaitFor(()=>upper.TextLength==9);
             if(upper.Text!="A😀日本中文한B" || upper.SelectionStart!=8 || upper.SelectionLength!=0 ||
                 current!=beforeIme || current.Url!=beforeUrl)
                 throw new Exception($"Committed IME input mismatch: text={upper.Text} caret={upper.SelectionStart} selection={upper.SelectionLength} sameTab={current==beforeIme} sameUrl={current.Url==beforeUrl}");
@@ -1046,8 +1047,9 @@ partial class Browser
                 throw new Exception("Toolbar lost committed IME draft on Escape");
             upper.Select(3,5);
             SendMessageW(upper.Handle,0x0286,'語',1);
+            await WaitFor(()=>upper.TextLength!=9);
             if(upper.Text!="A😀語B" || upper.SelectionStart!=4 || current.AddressDraft!=upper.Text)
-                throw new Exception("IME replacement split the emoji or lost the draft");
+                throw new Exception($"IME replacement mismatch: text={upper.Text} caret={upper.SelectionStart} draft={current.AddressDraft==upper.Text}");
             File.AppendAllText("compatibility.log","EDGE toolbar WM_IME_CHAR CJK commit, Escape draft and replacement beside emoji OK"+Environment.NewLine);
         }
         finally { data.Suggestions=savedSuggestions; }
