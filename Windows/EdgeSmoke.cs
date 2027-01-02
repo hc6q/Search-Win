@@ -123,6 +123,7 @@ partial class Browser
             await AssertJs("window.inlineRan===true","script control");
             await http.Verify(core);
             await http.CheckDownload(this,core);
+            await CheckConcurrentDownloads(core);
             await core.ExecuteScriptAsync("""
                 const fixture=document.createElement("div");
                 fixture.id="find-fixture";

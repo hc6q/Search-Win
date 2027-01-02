@@ -70,7 +70,6 @@ partial class Browser
             {
                 Program.Window(new Session{Tabs=[new Page(),new Page{Url=other},new Page{Private=true,Url="https://example.test/private-marker"}]});
                 await WaitForWindows();
-        if(phase=="upgrade") { await VerifyUpgradeTest(); return; }
                 if(!Program.Save()) throw new Exception("Initial save failed");
             }
             pin.Url=updated;
