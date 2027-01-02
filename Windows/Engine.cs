@@ -329,10 +329,14 @@ partial class Browser
                 }
                 var op = e.DownloadOperation;
                 if (!l.Transfers.Add(op)) return;
+                RefreshDownloads(p);
                 op.StateChanged += ChangedDownload;
                 void ChangedDownload(object? sender,object args)
                 {
+                    if(l.View.IsDisposed || live.GetValueOrDefault(p)!=l) return;
+                    RefreshDownloads(p);
                     var state=op.State;
+                    l.Resumable.Remove(op);
                     if (state==CoreWebView2DownloadState.InProgress)
                     {
                         l.Transfers.Add(op);
@@ -341,6 +345,7 @@ partial class Browser
                     if (state==CoreWebView2DownloadState.Interrupted)
                     {
                         l.Transfers.Remove(op);
+                        if(op.CanResume) l.Resumable.Add(op);
                         return;
                     }
                     op.StateChanged-=ChangedDownload;
@@ -350,8 +355,12 @@ partial class Browser
                     // concurrent downloads of the same URL can be renamed.
                     string target=op.ResultFilePath;
                     if (target.Length!=0)
-                        l.Transfers.RemoveWhere(other=>other.Uri==op.Uri &&
-                            string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase));
+                    {
+                        bool Duplicate(CoreWebView2DownloadOperation other) => other.Uri==op.Uri &&
+                            string.Equals(other.ResultFilePath,target,StringComparison.OrdinalIgnoreCase);
+                        l.Transfers.RemoveWhere(Duplicate);
+                        l.Resumable.RemoveWhere(Duplicate);
+                    }
                     if (!p.Private)
                     {
                         data.Profiles[p.Profile].Downloads.Insert(0,new(Path.GetFileName(target),target));
@@ -585,7 +594,7 @@ partial class Browser
 
     bool CanSleep(Page p, Live l) =>
         live.GetValueOrDefault(p) == l && !panes.Contains(p) && !l.Suspended && !l.Suspending &&
-        !l.Loading && l.Downloads == 0 && l.Core is { IsDocumentPlayingAudio: false } &&
+        !l.Loading && l.Downloads == 0 && l.Resumable.Count == 0 && l.Core is { IsDocumentPlayingAudio: false } &&
         !live.Values.Any(child => child.Opener == p);
 
     async Task<bool> SuspendTab(Page p, Live l)
@@ -597,7 +606,7 @@ partial class Browser
             try
             {
                 if (!await core.TrySuspendAsync() || l.View.IsDisposed) return false;
-                if (panes.Contains(p) || l.Loading || l.Downloads > 0 || core.IsDocumentPlayingAudio ||
+                if (panes.Contains(p) || l.Loading || l.Downloads > 0 || l.Resumable.Count>0 || core.IsDocumentPlayingAudio ||
                     live.Values.Any(child => child.Opener == p))
                 {
                     core.Resume();

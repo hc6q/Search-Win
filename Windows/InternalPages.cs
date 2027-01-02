@@ -224,9 +224,9 @@ partial class Browser
                 if (downloads || Confirm("Clear the history of this profile?")) { source.Clear(); if (!downloads) library.Archive.Clear(); Program.Dirty = true; RefreshList(); }
             });
             if (!downloads) Add("Export…", () => ExportLinks(source));
-            else if (live.Any(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0)) Add("In progress", () =>
+            else if (live.Any(kv => SameDownloads(kv.Key) && kv.Value.Downloads > 0)) Add("In progress", () =>
             {
-                var page = live.FirstOrDefault(kv => kv.Key.Profile == session.Profile && kv.Value.Downloads > 0).Key;
+                var page = live.FirstOrDefault(kv => SameDownloads(kv.Key) && kv.Value.Downloads > 0).Key;
                 if (page == null) return;
                 SelectPage(page);
                 if (active is not { Core: {} core } owner) return;
@@ -245,6 +245,7 @@ partial class Browser
                 }));
             });
         }
+        if(downloads) AddResumeControl(host,Add);
         list.DrawItem += (_, e) =>
         {
             if (e.Index < 0 || e.Index >= visible.Count) return;

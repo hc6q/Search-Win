@@ -122,6 +122,9 @@ partial class Browser
                 using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(25));
                 while(operation==null) await Task.Delay(50,timeout.Token);
                 bool manual=false;
+                var source=owner.current;
+                Page? panel=null;
+                bool hadPanel=owner.session.Visible.Any(t=>t.Url=="search://downloads" && t.Private==source.Private);
                 int interrupted=0;
                 while(operation.State!=CoreWebView2DownloadState.Completed)
                 {
@@ -130,7 +133,14 @@ partial class Browser
                         if(++interrupted>=30 && !manual && operation.CanResume)
                         {
                             manual=true;
-                            operation.Resume();
+                            owner.Downloads();
+                            panel=owner.current;
+                            var buttons=owner.own!.Controls.OfType<SettingButton>().ToArray();
+                            var resume=buttons.SingleOrDefault(b=>b.Text=="Resume");
+                            if(owner.Downloading || resume==null || !resume.Visible ||
+                               buttons.Any(b=>b.Text=="In progress"))
+                                throw new Exception($"Resume unavailable active={owner.Downloading} buttons={string.Join(",",buttons.Select(b=>b.Text))}");
+                            resume.PerformClick();
                         }
                         if(interrupted>100) throw new Exception("Transfer did not resume "+operation.InterruptReason);
                     }
@@ -138,6 +148,16 @@ partial class Browser
                 }
                 while(owner.Downloading || !File.Exists(file) || !history.Any(x=>x.Url==file))
                     await Task.Delay(50,timeout.Token);
+                if(panel!=null)
+                {
+                    await Task.Delay(200,timeout.Token);
+                    if(owner.current!=panel || owner.own!.Controls.OfType<SettingButton>().Any(b=>b.Text.StartsWith("Resume")) ||
+                       owner.live[source].Resumable.Count!=0)
+                        throw new Exception("Stale resume action after completion");
+                    owner.SelectPage(source);
+                    if(!hadPanel) owner.ClosePage(panel,false);
+                    File.AppendAllText("compatibility.log","EDGE Search Downloads Resume button without active transfers, cleared on completion OK"+Environment.NewLine);
+                }
                 if(requests<3 || !resumeOffsets.SequenceEqual(new[]{Chunk,2*Chunk}))
                     throw new Exception($"Unexpected resume offsets {string.Join(",",resumeOffsets)} over {requests} requests");
                 if(!File.ReadAllBytes(file).SequenceEqual(payload) ||

@@ -165,6 +165,7 @@ sealed class Live
     public readonly SemaphoreSlim LimitLock = new(1,1);
     public int CpuRate = 1, NetworkKbps;
     public readonly HashSet<CoreWebView2DownloadOperation> Transfers = [];
+    public readonly HashSet<CoreWebView2DownloadOperation> Resumable = [];
     public int Downloads => Transfers.Count;
     public CoreWebView2? Core => View.IsDisposed ? null : View.CoreWebView2;
 }
@@ -598,6 +599,7 @@ partial class Browser : Form
             if (p.Private && l.Core is {} core && !live.Values.Any(other => other.Core?.Profile.ProfileName == core.Profile.ProfileName))
                 core.Profile.Delete();
             l.Failure?.Dispose(); l.Favicon?.Dispose(); l.View.Dispose();
+            RefreshDownloads(p);
         }
         if (current == p)
         {
