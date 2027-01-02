@@ -156,7 +156,7 @@ sealed class Live
     public Bitmap? Favicon;
     public DateTime Last = DateTime.UtcNow;
     public ulong Navigation;
-    public bool StartAborted;
+    public bool StartAborted, EditorFocused;
     public bool Audible, CanBack, CanForward, Suspending, Suspended, Loading, Reading, Preview, StartingPreview;
     public Library Temporary = new();
     public string? ReplacementScript;

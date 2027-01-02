@@ -158,8 +158,9 @@ partial class Browser
                 if (p != current) return;
                 head.CanBack = l.CanBack; head.CanForward = l.CanForward; head.Invalidate(); ToolbarState();
             };
-            c.SourceChanged += (_, _) =>
+            c.SourceChanged += (_, change) =>
             {
+                if(change.IsNewDocument) l.EditorFocused=false;
                 if (!Allowed(c.Source) || l.Preview && c.Source == "about:blank") return;
                 if (opener != null && Address.Host(c.Source) == "accounts.google.com") p.Draft = true;
                 if (p.Url != c.Source) p.ScrollY = 0;
@@ -383,6 +384,13 @@ partial class Browser
             {
                 const string prefix = "\"search-scroll:";
                 var payload = e.WebMessageAsJson;
+                // An advisory focus hint can only defer editing shortcuts.
+                // Never use messages from a document to invoke a command.
+                if(e.Source==c.Source && payload is "\"search-editor:on\"" or "\"search-editor:off\"")
+                {
+                    l.EditorFocused=payload=="\"search-editor:on\"";
+                    return;
+                }
                 if (payload == "\"search-store-install\"" && !p.Private && p == current && e.Source == c.Source && StorePackage.ParseId(e.Source) != null)
                 {
                     string listing = e.Source;
@@ -415,6 +423,7 @@ partial class Browser
                 _ = c.ExecuteScriptAsync("document.querySelector(" + JsonSerializer.Serialize(css) + ")?.style.setProperty('display','none','important')");
             };
             if (popup == null) InstallShield(p, c, env);
+            await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("editor-focus.js"));
             if (!p.Private) await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("store.js") + "\n;" + Resource("scroll.js"));
             await InstallStyles(p, c);
             if (!view.IsDisposed) await InstallReplacements(p,l);

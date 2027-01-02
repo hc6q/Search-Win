@@ -146,6 +146,7 @@ partial class Browser
             var page=current;
             var core=web!;
             await AssertJs("window.inlineRan===true","script control");
+            await CheckEditorShortcuts(core,Wait);
             await http.Verify(core);
             await http.CheckDownload(this,core);
             New(root+"/start");

@@ -1,0 +1,60 @@
+#if SMOKE
+using Microsoft.Web.WebView2.Core;
+
+namespace Search;
+partial class Browser
+{
+    async Task CheckEditorShortcuts(CoreWebView2 core,Func<Func<bool>,string,Task> wait)
+    {
+        var source=current;
+        var tab=active!;
+        var url=core.Source;
+        var count=session.Tabs.Count;
+        Activate();
+        tab.View.Focus();
+        await wait(()=>Form.ActiveForm==this && tab.View.ContainsFocus,"web focus");
+        await core.ExecuteScriptAsync("""
+            (() => {
+                const box=document.createElement('section');
+                box.id='shortcut-test';
+                box.innerHTML='<input><textarea></textarea><div contenteditable="true"></div><button>Done</button>';
+                box.addEventListener('keydown', e=>{
+                    if(e.ctrlKey && ['KeyB','KeyY','KeyV'].includes(e.code)){
+                        e.preventDefault();
+                        box.dataset.last=e.code+(e.shiftKey?'Shift':'');
+                    }
+                });
+                document.body.append(box);
+            })()
+            """);
+        try
+        {
+            for(int i=0;i<3;i++)
+            {
+                await core.ExecuteScriptAsync($"document.getElementById('shortcut-test').children[{i}].focus()");
+                await wait(()=>tab.EditorFocused,"editor "+i);
+                foreach(var (keys,code) in new[]{("^b","KeyB"),("^y","KeyY"),("^+v","KeyVShift")})
+                {
+                    await core.ExecuteScriptAsync("document.getElementById('shortcut-test').dataset.last=''");
+                    if(!tab.View.ContainsFocus || Form.ActiveForm!=this) throw new Exception("Editor focus lost");
+                    SendKeys.SendWait(keys);
+                    await Task.Delay(80);
+                    var value=await core.ExecuteScriptAsync("document.getElementById('shortcut-test').dataset.last");
+                    if(value!=$"\"{code}\"" || current!=source || session.Tabs.Count!=count || core.Source!=url)
+                        throw new Exception($"Editor {i} expected {code}, received {value}");
+                }
+            }
+            SendKeys.SendWait("^l");
+            await wait(()=>input.Focused,"Ctrl+L");
+            InputKeys(input,new KeyEventArgs(Keys.Escape));
+            tab.View.Focus();
+            await core.ExecuteScriptAsync("document.querySelector('#shortcut-test button').focus()");
+            await wait(()=>!tab.EditorFocused && tab.View.ContainsFocus,"editor blur");
+            if(!Command(Keys.Control|Keys.B,out _) || !Command(Keys.Control|Keys.Y,out _) ||
+               !Command(Keys.Control|Keys.Shift|Keys.V,out _)) throw new Exception("Browser shortcuts not restored");
+            File.AppendAllText("compatibility.log","EDGE input textarea contenteditable Ctrl+B Ctrl+Y Ctrl+Shift+V, Ctrl+L and blur routing OK"+Environment.NewLine);
+        }
+        finally { await core.ExecuteScriptAsync("document.getElementById('shortcut-test')?.remove()"); }
+    }
+}
+#endif
