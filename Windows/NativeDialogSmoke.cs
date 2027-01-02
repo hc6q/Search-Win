@@ -88,6 +88,38 @@ partial class Browser
         if (await core.ExecuteScriptAsync(field+".files[0].size")!=new FileInfo(path).Length.ToString())
             throw new Exception("Wrong native file size");
         File.AppendAllText("compatibility.log","Native HTML file picker cancel and selection OK"+Environment.NewLine);
+        // HTML accept is a hint. Exercise an explicit filename through the
+        // native dialog, without sending the file to any server.
+        var outside=Path.Combine(Program.Root,"outside-filter.csv");
+        File.WriteAllText(outside,"id,value");
+        try
+        {
+            await core.ExecuteScriptAsync(field+".value='';window.filterEvents=[];"+
+                "for(const type of ['change','cancel']) "+field+".addEventListener(type,window.trackFilter??=(e=>window.filterEvents.push(e.type)))");
+            await DriveDialog(core.BrowserProcessId,Pick,outside);
+            using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while(await core.ExecuteScriptAsync("window.filterEvents.length")=="0")
+                await Task.Delay(80,limit.Token);
+            var result=await core.ExecuteScriptAsync($$"""
+                (()=>{
+                    const input={{field}};
+                    if(input.accept!=='.txt'||window.filterEvents.length!==1) return 'unexpected';
+                    if(window.filterEvents[0]==='cancel' && input.files.length===0 && !input.value) return 'cancelled';
+                    if(window.filterEvents[0]==='change' && input.files.length===1 &&
+                       input.files[0].name==='outside-filter.csv' && input.files[0].size===8 &&
+                       ['outside-filter.csv','C:\\fakepath\\outside-filter.csv'].includes(input.value)) return 'selected';
+                    return 'unexpected';
+                })()
+                """);
+            if(result is not ("\"selected\"" or "\"cancelled\"")) throw new Exception("Unexpected file outside accept filter");
+            File.AppendAllText("compatibility.log","EDGE native accept=.txt explicit .csv result="+result+" OK"+Environment.NewLine);
+        }
+        finally
+        {
+            await core.ExecuteScriptAsync("for(const type of ['change','cancel']) "+field+".removeEventListener(type,window.trackFilter);"+
+                field+".value='';delete window.filterEvents;delete window.trackFilter");
+            File.Delete(outside);
+        }
         await core.ExecuteScriptAsync(field+".value=''");
         var extra=Path.Combine(Program.Root,"segundo anexo.txt");
         File.WriteAllText(extra,"Second fixture");
