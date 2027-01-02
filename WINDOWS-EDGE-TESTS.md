@@ -2,6 +2,13 @@
 
 A bateria usa a implementação do Search em Windows Forms e WebView2, com perfil de teste, servidor HTTP em loopback e dados sintéticos. A suíte de modelo também roda no Linux com .NET 8. Uma verificação pode cobrir várias entradas. A contagem da suíte inclui testes anteriores do projeto e não representa a quantidade de itens desta lista.
 
+## Fechamento de painel e busca na página
+
+- [Atualização e fechamento](https://github.com/hc6q/Search-Win/actions/runs/53252820654) · Uma cópia da sessão atualizada da Alpha 62 para a 63 recebeu dois E_ABORT simulados no painel central. Com o aviso visível, o teste acionou o comando de Ctrl+W. O foco passou para o painel esquerdo. Os dois documentos mantiveram o estado JavaScript e ocuparam metade da área cada, descontado o divisor. A leitura do arquivo salvo confirmou a divisão em 50/50, a seleção, o pin, o áudio silenciado e a aba em segundo plano.
+- [Busca no Windows](https://github.com/hc6q/Search-Win/actions/runs/53252893195) · O comando de Ctrl+F abriu o diálogo com foco no campo. Cancelar preservou a aba. Confirmar “órbita42” com espaços nas extremidades encontrou duas ocorrências. F3 avançou e voltou à inicial. O termo ausente retornou zero resultados. A suíte de modelo passou com 595 asserções.
+
+Os testes usam dados sintéticos e acionam comandos por código. A causa do E_ABORT espontâneo e os conflitos de teclado físico com páginas continuam em aberto. As mudanças se limitam aos testes e à documentação.
+
 ## Recuperação manual, filtro de arquivo e painel de downloads
 
 O [teste do instalador](https://github.com/hc6q/Search-Win/actions/runs/53251888494) repetiu a atualização da Alpha 62 para a 63 e abriu uma segunda cópia isolada da sessão salva. O teste gerou E_ABORT duas vezes após configurar os scripts do painel central. Após 400 ms com o aviso visível, ainda havia duas tentativas. A ação do botão de recuperação abriu a página na terceira. Os vizinhos abriram uma vez cada. Uma variável JavaScript gravada em ambos durante a falha manteve o valor e pôde ser incrementada após a recuperação. O teste não reproduz uma falha espontânea no computador do usuário.
@@ -36,7 +43,7 @@ Na recuperação após encerramento abrupto, o teste gravou valores distintos pa
 
 ## Busca em página após a Alpha 63
 
-A [primeira verificação](https://github.com/hc6q/Search-Win/actions/runs/53242499539) exigiu índice −1 para a ausência de seleção. Na [execução com registro do índice](https://github.com/hc6q/Search-Win/actions/runs/53242809144), o WebView2 informou contagem 0 e índice 0. A verificação exige contagem zero e nenhum índice positivo, pois as ocorrências começam em 1. O teste também buscou “órbita42” duas vezes na mesma página, avançou e completou a volta com a ação de F3. A entrada no diálogo de Ctrl+F e conflitos de teclado com sites exigem testes separados.
+A [primeira verificação](https://github.com/hc6q/Search-Win/actions/runs/53242499539) exigiu índice −1 para a ausência de seleção. Na [execução com registro do índice](https://github.com/hc6q/Search-Win/actions/runs/53242809144), o WebView2 informou contagem 0 e índice 0. A verificação exige contagem zero e nenhum índice positivo, pois as ocorrências começam em 1. O teste também buscou “órbita42” duas vezes na mesma página, avançou e completou a volta com a ação de F3. O teste posterior ampliou a cobertura para o diálogo de Ctrl+F. Conflitos de teclado com sites continuam pendentes.
 
 ## Abertura de abas interrompida na Alpha 61
 
@@ -136,7 +143,7 @@ Em dois formulários locais, o servidor registrou o mesmo método POST e o mesmo
 | P2 · 9. Acessibilidade | Foco programático, teclado nas extensões, Esc em vídeo, redução de animações do arraste e consulta de mídia | Sem Narrador, inspeção UI Automation, contraste medido, skip link por teclado, ordem completa ou mudança da preferência de movimento do SO |
 | P2 · 10. Desempenho | Pintura de 1.001 linhas, troca de abas aquecidas e suspensão por pressão simulada de memória | Não mede bateria, vazamentos prolongados, GPU real, processo com GPU desligada, uso sustentado de CPU, DevTools aberto nem página travada indefinidamente |
 | P2 · 11. Localização | UTF-8 inválido e BOM via TextDecoder, ano em São Paulo, número pt-BR, RTL, CJK, emoji e textarea longa com quebra de linha | Sem troca do locale do Windows, charset definido por meta ou composição real |
-| P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, busca Unicode e F3, recuperação do zoom de aba após interrupção, restauração e instalação | Faltam tradução, correção ortográfica, diálogo de Ctrl+F, zoom após troca de monitor e matriz de conflitos de atalhos |
+| P2 · 12. Extras | Preferências e menus de extensões de teste, favoritos, modo privado, impressão, atalhos, diálogo de Ctrl+F, busca Unicode e F3, recuperação do zoom de aba após interrupção, restauração e instalação | Faltam tradução, correção ortográfica, zoom após troca de monitor e matriz de conflitos de atalhos |
 
 ## Medições e rastreabilidade
 

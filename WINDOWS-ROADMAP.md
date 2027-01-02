@@ -27,11 +27,18 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - [Painel de downloads](https://github.com/hc6q/Search-Win/actions/runs/53252016134) · O botão “In progress” abriu o diálogo da aba de origem. Pausa e retomada pela API do WebView2 mantiveram o histórico e os dois arquivos íntegros. A suíte de modelo passou com 595 asserções.
 - Essas mudanças cobrem testes e documentação. A versão distribuída permanece a Alpha 63.
 
+### Fechamento de painel e busca na página
+
+- [Atualização e fechamento](https://github.com/hc6q/Search-Win/actions/runs/53252820654) · Uma cópia da sessão atualizada da Alpha 62 para a 63 recebeu dois E_ABORT simulados no painel central. Com o aviso visível, o teste acionou o comando de Ctrl+W. O foco passou para o painel esquerdo. Os dois documentos mantiveram o estado JavaScript e ocuparam metade da área cada, descontado o divisor. A leitura do arquivo salvo confirmou a divisão em 50/50, a seleção, o pin, o áudio silenciado e a aba em segundo plano.
+- [Busca no Windows](https://github.com/hc6q/Search-Win/actions/runs/53252893195) · O comando de Ctrl+F abriu o diálogo com foco no campo. Cancelar preservou a aba. Confirmar “órbita42” com espaços nas extremidades encontrou duas ocorrências. F3 avançou e voltou à inicial. O termo ausente retornou zero resultados. A suíte de modelo passou com 595 asserções.
+
+Os testes usam dados sintéticos e acionam comandos por código. A causa do E_ABORT espontâneo e os conflitos de teclado físico com páginas continuam em aberto. As mudanças se limitam aos testes e à documentação.
+
 ### Próximas etapas
 
-1. P0 · Verificar o fechamento do painel com falha enquanto aguarda ação manual, incluindo foco e redimensionamento dos painéis restantes.
+1. P0 · Testar a reabertura da aba fechada após falha com Ctrl+Shift+T e conferir se o estado dos vizinhos permanece intacto.
 2. P1 · Validar os botões nativos de pausa e retomada, cookies de terceiros em HTTPS e composição por IME.
-3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste, diálogo de Ctrl+F e atalhos conflitantes.
+3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste e atalhos conflitantes.
 4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
 ## Alpha 62 · Downloads retomados
