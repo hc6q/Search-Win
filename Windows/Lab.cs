@@ -167,6 +167,73 @@ partial class Browser
                     }
                     Log($"Round {pass} 10 drafts verified in {clock.ElapsedMilliseconds} ms");
                 }
+                // Keep the original drafts open while renderer processes come and go.
+                var animation=Path.Combine(Program.Root,"active.html");
+                File.WriteAllText(animation,"""
+                    <canvas width="640" height="360"></canvas><script>
+                    const ctx=document.querySelector('canvas').getContext('2d');
+                    window.framesDrawn=0;
+                    function paint() {
+                        ctx.clearRect(0,0,640,360);
+                        for(let i=0;i<120;i++) {
+                            ctx.fillStyle='hsl('+((i+framesDrawn)%360)+' 65% 50%)';
+                            ctx.fillRect((i*19+framesDrawn)%640,(i*37)%360,18,18);
+                        }
+                        framesDrawn++;
+                        requestAnimationFrame(paint);
+                    }
+                    paint();
+                    </script>
+                    """);
+                data.RamMiB=0;
+                var previousCpu=CpuSnapshot();
+                var activity=System.Diagnostics.Stopwatch.StartNew();
+                double seconds=0;
+                int appeared=0,disappeared=0,peak=0;
+                void SampleActivity()
+                {
+                    var sample=CpuSnapshot();
+                    if(!sample.Keys.Any(k=>k.Item1==Environment.ProcessId) || sample.Count<2)
+                        throw new Exception("Missing active processes");
+                    foreach(var pair in sample)
+                        if(previousCpu.TryGetValue(pair.Key,out var baseline))
+                            seconds+=(pair.Value-baseline).TotalSeconds;
+                        else appeared++;
+                    disappeared+=previousCpu.Keys.Except(sample.Keys).Count();
+                    previousCpu=sample;
+                    peak=Math.Max(peak,sample.Count);
+                }
+                for(int cycle=1;cycle<=6;cycle++)
+                {
+                    New(new Uri(animation).AbsoluteUri+"?cycle="+cycle);
+                    var temp=current;
+                    for(int j=0;j<100 && (web==null || await JS("window.framesDrawn>0")!="true");j++)
+                        await Task.Delay(100);
+                    if(web==null || !int.TryParse(await JS("window.framesDrawn"),out int before))
+                        throw new Exception("Animation unavailable");
+                    SampleActivity();
+                    for(int step=0;step<15;step++)
+                    {
+                        await Task.Delay(2000);
+                        SampleActivity();
+                    }
+                    int drawn=int.Parse(await JS("window.framesDrawn"))-before;
+                    if(drawn<=0 || current!=temp) throw new Exception("Animation stalled");
+                    long loaded=MemoryMiB();
+                    ClosePage(temp,false);
+                    SelectPage(tabs[cycle%tabs.Count]);
+                    await Task.Delay(1000);
+                    SampleActivity();
+                    Log($"Active cycle {cycle} frames {drawn} loaded MiB {loaded} after close MiB {MemoryMiB()} CPU-seconds cumulative {seconds:F3} appeared {appeared} disappeared {disappeared}");
+                }
+                activity.Stop();
+                for(int i=0;i<tabs.Count;i++)
+                {
+                    SelectPage(tabs[i]);
+                    if(await JS("document.querySelector('#draft').value+':'+buf[0]")!=$"draft{i}:7")
+                        throw new Exception("Lost draft after tab churn");
+                }
+                Log($"Active total wall {activity.Elapsed.TotalSeconds:F2} CPU {100*seconds/activity.Elapsed.TotalSeconds/Environment.ProcessorCount:F3}% peak processes {peak} 10 drafts OK");
                 Log("Session OK");
                 return;
             }
