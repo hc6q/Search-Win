@@ -100,6 +100,7 @@ foreach ($mode in 'upgrade','upgrade-manual','upgrade-close') {
             Write-Host 'Upgraded snapshot E_ABORT before controller and after scripts, attempts 2/2/1, selection and layout OK'
         } elseif ($mode -eq 'upgrade-close') {
             Write-Host 'Upgraded snapshot close failed pane 1/2/1, focus, both documents and saved half split OK'
+            Write-Host 'Ctrl+Shift+T reopened 1/3/1, neighbor state and unique saved active tab OK'
         } else {
             Write-Host 'Upgraded snapshot repeated E_ABORT, manual retry 1/3/1, both neighbor documents preserved OK'
         }
