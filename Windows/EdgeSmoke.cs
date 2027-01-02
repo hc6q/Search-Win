@@ -8,6 +8,31 @@ using Decision=Microsoft.Web.WebView2.Core.CoreWebView2PermissionState;
 namespace Search;
 partial class Browser
 {
+    void DriveFindDialog(string term,bool cancel)
+    {
+        bool clicked=false;
+        using var driver=new System.Windows.Forms.Timer{Interval=80};
+        driver.Tick+=(_,_)=>{
+            var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>
+                f.Modal && f.Owner==this && f.Text.StartsWith("Buscar na página",StringComparison.Ordinal));
+            if(dialog==null) return;
+            driver.Stop();
+            if(dialog.ActiveControl is not TextBox field ||
+               (cancel?dialog.CancelButton:dialog.AcceptButton) is not {} button)
+            {
+                dialog.Close();
+                return;
+            }
+            field.Text=term;
+            clicked=true;
+            button.PerformClick();
+        };
+        driver.Start();
+        var message=Message.Create(Handle,0x100,(IntPtr)Keys.F,IntPtr.Zero);
+        if(!ProcessCmdKey(ref message,Keys.Control|Keys.F) || !clicked)
+            throw new Exception("Ctrl+F dialog did not focus the query or expose its buttons");
+    }
+
     // Local HTTP only. No real credentials, devices or external services.
     async Task CheckEdges()
     {
@@ -133,20 +158,19 @@ partial class Browser
             var find=core.Find;
             try
             {
-                var options=core.Environment.CreateFindOptions();
-                options.FindTerm="órbita42";
-                await find.StartAsync(options);
+                DriveFindDialog("órbita42",true);
+                await Task.Delay(250);
+                if(find.MatchCount>0 || current!=page || web!=core) throw new Exception("Cancelled find changed page");
+                DriveFindDialog("  órbita42  ",false);
                 await Wait(()=>find.MatchCount==2 && find.ActiveMatchIndex>0,"find two matches");
                 int first=find.ActiveMatchIndex;
                 commands[Keys.F3].action();
                 await Wait(()=>find.ActiveMatchIndex>0 && find.ActiveMatchIndex!=first,"F3 next");
                 commands[Keys.F3].action();
                 await Wait(()=>find.ActiveMatchIndex==first,"F3 wrap");
-                find.Stop();
-                options.FindTerm="missing-órbita42";
-                await find.StartAsync(options);
+                DriveFindDialog("missing-órbita42",false);
                 await Wait(()=>find.MatchCount==0 && find.ActiveMatchIndex<=0,"no matches");
-                Report($"Find Unicode, F3 next and wrap, absent term count={find.MatchCount} index={find.ActiveMatchIndex} OK");
+                Report($"Ctrl+F cancel, Unicode and trim, F3 next and wrap, absent term count={find.MatchCount} index={find.ActiveMatchIndex} OK");
             }
             finally
             {
