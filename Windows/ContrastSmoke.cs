@@ -28,6 +28,8 @@ partial class Browser
         library.Downloads.Add(new("sample.txt",Path.Combine(Program.Root,"sample.txt")));
         library.Bookmarks.Add(new("Bookmark","https://example.test/"));
         library.History.Add(new("History","https://example.test/"));
+        string signal=Environment.GetEnvironmentVariable("SEARCH_CONTRAST_SIGNAL") ?? throw new Exception("No CI signal");
+        int step=0;
         foreach(var address in new[]{"search://downloads","search://bookmarks","search://history"})
         {
             OpenOwn(address);
@@ -40,11 +42,35 @@ partial class Browser
             if(address!="search://downloads" && (ownSearch?.Focused!=true ||
                 ownSearch.BackColor!=SystemColors.Window || ownSearch.ForeColor!=SystemColors.WindowText))
                 throw new Exception("Search field focus or colors missing "+address);
+            var search=ownSearch!;
+            if(search.Visible) search.Text="example.test";
             list.SelectedIndex=0;
             if(!list.Focus()) throw new Exception("Missing list focus");
             list.Refresh();
             var (background,letters)=SelectedPixels(list);
             File.AppendAllText("contrast.log",$"EDGE Windows high contrast {address} selected pixels {background}/{letters} OK"+Environment.NewLine);
+            var item=list.SelectedItem;
+            var query=search.Text;
+            if(search.Visible)
+            {
+                search.Focus();
+                search.Select(1,3);
+            }
+            foreach(bool enabled in new[]{false,true})
+            {
+                File.WriteAllText(signal+"."+step++,"ready");
+                var bg=enabled ? SystemColors.Window : paper;
+                var fg=enabled ? SystemColors.WindowText : ink;
+                for(int n=0;n<120 && (SystemInformation.HighContrast!=enabled || list.BackColor!=bg);n++)
+                    await Task.Delay(100);
+                if(SystemInformation.HighContrast!=enabled || list.IsDisposed || list.BackColor!=bg ||
+                   list.ForeColor!=fg || own.BackColor!=bg || own.ForeColor!=fg ||
+                   !ReferenceEquals(item,list.SelectedItem) || search.Text!=query ||
+                   (search.Visible ? !search.Focused || search.SelectionStart!=1 || search.SelectionLength!=3 ||
+                        search.BackColor!=(enabled ? bg : selected) || search.ForeColor!=fg : !list.Focused))
+                    throw new Exception($"Contrast transition {address} enabled={enabled} system={SystemInformation.HighContrast} bg={list.BackColor} focus={search.Focused}/{list.Focused} caret={search.SelectionStart}/{search.SelectionLength}");
+                File.AppendAllText("contrast.log",$"EDGE live contrast {address} enabled={enabled} focus, selection and filter OK"+Environment.NewLine);
+            }
         }
     }
 }

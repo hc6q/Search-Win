@@ -31,7 +31,19 @@ $original = [ContrastTest]::Read()
 try {
     if (($original -band 1) -eq 0) { [ContrastTest]::Apply($original -bor 1) }
     if (([ContrastTest]::Read() -band 1) -eq 0) { throw 'Windows did not enable high contrast' }
+    $env:SEARCH_CONTRAST_SIGNAL = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
     $app = Start-Process '.\bin\Debug\net8.0-windows\win-x64\Search.exe' -ArgumentList 'contrast-test' -PassThru
+    foreach ($step in 0..5) {
+        $signal = "$env:SEARCH_CONTRAST_SIGNAL.$step"
+        $limit = [datetime]::UtcNow.AddSeconds(15)
+        while (!(Test-Path $signal) -and !$app.HasExited) {
+            if ([datetime]::UtcNow -gt $limit) { throw "No signal for contrast step $step" }
+            Start-Sleep -Milliseconds 100
+        }
+        if ($app.HasExited) { break }
+        if ($step % 2 -eq 0) { [ContrastTest]::Apply($original -band (-bnot 1)) }
+        else { [ContrastTest]::Apply($original -bor 1) }
+    }
     if (!$app.WaitForExit(30000)) { throw 'High contrast test timeout' }
     if ($app.ExitCode -ne 0) {
         if (Test-Path failure.log) { Get-Content failure.log }
@@ -39,7 +51,7 @@ try {
     }
     Get-Content contrast.log
 } finally {
-    if (($original -band 1) -eq 0) { [ContrastTest]::Apply($original) }
+    if (([ContrastTest]::Read() -band 1) -ne ($original -band 1)) { [ContrastTest]::Apply($original) }
     if (([ContrastTest]::Read() -band 1) -ne ($original -band 1)) { throw 'High contrast state not restored' }
     Write-Host 'Windows high contrast state restored'
 }

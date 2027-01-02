@@ -19,6 +19,21 @@ partial class Browser
             }
         }
     }
+    sealed class LibraryHost : BufferedPanel
+    {
+        public Action? UpdateColors;
+        bool pending;
+        public void QueueColors()
+        {
+            if(pending || !IsHandleCreated || Disposing || IsDisposed) return;
+            pending=true;
+            BeginInvoke(new Action(()=>
+            {
+                pending=false;
+                if(!IsDisposed && !Disposing) UpdateColors?.Invoke();
+            }));
+        }
+    }
     Panel? own;
     TextBox? ownSearch;
     CoreWebView2? ProfileView => web ?? live.FirstOrDefault(pair =>
@@ -50,7 +65,7 @@ partial class Browser
         // Keep the previous surface intact while building the new control tree.
         var previous = own;
         ownSearch = null;
-        var host = title == "Settings" ? new SettingsHost() : new BufferedPanel();
+        BufferedPanel host = title == "Settings" ? new SettingsHost() : new LibraryHost();
         host.Visible = false;
         host.Size = stage.ClientSize;
         host.Dock = DockStyle.Fill;
@@ -80,16 +95,21 @@ partial class Browser
     }
     void LibraryPage(Panel host, string title, bool highContrast)
     {
-        var paper=highContrast ? SystemColors.Window : this.paper;
-        var ink=highContrast ? SystemColors.WindowText : this.ink;
-        var selected=highContrast ? SystemColors.Highlight : this.selected;
-        var fieldColor=highContrast ? paper : selected;
-        host.BackColor=paper;
-        host.ForeColor=ink;
         bool downloads = title == "Downloads", bookmarks = title == "Bookmarks";
         var source = downloads ? library.Downloads : bookmarks ? library.Bookmarks : library.History;
-        Color muted = highContrast ? ink : Surface.Gray(paper.GetBrightness() < .5 ? 148 : 105);
-        var line = highContrast ? ink : Surface.Gray(paper.GetBrightness() < .5 ? 51 : 232);
+        Color paper,ink,selected,fieldColor,muted,line;
+        void Palette()
+        {
+            paper=highContrast ? SystemColors.Window : this.paper;
+            ink=highContrast ? SystemColors.WindowText : this.ink;
+            selected=highContrast ? SystemColors.Highlight : this.selected;
+            fieldColor=highContrast ? paper : selected;
+            muted=highContrast ? ink : Surface.Gray(paper.GetBrightness()<.5 ? 148 : 105);
+            line=highContrast ? ink : Surface.Gray(paper.GetBrightness()<.5 ? 51 : 232);
+            host.BackColor=paper;
+            host.ForeColor=ink;
+        }
+        Palette();
         var heading = new InterfaceLabel { Text = title, Font = PageFont(host, 22, true), AutoSize = true };
         var field = new Panel { BackColor = fieldColor, Visible = !downloads };
         var search = new PromptBox { BackColor = fieldColor, ForeColor = ink, BorderStyle = BorderStyle.None, Prompt = bookmarks ? "Search bookmarks" : "Search everywhere you have been" };
@@ -315,6 +335,25 @@ partial class Browser
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; PickLink(visible[0]); }
         };
         card.Controls.AddRange([list, empty]); host.Controls.AddRange([heading, field, card, rule, count]);
+        // Recolor the existing controls so keyboard focus, filter, caret and
+        // scroll position survive a Windows contrast change.
+        if(host is LibraryHost libraryHost)
+            libraryHost.UpdateColors=()=>
+            {
+                highContrast=SystemInformation.HighContrast;
+                Palette();
+                field.BackColor=search.BackColor=fieldColor;
+                search.ForeColor=list.ForeColor=ink;
+                list.BackColor=card.BackColor=paper;
+                empty.ForeColor=count.ForeColor=bring.ForeColor=muted;
+                rule.BackColor=line;
+                foreach(var button in buttons)
+                {
+                    button.BackColor=paper;
+                    button.ForeColor=ink;
+                }
+                host.Invalidate(true);
+            };
         host.Resize += (_, _) => Fit(); RefreshList();
     }
 }
