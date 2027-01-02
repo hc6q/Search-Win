@@ -122,6 +122,7 @@ partial class Browser
             var core=web!;
             await AssertJs("window.inlineRan===true","script control");
             await http.Verify(core);
+            await http.CheckDownload(this,core);
             await AssertJs("""
                 (()=>{
                     const input=document.querySelector('input');

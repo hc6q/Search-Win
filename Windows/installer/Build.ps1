@@ -46,7 +46,7 @@ function Assert-Panes([Diagnostics.Process]$app, [string]$phase) {
         Start-Sleep -Milliseconds 350
         $app.Refresh()
         if ($app.HasExited) { throw "Process exited during $phase" }
-        $window = (Get-Content $state -Raw | ConvertFrom-Json).Windows[0]
+        $window = (Get-Content $state -Raw | ConvertFrom-Json -AsHashtable).Windows[0]
         if (($window.Tabs.Title -join ',') -eq "$phase-0,$phase-1,$phase-2,Background") { break }
     } while ([DateTime]::UtcNow -lt $deadline)
     if (($window.Tabs.Title -join ',') -ne "$phase-0,$phase-1,$phase-2,Background") {

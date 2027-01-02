@@ -6,7 +6,7 @@ using Microsoft.Web.WebView2.Core;
 namespace Search;
 partial class Browser
 {
-    sealed class HttpCases(string root)
+    sealed partial class HttpCases(string root)
     {
         int validated, denied, ranged, cookie, workerVersion=1, workerReads, crossCookie;
         internal async Task<bool> Reply(Stream stream,string path,Dictionary<string,string> fields,CancellationToken token)
@@ -35,6 +35,9 @@ partial class Browser
                         });
                         ""","Cache-Control: no-store\r\n",mime:"application/javascript");
                     break;
+                case "/edge-transfer":
+                    await Transfer(stream,fields,token);
+                    return true;
                 case "/etag":
                     const string policy="ETag: \"sample\"\r\nCache-Control: no-cache\r\n";
                     if(fields.GetValueOrDefault("If-None-Match")=="\"sample\"")
