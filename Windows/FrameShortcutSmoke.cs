@@ -159,6 +159,66 @@ partial class Browser
             Key("^b");
             await Check("received.at(-1)==='start-b'","outer key");
             File.AppendAllText("compatibility.log","EDGE open nested shadow editors, buttons, Tab and Shift+Tab, editing chords OK"+Environment.NewLine);
+            // Replace the focused field without replacing the shadow host.
+            await core.ExecuteScriptAsync("""
+                (() => {
+                    const root=document.activeElement.shadowRoot;
+                    const replacement=document.createElement('textarea');
+                    replacement.id='replacement';
+                    root.activeElement.replaceWith(replacement);
+                    replacement.focus();
+                })()
+                """);
+            await Shadow("replacement",true);
+            Key("^y");
+            await Check("received.at(-1)==='replacement-y'","replacement key");
+            var other=live[original];
+            var otherCore=other.Core!;
+            SelectPage(original);
+            try
+            {
+                await wait(()=>other.View.ContainsFocus,"second view");
+                await otherCore.ExecuteScriptAsync("""
+                    (() => {
+                        const box=document.createElement('input');
+                        box.id='tab-editor';
+                        box.onkeydown=e=>{
+                            if(e.ctrlKey && e.key.toLowerCase()==='b'){
+                                e.preventDefault();
+                                box.dataset.seen='yes';
+                            }
+                        };
+                        document.body.append(box);
+                        box.focus();
+                    })()
+                    """);
+                await wait(()=>other.EditorFocused,"second field");
+                if(Form.ActiveForm!=this || !other.View.ContainsFocus || current!=original)
+                    throw new Exception("Second tab focus unavailable");
+                SendKeys.SendWait("^b");
+                for(int n=0;n<40;n++)
+                {
+                    if(await otherCore.ExecuteScriptAsync("document.activeElement.dataset.seen==='yes'")=="true") break;
+                    await Task.Delay(40);
+                }
+                if(await otherCore.ExecuteScriptAsync("document.activeElement.dataset.seen==='yes'")!="true")
+                    throw new Exception("Second editor missed Ctrl+B");
+                SelectPage(page);
+                await Shadow("replacement",true);
+                Key("^b");
+                await Check("received.at(-1)==='replacement-b'","restored field");
+                await core.ExecuteScriptAsync("document.activeElement.shadowRoot.activeElement.remove()");
+                await Routing(false,"removed editor");
+                if(!other.EditorFocused) throw new Exception("Background editor state lost");
+                SelectPage(original);
+                await wait(()=>other.View.ContainsFocus && other.EditorFocused,"second editor return");
+                if(Command(Keys.Control|Keys.Y,out _)) throw new Exception("Second tab lost redo");
+                File.AppendAllText("compatibility.log","EDGE focused shadow field replacement and removal, two editor tabs and shortcut routing OK"+Environment.NewLine);
+            }
+            finally
+            {
+                await otherCore.ExecuteScriptAsync("document.getElementById('tab-editor')?.remove()");
+            }
         }
         finally
         {
