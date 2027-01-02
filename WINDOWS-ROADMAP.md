@@ -18,10 +18,16 @@ Prévia x64 sem assinatura digital. Requer WebView2 Evergreen. Salve seu trabalh
 - Após o download, os três hashes SHA-256 conferiram e os dois ZIPs passaram na verificação de integridade. O código do atualizador identificou a Alpha 63 no feed público e validou o instalador. Consulte os [casos de borda](https://github.com/hc6q/Search-Win/blob/windows/WINDOWS-EDGE-TESTS.md).
 - A [tag publicada](https://github.com/hc6q/Search-Win/actions/runs/53242464694) passou. Depois da publicação, o [teste de busca](https://github.com/hc6q/Search-Win/actions/runs/53242809144) encontrou duas ocorrências acentuadas, avançou e voltou à inicial com F3. O termo ausente retornou contagem e índice iguais a zero. Essa ampliação de cobertura não alterou o executável.
 
+### Validação posterior à Alpha 63
+
+- [Atualização e recuperação dos painéis](https://github.com/hc6q/Search-Win/actions/runs/53246133312) · Após atualizar da Alpha 62 para a 63, o teste reabriu uma cópia da sessão com dois cancelamentos simulados. Os painéis fizeram 2, 2 e 1 tentativas. A seleção, os divisores, o pin, o áudio silenciado e a aba em segundo plano foram preservados. A causa do E_ABORT espontâneo continua em aberto.
+- [Downloads simultâneos](https://github.com/hc6q/Search-Win/actions/runs/53246203039) · Dois arquivos da mesma URL local chegaram a destinos diferentes. A segunda transferência terminou primeiro. O Search manteve a primeira ativa e registrou cada arquivo uma vez. A suíte de modelo passou com 595 asserções.
+- Essas mudanças cobrem testes e documentação. A versão distribuída permanece a Alpha 63.
+
 ### Próximas etapas
 
-1. P0 · Combinar cancelamento de controladores e restauração após atualização no mesmo teste. Verificar a recuperação independente dos painéis.
-2. P1 · Validar transferências simultâneas da mesma URL para destinos diferentes, retomada pelo painel, cookies de terceiros em HTTPS, composição por IME e arquivos fora do filtro do seletor.
+1. P0 · Testar cancelamento persistente em apenas um painel, seguido de recuperação manual com os outros dois em uso.
+2. P1 · Validar retomada pelo painel de downloads, cookies de terceiros em HTTPS, composição por IME e arquivos fora do filtro do seletor.
 3. P2 · Medir memória e CPU em uso sustentado, testar Narrador, contraste, diálogo de Ctrl+F e atalhos conflitantes.
 4. Em equipamento físico, verificar duplo toque, impressão, monitores com escalas diferentes, Esc, DRM, Windows Hello, chave USB, vozes e preenchimento. A assinatura digital permanece pendente.
 
