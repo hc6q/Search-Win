@@ -123,6 +123,35 @@ partial class Browser
             await AssertJs("window.inlineRan===true","script control");
             await http.Verify(core);
             await http.CheckDownload(this,core);
+            await core.ExecuteScriptAsync("""
+                const fixture=document.createElement("div");
+                fixture.id="find-fixture";
+                fixture.textContent="órbita42 中 órbita42";
+                document.body.append(fixture);
+                """);
+            var find=core.Find;
+            try
+            {
+                var options=core.Environment.CreateFindOptions();
+                options.FindTerm="órbita42";
+                await find.StartAsync(options);
+                await Wait(()=>find.MatchCount==2 && find.ActiveMatchIndex>0,"find two matches");
+                int first=find.ActiveMatchIndex;
+                commands[Keys.F3].action();
+                await Wait(()=>find.ActiveMatchIndex>0 && find.ActiveMatchIndex!=first,"F3 next");
+                commands[Keys.F3].action();
+                await Wait(()=>find.ActiveMatchIndex==first,"F3 wrap");
+                find.Stop();
+                options.FindTerm="missing-órbita42";
+                await find.StartAsync(options);
+                await Wait(()=>find.MatchCount==0 && find.ActiveMatchIndex==-1,"no matches");
+                Report("Find Unicode, F3 next and wrap, absent term OK");
+            }
+            finally
+            {
+                find.Stop();
+                await core.ExecuteScriptAsync("document.getElementById('find-fixture')?.remove()");
+            }
             await AssertJs("""
                 (()=>{
                     const input=document.querySelector('input');
