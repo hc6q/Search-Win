@@ -223,7 +223,8 @@ partial class Browser : Form
         session = s;
 #if SMOKE
         if(Environment.GetEnvironmentVariable("SEARCH_RECOVERY_TEST")!=null &&
-           Environment.GetCommandLineArgs().LastOrDefault()=="upgrade") ArmUpgradeTest();
+           Environment.GetCommandLineArgs().LastOrDefault() is "upgrade" or "upgrade-manual")
+            ArmUpgradeTest(Environment.GetCommandLineArgs().Last()=="upgrade-manual");
 #endif
         Font = Typography.UI(9.75f);
         MinimumSize = new Size(660, 420);

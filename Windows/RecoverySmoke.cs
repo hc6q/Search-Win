@@ -6,7 +6,7 @@ partial class Browser
     readonly int[] paneAttempts=new int[3];
     readonly List<Live> abortedPanes=[];
 
-    void ArmUpgradeTest()
+    void ArmUpgradeTest(bool manual)
     {
         if(session.Tabs.Count!=4) throw new Exception("Expected four upgraded tabs");
         void Abort(Page page)
@@ -17,31 +17,51 @@ partial class Browser
         TestInitialization=page=>{
             int index=session.Tabs.IndexOf(page);
             if(index is <0 or >=3) throw new Exception("Unexpected background activation");
-            if(++paneAttempts[index]==1 && index==0) Abort(page);
+            paneAttempts[index]++;
+            if(!manual && paneAttempts[index]==1 && index==0) Abort(page);
         };
         TestAfterScripts=page=>{
-            if(page==session.Tabs[1] && paneAttempts[1]==1) Abort(page);
+            if(page==session.Tabs[1] && paneAttempts[1]<=(manual?2:1)) Abort(page);
         };
     }
 
-    async Task VerifyUpgradeTest()
+    async Task VerifyUpgradeTest(string phase)
     {
         using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var pages=session.Tabs.Take(3).ToArray();
+        bool manual=phase=="upgrade-manual";
+        var neighbors=new[]{pages[0],pages[2]};
+        if(manual)
+        {
+            while(live.GetValueOrDefault(pages[1])?.Failure?.Visible!=true ||
+                  neighbors.Any(p=>live.GetValueOrDefault(p)?.Core?.DocumentTitle!="retry-"+Array.IndexOf(pages,p)))
+                await Task.Delay(50,limit.Token);
+            var failure=live[pages[1]].Failure!;
+            foreach(var p in neighbors)
+                await live[p].Core!.ExecuteScriptAsync("window.paneCounter=41");
+            await Task.Delay(400,limit.Token);
+            if(paneAttempts[1]!=2 || !failure.Visible || current!=pages[1])
+                throw new Exception("Persistent cancellation did not wait for retry");
+            failure.Retry.PerformClick();
+        }
         for(int i=0;i<3;i++)
         {
             while(live.GetValueOrDefault(pages[i]) is not {Loading:false, Failure:null, Core: {} core}
                   || core.DocumentTitle!="retry-"+i)
                 await Task.Delay(50,limit.Token);
         }
-        if(!paneAttempts.SequenceEqual(new[]{2,2,1}) || abortedPanes.Count!=2 ||
+        if(manual)
+            foreach(var p in neighbors)
+                if(await live[p].Core!.ExecuteScriptAsync("++window.paneCounter")!="42")
+                    throw new Exception("Neighbor document replaced on manual retry");
+        if(!paneAttempts.SequenceEqual(manual?new[]{1,3,1}:new[]{2,2,1}) || abortedPanes.Count!=2 ||
            abortedPanes.Any(l=>!l.View.IsDisposed) || live.Count!=3 ||
            !panes.SequenceEqual(pages) || current!=pages[1] || !pages[0].Pinned ||
            !live[pages[2]].Core!.IsMuted || pages.Any(p=>!live[p].View.Visible) ||
            cuts.Count!=2 || Math.Abs(cuts[0]-.3)>.001 || Math.Abs(cuts[1]-.7)>.001 ||
            session.Tabs[3].Title!="Background" || !Program.Save())
             throw new Exception("Upgraded pane recovery mismatch: "+string.Join(",",paneAttempts));
-        File.WriteAllText(Path.Combine(Program.Root,"verified"),"upgrade");
+        File.WriteAllText(Path.Combine(Program.Root,"verified"),phase);
         Close();
     }
 
@@ -53,7 +73,7 @@ partial class Browser
             while(Program.Open.Any(window=>window.current==null)) await Task.Delay(30,timeout.Token);
         }
         await WaitForWindows();
-        if(phase=="upgrade") { await VerifyUpgradeTest(); return; }
+        if(phase is "upgrade" or "upgrade-manual") { await VerifyUpgradeTest(phase); return; }
         var path=Path.Combine(Program.Root,"session.json");
         const string original="https://example.test/committed";
         const string updated="https://example.test/new";
